@@ -811,6 +811,32 @@ td.wrap {
   margin-top: 6px;
 }
 
+.fighter-photo-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.fighter-photo {
+  width: 64px;
+  height: 80px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-inset);
+  flex: 0 0 auto;
+}
+
+.fighter-photo-credit {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+
 .splash {
   max-width: 940px;
   margin: 0 auto;

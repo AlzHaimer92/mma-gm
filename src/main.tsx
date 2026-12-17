@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import { Analytics } from '@vercel/analytics/react';
 import { App, SKIP_AUTOLOAD_PARAM } from './ui/App';
 import './ui/styles.css';
 import { flushPendingSave, useGame } from './ui/store';
@@ -71,11 +70,6 @@ async function boot(): Promise<void> {
           <App />
         </BrowserRouter>
       </ErrorBoundary>
-      {/* The analytics script only exists on the Vercel platform. Mounting it locally logged a 404
-          on every page load, which the browser tests rightly treat as a broken happy path. The
-          iPhone app serves from capacitor://localhost, but it is checked by platform as well so
-          the app stays free of it whatever its host name becomes. */}
-      {!isNativeApp() && !['localhost', '127.0.0.1'].includes(window.location.hostname) && <Analytics />}
     </StrictMode>
   );
 }

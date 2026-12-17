@@ -1,0 +1,5424 @@
+{
+  "verifiedAt": "2026-12-17",
+  "sources": [
+    "https://www.ufc.com/athletes/all",
+    "https://statleaders.ufc.com/en/career",
+    "https://www.ufc.com/rankings",
+    "https://www.ufc.com/events",
+    "https://www.ufc.com/athlete/<slug>",
+    "https://www.ufcstats.com",
+    "https://www.sherdog.com",
+    "https://en.wikipedia.org"
+  ],
+  "addedCount": 34,
+  "fighters": [
+    {
+      "id": "ufc-kyle-daukaus",
+      "slug": "kyle-daukaus",
+      "name": "Kyle Daukaus",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Philadelphia, PA",
+      "age": 33,
+      "divisionId": "middleweight",
+      "divisionName": "Middleweight",
+      "heightIn": 75,
+      "weightLb": 185,
+      "reachIn": 76,
+      "legReachIn": 43,
+      "proRecord": {
+        "wins": 17,
+        "losses": 6,
+        "draws": 0,
+        "noContests": 1
+      },
+      "methods": {
+        "koWins": 2,
+        "subWins": 12,
+        "decWins": 3,
+        "koLosses": 4,
+        "subLosses": 0,
+        "decLosses": 2
+      },
+      "octagonDebut": "2020-06-27",
+      "lastEventDate": "2026-10-17",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 3.06,
+        "sigStrAbsorbedPerMin": 3.15,
+        "sigStrAccuracyPct": 53,
+        "sigStrDefensePct": 41,
+        "takedownAvgPer15": 2.04,
+        "takedownAccuracyPct": 20,
+        "takedownDefensePct": 79,
+        "submissionAvgPer15": 1.87,
+        "knockdownAvgPer15": 0.34,
+        "avgFightTime": "07:21",
+        "firstRoundFinishes": 8,
+        "strikeTarget": {
+          "head": 73,
+          "body": 15,
+          "leg": 11
+        },
+        "strikePosition": {
+          "standing": 63,
+          "clinch": 13,
+          "ground": 24
+        },
+        "winMethod": {
+          "ko": 2,
+          "sub": 12,
+          "dec": 3
+        },
+        "fightingStyle": null,
+        "trainsAt": "Marquez MMA",
+        "placeOfBirth": "Philadelphia, PA, United States",
+        "lastEventDate": "2026-10-17",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/kyle-daukaus",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-11/DAUKAUS_KYLE_L_11-15.png?itok=9rQVeQfZ",
+        "imageSourceUrl": "https://www.ufc.com/athlete/kyle-daukaus"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 67,
+        "longevity": 56,
+        "ratings": {
+          "striking": 62,
+          "grappling": 70,
+          "wrestling": 67,
+          "submissions": 80,
+          "cardio": 62,
+          "durability": 58
+        },
+        "tendencies": {
+          "pressure": 0.9975973270539626,
+          "counter": 0.33382352941176474,
+          "range": 0.3294117647058825,
+          "pocket": 0.9205882352941175,
+          "kicking": 0.536,
+          "clinch": 0.46199999999999997,
+          "takedownEntry": 0.44000000000000006,
+          "topControl": 0.678,
+          "submissionHunt": 0.7233333333333334,
+          "scramble": 0.5743010314466704,
+          "pace": 0.49,
+          "starterSpeed": 0.24812740404329509,
+          "riskTolerance": 0.15914936892207787,
+          "finishSeeking": 0.35454545454545455,
+          "chinTucking": 0.6222222222222222,
+          "legKickDefense": 0.5968660303093234
+        },
+        "styleLabels": [
+          {
+            "key": "control-grappler",
+            "label": "Control grappler"
+          },
+          {
+            "key": "submission-hunter",
+            "label": "Submission hunter"
+          },
+          {
+            "key": "slow-starter",
+            "label": "Slow starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-11/DAUKAUS_KYLE_L_11-15.png?itok=9rQVeQfZ",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/kyle-daukaus",
+      "discoverySources": [
+        "statleaders:MW",
+        "event:ufc-fight-night-october-17-2026",
+        "event:ufc-freedom-250"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 4,
+        "losses": 6,
+        "draws": 0,
+        "noContests": 1
+      },
+      "ufcMethods": {
+        "koWins": 1,
+        "subWins": 2,
+        "decWins": 1,
+        "koLosses": 4,
+        "subLosses": 0,
+        "decLosses": 2
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/kyle-daukaus",
+        "https://www.ufcstats.com",
+        "https://www.sherdog.com",
+        "https://en.wikipedia.org/wiki/Kyle_Daukaus"
+      ],
+      "qaNotes": "1 NC vs Kevin Holland (2021-10-02). True UFC record 4-6-0 (1 NC) across two UFC stints (2020-2022, 2025-2026)."
+    },
+    {
+      "id": "ufc-mike-perry",
+      "slug": "mike-perry",
+      "name": "Mike Perry",
+      "nickname": "Platinum",
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Flint, MI",
+      "age": 35,
+      "divisionId": "welterweight",
+      "divisionName": "Welterweight",
+      "heightIn": 70,
+      "weightLb": 170,
+      "reachIn": 71,
+      "legReachIn": 39,
+      "proRecord": {
+        "wins": 15,
+        "losses": 9,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 12,
+        "subWins": 0,
+        "decWins": 3,
+        "koLosses": 2,
+        "subLosses": 1,
+        "decLosses": 6
+      },
+      "octagonDebut": "2016-08-21",
+      "lastEventDate": "2021-04-10",
+      "nextEventDate": "2027-02-20",
+      "officialStats": {
+        "sigStrLandedPerMin": 4.32,
+        "sigStrAbsorbedPerMin": 5.16,
+        "sigStrAccuracyPct": 47,
+        "sigStrDefensePct": 53,
+        "takedownAvgPer15": 0.81,
+        "takedownAccuracyPct": 18,
+        "takedownDefensePct": 79,
+        "submissionAvgPer15": 0.18,
+        "knockdownAvgPer15": 0.72,
+        "avgFightTime": "11:08",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 63,
+          "body": 16,
+          "leg": 21
+        },
+        "strikePosition": {
+          "standing": 78,
+          "clinch": 12,
+          "ground": 10
+        },
+        "winMethod": {
+          "ko": 12,
+          "sub": 0,
+          "dec": 3
+        },
+        "fightingStyle": "Striker",
+        "trainsAt": "Team Perry",
+        "placeOfBirth": "Flint, MI, United States",
+        "lastEventDate": "2021-04-10",
+        "nextEventDate": "2027-02-20",
+        "sourceUrl": "https://www.ufc.com/athlete/mike-perry",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2021-04/68841%252Fprofile-galery%252Ffullbodyleft-picture%252FPERRY_MIKE_L_04-10.png?itok=9s6hBQMT",
+        "imageSourceUrl": "https://www.ufc.com/athlete/mike-perry"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 63,
+        "pot": 63,
+        "longevity": 50,
+        "ratings": {
+          "striking": 65,
+          "grappling": 63,
+          "wrestling": 65,
+          "submissions": 65,
+          "cardio": 65,
+          "durability": 56
+        },
+        "tendencies": {
+          "pressure": 0.4938949395783979,
+          "counter": 0.24305555555555558,
+          "range": 0.21388888888888902,
+          "pocket": 1,
+          "kicking": 0.796,
+          "clinch": 0.43799999999999994,
+          "takedownEntry": 0.23500000000000001,
+          "topControl": 0.37,
+          "submissionHunt": 0.16,
+          "scramble": 0.6615490262313475,
+          "pace": 0.63,
+          "starterSpeed": 0.6288736096188847,
+          "riskTolerance": 0.6679176595350012,
+          "finishSeeking": 0.5272727272727272,
+          "chinTucking": 0.6111111111111112,
+          "legKickDefense": 0.3103548042188015
+        },
+        "styleLabels": [
+          {
+            "key": "front-runner",
+            "label": "Front-runner"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2021-04/68841%252Fprofile-galery%252Ffullbodyleft-picture%252FPERRY_MIKE_L_04-10.png?itok=9s6hBQMT",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/mike-perry",
+      "discoverySources": [
+        "statleaders:WW",
+        "event:ufc-337"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 7,
+        "losses": 8,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 4,
+        "subWins": 0,
+        "decWins": 3,
+        "koLosses": 1,
+        "subLosses": 1,
+        "decLosses": 6
+      },
+      "contractStatus": "confirmed-returning-8-fight-deal",
+      "activityStatus": "returning",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/mike-perry",
+        "https://www.sherdog.com",
+        "https://en.wikipedia.org/wiki/Mike_Perry_(fighter)"
+      ],
+      "qaNotes": "ufc.com lists 14-8-0; Sherdog/Wikipedia track two 2026 pro MMA bouts (W Nate Diaz TKO, L Brandon Jenkins TKO) -> 15-9-0 pro, 7-8-0 UFC. Booked vs Masvidal at UFC 337 (2027-02-20)."
+    },
+    {
+      "id": "ufc-christopher-ewert",
+      "slug": "christopher-ewert",
+      "name": "Chris Ewert",
+      "nickname": "El Tanke",
+      "country": "Chile",
+      "countryCode": "CL",
+      "hometown": "Quinta Normal",
+      "age": 33,
+      "divisionId": "light-heavyweight",
+      "divisionName": "Light Heavyweight",
+      "heightIn": 72,
+      "weightLb": 205,
+      "reachIn": 75,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 9,
+        "losses": 3,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 7,
+        "subWins": 0,
+        "decWins": 2,
+        "koLosses": 2,
+        "subLosses": 0,
+        "decLosses": 1
+      },
+      "octagonDebut": "2026-12-12",
+      "lastEventDate": "2026-12-12",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 4,
+        "sigStrAbsorbedPerMin": 5.25,
+        "sigStrAccuracyPct": 39,
+        "sigStrDefensePct": 47,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 43,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "08:46",
+        "firstRoundFinishes": 7,
+        "strikeTarget": {
+          "head": 66,
+          "body": 7,
+          "leg": 27
+        },
+        "strikePosition": {
+          "standing": 91,
+          "clinch": 7,
+          "ground": 1
+        },
+        "winMethod": {
+          "ko": 7,
+          "sub": 0,
+          "dec": 2
+        },
+        "fightingStyle": "Striker",
+        "trainsAt": "Ultimate Kombat Gym",
+        "placeOfBirth": "Quinta Normal, Chile",
+        "lastEventDate": "2026-12-12",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/christopher-ewert",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/EWERT_CHRIS_R_12-12.png?itok=e9NsQE9p",
+        "imageSourceUrl": "https://www.ufc.com/athlete/christopher-ewert"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 63,
+        "pot": 63,
+        "longevity": 70,
+        "ratings": {
+          "striking": 63,
+          "grappling": 63,
+          "wrestling": 63,
+          "submissions": 64,
+          "cardio": 65,
+          "durability": 61
+        },
+        "tendencies": {
+          "pressure": 0.6188231693107444,
+          "counter": 0.17812499999999998,
+          "range": 0.1312500000000001,
+          "pocket": 1,
+          "kicking": 0.9520000000000001,
+          "clinch": 0.318,
+          "takedownEntry": 0.1,
+          "topControl": 0.172,
+          "submissionHunt": 0.1,
+          "scramble": 0.6441244874924463,
+          "pace": 0.5944444444444444,
+          "starterSpeed": 0.34695730222068677,
+          "riskTolerance": 0.14816388172609918,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6388888888888888,
+          "legKickDefense": 0.27323270769467617
+        },
+        "styleLabels": [
+          {
+            "key": "risk-averse",
+            "label": "Risk averse"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/EWERT_CHRIS_R_12-12.png?itok=e9NsQE9p",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/christopher-ewert",
+      "discoverySources": [
+        "event:ufc-335"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/christopher-ewert",
+        "https://www.ufcstats.com",
+        "https://www.sherdog.com"
+      ],
+      "qaNotes": "June 2025 bout was cancelled; actual UFC debut was 2026-12-12 (L via KO/TKO vs Damian Pinas)."
+    },
+    {
+      "id": "ufc-quentin-pasley",
+      "slug": "quentin-pasley",
+      "name": "Quentin Pasley",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "New Haven",
+      "age": 25,
+      "divisionId": "light-heavyweight",
+      "divisionName": "Light Heavyweight",
+      "heightIn": 76,
+      "weightLb": 205,
+      "reachIn": 78,
+      "legReachIn": 46.5,
+      "proRecord": {
+        "wins": 4,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 4,
+        "subWins": 0,
+        "decWins": 0
+      },
+      "octagonDebut": "2026-12-12",
+      "lastEventDate": "2026-12-12",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 5.71,
+        "sigStrAbsorbedPerMin": 3.15,
+        "sigStrAccuracyPct": 60,
+        "sigStrDefensePct": 47,
+        "takedownAvgPer15": 5.24,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 100,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "04:18",
+        "firstRoundFinishes": 4,
+        "strikeTarget": {
+          "head": 22,
+          "body": 29,
+          "leg": 49
+        },
+        "strikePosition": {
+          "standing": 90,
+          "clinch": 0,
+          "ground": 10
+        },
+        "winMethod": {
+          "ko": 4,
+          "sub": 0,
+          "dec": 0
+        },
+        "fightingStyle": "Freestyle",
+        "trainsAt": "Fighting Arts Academy",
+        "placeOfBirth": "New Haven, Connecticut",
+        "lastEventDate": "2026-12-12",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/quentin-pasley",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/PASLEY_QUENTIN_L_12-12.png?itok=UmRGiAfi",
+        "imageSourceUrl": "https://www.ufc.com/athlete/quentin-pasley"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 67,
+        "longevity": 93,
+        "ratings": {
+          "striking": 67,
+          "grappling": 65,
+          "wrestling": 69,
+          "submissions": 66,
+          "cardio": 66,
+          "durability": 66
+        },
+        "tendencies": {
+          "pressure": 0.46612124001131466,
+          "counter": 0.5965849387040281,
+          "range": 0.6638353765323994,
+          "pocket": 0.5861646234676007,
+          "kicking": 1,
+          "clinch": 0.15,
+          "takedownEntry": 0.9733333333333334,
+          "topControl": 0.37,
+          "submissionHunt": 0.1,
+          "scramble": 0.6068863969976325,
+          "pace": 0.7844444444444445,
+          "starterSpeed": 0.4674200535251853,
+          "riskTolerance": 0.3074773808010304,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6666666666666666,
+          "legKickDefense": 0.5837134804575669
+        },
+        "styleLabels": [
+          {
+            "key": "outside-kicker",
+            "label": "Outside kicker"
+          },
+          {
+            "key": "chain-wrestler",
+            "label": "Chain wrestler"
+          },
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/PASLEY_QUENTIN_L_12-12.png?itok=UmRGiAfi",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/quentin-pasley",
+      "discoverySources": [
+        "event:ufc-335"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/quentin-pasley",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Lost UFC debut via KO/TKO vs Junior Tafa on 2026-12-12."
+    },
+    {
+      "id": "ufc-roque-conceicao",
+      "slug": "roque-conceicao",
+      "name": "Roque Conceição",
+      "nickname": null,
+      "country": "Brazil",
+      "countryCode": "BR",
+      "hometown": "São Félix, BA",
+      "age": 27,
+      "divisionId": "flyweight",
+      "divisionName": "Flyweight",
+      "heightIn": 65,
+      "weightLb": 125,
+      "reachIn": 68,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 13,
+        "losses": 3,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 8,
+        "subWins": 3,
+        "decWins": 2
+      },
+      "octagonDebut": "2026-12-12",
+      "lastEventDate": "2026-12-12",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 5.38,
+        "sigStrAbsorbedPerMin": 4.13,
+        "sigStrAccuracyPct": 48,
+        "sigStrDefensePct": 47,
+        "takedownAvgPer15": 1.44,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 1.44,
+        "knockdownAvgPer15": 0.72,
+        "avgFightTime": "06:56",
+        "firstRoundFinishes": 6,
+        "strikeTarget": {
+          "head": 75,
+          "body": 16,
+          "leg": 9
+        },
+        "strikePosition": {
+          "standing": 62,
+          "clinch": 8,
+          "ground": 30
+        },
+        "winMethod": {
+          "ko": 8,
+          "sub": 3,
+          "dec": 2
+        },
+        "fightingStyle": "Striker",
+        "trainsAt": "Revira Black Team",
+        "placeOfBirth": "São Félix, BA, Brazil",
+        "lastEventDate": "2026-12-12",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/roque-conceicao",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/CONCEICAO_ROQUE_L_12-12.png?itok=T1Rxu6fA",
+        "imageSourceUrl": "https://www.ufc.com/athlete/roque-conceicao"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 66,
+        "pot": 66,
+        "longevity": 77,
+        "ratings": {
+          "striking": 67,
+          "grappling": 68,
+          "wrestling": 66,
+          "submissions": 68,
+          "cardio": 64,
+          "durability": 64
+        },
+        "tendencies": {
+          "pressure": 0.4083417713815283,
+          "counter": 0.47778810408921935,
+          "range": 0.512639405204461,
+          "pocket": 0.7373605947955391,
+          "kicking": 0.484,
+          "clinch": 0.34199999999999997,
+          "takedownEntry": 0.33999999999999997,
+          "topControl": 0.81,
+          "submissionHunt": 0.58,
+          "scramble": 0.6400441886057869,
+          "pace": 0.7477777777777778,
+          "starterSpeed": 0.7279788416887878,
+          "riskTolerance": 0.3387003736747546,
+          "finishSeeking": 0.5272727272727272,
+          "chinTucking": 0.6555555555555556,
+          "legKickDefense": 0.36985067326003684
+        },
+        "styleLabels": [
+          {
+            "key": "control-grappler",
+            "label": "Control grappler"
+          },
+          {
+            "key": "fast-starter",
+            "label": "Fast starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/CONCEICAO_ROQUE_L_12-12.png?itok=T1Rxu6fA",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/roque-conceicao",
+      "discoverySources": [
+        "event:ufc-335"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 1,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 1,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/roque-conceicao"
+      ],
+      "qaNotes": "Won UFC debut via Unanimous Decision vs Rojas on 2026-12-12."
+    },
+    {
+      "id": "ufc-piero-guaylupo",
+      "slug": "piero-guaylupo",
+      "name": "Piero Guaylupo",
+      "nickname": null,
+      "country": "Peru",
+      "countryCode": "PE",
+      "hometown": "Piura, Piura",
+      "age": 22,
+      "divisionId": "lightweight",
+      "divisionName": "Lightweight",
+      "heightIn": 68,
+      "weightLb": 155,
+      "reachIn": 68.5,
+      "legReachIn": 36,
+      "proRecord": {
+        "wins": 13,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 11,
+        "subWins": 0,
+        "decWins": 2,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-01-16",
+      "lastEventDate": null,
+      "nextEventDate": "2027-01-16",
+      "officialStats": {
+        "sigStrLandedPerMin": 13.93,
+        "sigStrAbsorbedPerMin": 17.67,
+        "sigStrAccuracyPct": 67,
+        "sigStrDefensePct": 30,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 100,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 1,
+        "avgFightTime": "15:00",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 78,
+          "body": 19,
+          "leg": 3
+        },
+        "strikePosition": {
+          "standing": 94,
+          "clinch": 1,
+          "ground": 5
+        },
+        "winMethod": {
+          "ko": 11,
+          "sub": 0,
+          "dec": 2
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "Piura, Piura, Peru",
+        "lastEventDate": null,
+        "nextEventDate": "2027-01-16",
+        "sourceUrl": "https://www.ufc.com/athlete/piero-guaylupo",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-09/GUAYLUPO_PIERO_R_09-22.png?itok=1K0V6sew",
+        "imageSourceUrl": "https://www.ufc.com/athlete/piero-guaylupo"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 64,
+        "pot": 65,
+        "longevity": 96,
+        "ratings": {
+          "striking": 66,
+          "grappling": 65,
+          "wrestling": 68,
+          "submissions": 65,
+          "cardio": 75,
+          "durability": 45
+        },
+        "tendencies": {
+          "pressure": 0.28191350028886275,
+          "counter": 0.20233309404163669,
+          "range": 0.1620603015075377,
+          "pocket": 1,
+          "kicking": 0.328,
+          "clinch": 0.174,
+          "takedownEntry": 0.1,
+          "topControl": 0.26,
+          "submissionHunt": 0.1,
+          "scramble": 0.3824305506969762,
+          "pace": 1,
+          "starterSpeed": 0.6232855600771738,
+          "riskTolerance": 0.6158895667371816,
+          "finishSeeking": 0.6545454545454545,
+          "chinTucking": 0.55,
+          "legKickDefense": 0.41161886963062505
+        },
+        "styleLabels": [
+          {
+            "key": "pocket-boxer",
+            "label": "Pocket boxer"
+          },
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          },
+          {
+            "key": "front-runner",
+            "label": "Front-runner"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-09/GUAYLUPO_PIERO_R_09-22.png?itok=1K0V6sew",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/piero-guaylupo",
+      "discoverySources": [
+        "event:ufc-fight-night-january-16-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ageAtSnapshot20261001": 21,
+      "birthDate": "2004-10-29",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-01-16",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/piero-guaylupo",
+        "https://www.sherdog.com",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Sherdog reports 13-0-0 (11 KO, 0 SUB, 2 DEC) after DWCS win; ufcstats lists 12-0-0. Turned 22 on 2026-10-29 (21 at 2026-10-01 snapshot)."
+    },
+    {
+      "id": "ufc-damian-piwowarczyk",
+      "slug": "damian-piwowarczyk",
+      "name": "Damian Piwowarczyk",
+      "nickname": null,
+      "country": "Poland",
+      "countryCode": "PL",
+      "hometown": null,
+      "age": 29,
+      "divisionId": "light-heavyweight",
+      "divisionName": "Light Heavyweight",
+      "heightIn": 78.5,
+      "weightLb": 205,
+      "reachIn": 77,
+      "legReachIn": 45,
+      "proRecord": {
+        "wins": 12,
+        "losses": 4,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 7,
+        "subWins": 4,
+        "decWins": 1,
+        "koLosses": 1,
+        "subLosses": 1,
+        "decLosses": 2
+      },
+      "octagonDebut": "2027-01-23",
+      "lastEventDate": null,
+      "nextEventDate": "2027-01-23",
+      "officialStats": {
+        "sigStrLandedPerMin": 7.12,
+        "sigStrAbsorbedPerMin": 7.53,
+        "sigStrAccuracyPct": 42,
+        "sigStrDefensePct": 49,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 6.1,
+        "avgFightTime": "04:55",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 74,
+          "body": 20,
+          "leg": 6
+        },
+        "strikePosition": {
+          "standing": 66,
+          "clinch": 9,
+          "ground": 26
+        },
+        "winMethod": {
+          "ko": 7,
+          "sub": 4,
+          "dec": 1
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": null,
+        "lastEventDate": null,
+        "nextEventDate": "2027-01-23",
+        "sourceUrl": "https://www.ufc.com/athlete/damian-piwowarczyk",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-09/PIWOWARCZYK_DAMIAN_R_09-22.png?itok=d4C1HnH-",
+        "imageSourceUrl": "https://www.ufc.com/athlete/damian-piwowarczyk"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 66,
+        "pot": 66,
+        "longevity": 89,
+        "ratings": {
+          "striking": 68,
+          "grappling": 66,
+          "wrestling": 66,
+          "submissions": 66,
+          "cardio": 66,
+          "durability": 63
+        },
+        "tendencies": {
+          "pressure": 0.4977590356770085,
+          "counter": 0.31832865168539315,
+          "range": 0.3096910112359551,
+          "pocket": 0.940308988764045,
+          "kicking": 0.406,
+          "clinch": 0.366,
+          "takedownEntry": 0.1,
+          "topControl": 0.7220000000000001,
+          "submissionHunt": 0.1,
+          "scramble": 0.8433982503304065,
+          "pace": 0.9411111111111111,
+          "starterSpeed": 0.46561237186227644,
+          "riskTolerance": 0.2879073041981278,
+          "finishSeeking": 1,
+          "chinTucking": 0.6499999999999999,
+          "legKickDefense": 0.5021513077274425
+        },
+        "styleLabels": [
+          {
+            "key": "pocket-boxer",
+            "label": "Pocket boxer"
+          },
+          {
+            "key": "control-grappler",
+            "label": "Control grappler"
+          },
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-09/PIWOWARCZYK_DAMIAN_R_09-22.png?itok=d4C1HnH-",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/damian-piwowarczyk",
+      "discoverySources": [
+        "event:ufc-fight-night-january-23-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "birthDate": "1997-09-14",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-01-23",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/damian-piwowarczyk",
+        "https://en.wikipedia.org/wiki/Damian_Piwowarczyk",
+        "https://www.gidstats.com"
+      ],
+      "qaNotes": "Poland (PL) added. ufc.com lists height 78.5 in / reach 77 in; Wikipedia lists 78 in / 78 in. Booked for 2027-01-23."
+    },
+    {
+      "id": "ufc-trent-miller",
+      "slug": "trent-miller",
+      "name": "Trent Miller",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Las Vegas, NV",
+      "age": 31,
+      "divisionId": "middleweight",
+      "divisionName": "Middleweight",
+      "heightIn": 70.5,
+      "weightLb": 185,
+      "reachIn": 72,
+      "legReachIn": 41,
+      "proRecord": {
+        "wins": 10,
+        "losses": 3,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 7,
+        "subWins": 2,
+        "decWins": 1,
+        "koLosses": 1,
+        "subLosses": 2,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-01-23",
+      "lastEventDate": null,
+      "nextEventDate": "2027-01-23",
+      "officialStats": {
+        "sigStrLandedPerMin": 2.13,
+        "sigStrAbsorbedPerMin": 5.94,
+        "sigStrAccuracyPct": 33,
+        "sigStrDefensePct": 48,
+        "takedownAvgPer15": 3.36,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 1.68,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "04:28",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 63,
+          "body": 16,
+          "leg": 21
+        },
+        "strikePosition": {
+          "standing": 74,
+          "clinch": 0,
+          "ground": 26
+        },
+        "winMethod": {
+          "ko": 7,
+          "sub": 2,
+          "dec": 1
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "Las Vegas, NV, United States",
+        "lastEventDate": null,
+        "nextEventDate": "2027-01-23",
+        "sourceUrl": "https://www.ufc.com/athlete/trent-miller",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-08/MILLER_TRENT_L_08-26.png?itok=5wieQtRA",
+        "imageSourceUrl": "https://www.ufc.com/athlete/trent-miller"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 65,
+        "pot": 66,
+        "longevity": 89,
+        "ratings": {
+          "striking": 62,
+          "grappling": 67,
+          "wrestling": 67,
+          "submissions": 68,
+          "cardio": 65,
+          "durability": 63
+        },
+        "tendencies": {
+          "pressure": 0.3502656531690309,
+          "counter": 0.05,
+          "range": 0.05,
+          "pocket": 1,
+          "kicking": 0.796,
+          "clinch": 0.15,
+          "takedownEntry": 0.6599999999999999,
+          "topControl": 0.7220000000000001,
+          "submissionHunt": 0.6599999999999999,
+          "scramble": 0.8239526186238555,
+          "pace": 0.38666666666666666,
+          "starterSpeed": 0.5125346685015255,
+          "riskTolerance": 0.5832181237415498,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6499999999999999,
+          "legKickDefense": 0.6083626074627544
+        },
+        "styleLabels": [
+          {
+            "key": "opportunistic-wrestler",
+            "label": "Opportunistic wrestler"
+          },
+          {
+            "key": "control-grappler",
+            "label": "Control grappler"
+          },
+          {
+            "key": "submission-hunter",
+            "label": "Submission hunter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-08/MILLER_TRENT_L_08-26.png?itok=5wieQtRA",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/trent-miller",
+      "discoverySources": [
+        "event:ufc-fight-night-january-23-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ageAtSnapshot20261001": 30,
+      "birthDate": "1995-10-31",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-01-23",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/trent-miller",
+        "https://www.ufcstats.com",
+        "https://www.sherdog.com",
+        "https://www.combatreg.com"
+      ],
+      "qaNotes": "ufcstats/Sherdog/CombatReg list 10-3-0 (7 KO, 2 SUB, 1 DEC); minor algorithmic tracker lists 11-4-0. Turned 31 on 2026-10-31 (30 at 2026-10-01 snapshot)."
+    },
+    {
+      "id": "ufc-roman-puga",
+      "slug": "roman-puga",
+      "name": "Roman Puga",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "West Covina, CA",
+      "age": 29,
+      "divisionId": "featherweight",
+      "divisionName": "Featherweight",
+      "heightIn": 67.5,
+      "weightLb": 145,
+      "reachIn": 71.5,
+      "legReachIn": 41,
+      "proRecord": {
+        "wins": 6,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 4,
+        "subWins": 1,
+        "decWins": 1,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-01-23",
+      "lastEventDate": null,
+      "nextEventDate": "2027-01-23",
+      "officialStats": {
+        "sigStrLandedPerMin": 12.4,
+        "sigStrAbsorbedPerMin": 9.2,
+        "sigStrAccuracyPct": 53,
+        "sigStrDefensePct": 54,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 91,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 1,
+        "avgFightTime": "15:00",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 74,
+          "body": 24,
+          "leg": 2
+        },
+        "strikePosition": {
+          "standing": 76,
+          "clinch": 15,
+          "ground": 9
+        },
+        "winMethod": {
+          "ko": 4,
+          "sub": 1,
+          "dec": 1
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "West Covina, CA, United States",
+        "lastEventDate": null,
+        "nextEventDate": "2027-01-23",
+        "sourceUrl": "https://www.ufc.com/athlete/roman-puga",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-08/PUGA_ROMAN_L_08-18.png?itok=z8arsh1H",
+        "imageSourceUrl": "https://www.ufc.com/athlete/roman-puga"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 67,
+        "longevity": 90,
+        "ratings": {
+          "striking": 71,
+          "grappling": 66,
+          "wrestling": 67,
+          "submissions": 65,
+          "cardio": 74,
+          "durability": 59
+        },
+        "tendencies": {
+          "pressure": 0.2216858373753377,
+          "counter": 0.4919354838709678,
+          "range": 0.5306451612903227,
+          "pocket": 0.7193548387096773,
+          "kicking": 0.302,
+          "clinch": 0.51,
+          "takedownEntry": 0.1,
+          "topControl": 0.348,
+          "submissionHunt": 0.1,
+          "scramble": 0.5519967213652228,
+          "pace": 1,
+          "starterSpeed": 0.0996208893925109,
+          "riskTolerance": 0.18197998229481094,
+          "finishSeeking": 0.6545454545454545,
+          "chinTucking": 0.6277777777777778,
+          "legKickDefense": 0.576879649248482
+        },
+        "styleLabels": [
+          {
+            "key": "pocket-boxer",
+            "label": "Pocket boxer"
+          },
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          },
+          {
+            "key": "slow-starter",
+            "label": "Slow starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-08/PUGA_ROMAN_L_08-18.png?itok=z8arsh1H",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/roman-puga",
+      "discoverySources": [
+        "event:ufc-fight-night-january-23-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-01-23",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/roman-puga",
+        "https://www.sherdog.com",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Full pro record 6-1-0 (4 KO, 1 SUB, 1 DEC); UFC main-roster record 0-0-0."
+    },
+    {
+      "id": "ufc-ramiro-jimenez",
+      "slug": "ramiro-jimenez",
+      "name": "Ramiro Jimenez",
+      "nickname": null,
+      "country": "Mexico",
+      "countryCode": "MX",
+      "hometown": "Mexicali, B.C.",
+      "age": 27,
+      "divisionId": "featherweight",
+      "divisionName": "Featherweight",
+      "heightIn": 69.5,
+      "weightLb": 145,
+      "reachIn": 73,
+      "legReachIn": 41.5,
+      "proRecord": {
+        "wins": 11,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 6,
+        "subWins": 3,
+        "decWins": 2,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-01-23",
+      "lastEventDate": null,
+      "nextEventDate": "2027-01-23",
+      "officialStats": {
+        "sigStrLandedPerMin": 14.22,
+        "sigStrAbsorbedPerMin": 2.43,
+        "sigStrAccuracyPct": 65,
+        "sigStrDefensePct": 82,
+        "takedownAvgPer15": 5.2,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 100,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 5.2,
+        "avgFightTime": "02:53",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 63,
+          "body": 34,
+          "leg": 2
+        },
+        "strikePosition": {
+          "standing": 73,
+          "clinch": 15,
+          "ground": 12
+        },
+        "winMethod": {
+          "ko": 6,
+          "sub": 3,
+          "dec": 2
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "Mexicali, B.C., Mexico",
+        "lastEventDate": null,
+        "nextEventDate": "2027-01-23",
+        "sourceUrl": "https://www.ufc.com/athlete/ramiro-jimenez",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-08/JIMENEZ_RAMIRO_R_08-19.png?itok=AOac_e0j",
+        "imageSourceUrl": "https://www.ufc.com/athlete/ramiro-jimenez"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 68,
+        "pot": 68,
+        "longevity": 93,
+        "ratings": {
+          "striking": 71,
+          "grappling": 66,
+          "wrestling": 67,
+          "submissions": 66,
+          "cardio": 68,
+          "durability": 67
+        },
+        "tendencies": {
+          "pressure": 0.3195934358866642,
+          "counter": 0.8060126582278482,
+          "range": 0.9303797468354431,
+          "pocket": 0.31962025316455694,
+          "kicking": 0.302,
+          "clinch": 0.51,
+          "takedownEntry": 0.9666666666666667,
+          "topControl": 0.41400000000000003,
+          "submissionHunt": 0.1,
+          "scramble": 0.35543415557899294,
+          "pace": 1,
+          "starterSpeed": 0.609429517629701,
+          "riskTolerance": 0.506000696812269,
+          "finishSeeking": 1,
+          "chinTucking": 0.6722222222222223,
+          "legKickDefense": 0.4733246220879648
+        },
+        "styleLabels": [
+          {
+            "key": "counter-striker",
+            "label": "Counter striker"
+          },
+          {
+            "key": "chain-wrestler",
+            "label": "Chain wrestler"
+          },
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-08/JIMENEZ_RAMIRO_R_08-19.png?itok=AOac_e0j",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/ramiro-jimenez",
+      "discoverySources": [
+        "event:ufc-fight-night-january-23-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "birthDate": "1999-01-16",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-01-23",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/ramiro-jimenez",
+        "https://www.ufcstats.com",
+        "https://www.fightmatrix.com"
+      ],
+      "qaNotes": "2026-09-12 Noche UFC bout was cancelled (opponent visa issue); UFC debut rescheduled for 2027-01-23."
+    },
+    {
+      "id": "ufc-christopher-alvidrez",
+      "slug": "christopher-alvidrez",
+      "name": "Christopher Alvidrez",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Los Angeles, CA",
+      "age": 29,
+      "divisionId": "welterweight",
+      "divisionName": "Welterweight",
+      "heightIn": 72,
+      "weightLb": 170,
+      "reachIn": 74.5,
+      "legReachIn": 44.5,
+      "proRecord": {
+        "wins": 7,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 5,
+        "subWins": 1,
+        "decWins": 1,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 1
+      },
+      "octagonDebut": null,
+      "lastEventDate": null,
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 6.97,
+        "sigStrAbsorbedPerMin": 2.11,
+        "sigStrAccuracyPct": 62,
+        "sigStrDefensePct": 50,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 100,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 6.34,
+        "avgFightTime": "04:44",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 76,
+          "body": 3,
+          "leg": 21
+        },
+        "strikePosition": {
+          "standing": 52,
+          "clinch": 3,
+          "ground": 45
+        },
+        "winMethod": {
+          "ko": 5,
+          "sub": 1,
+          "dec": 1
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "Los Angeles, CA, United States",
+        "lastEventDate": null,
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/christopher-alvidrez",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-10/ALVIDREZ_CHRISTOPHER_R_09-30.png?itok=z9x2nDHm",
+        "imageSourceUrl": "https://www.ufc.com/athlete/christopher-alvidrez"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 67,
+        "longevity": 91,
+        "ratings": {
+          "striking": 70,
+          "grappling": 67,
+          "wrestling": 67,
+          "submissions": 66,
+          "cardio": 66,
+          "durability": 66
+        },
+        "tendencies": {
+          "pressure": 0.3406056786261119,
+          "counter": 0.7335007173601148,
+          "range": 0.8380918220946916,
+          "pocket": 0.4119081779053085,
+          "kicking": 0.796,
+          "clinch": 0.22199999999999998,
+          "takedownEntry": 0.1,
+          "topControl": 1,
+          "submissionHunt": 0.1,
+          "scramble": 0.7039767153683687,
+          "pace": 0.9244444444444444,
+          "starterSpeed": 0.5501798004494094,
+          "riskTolerance": 0.8370320808147511,
+          "finishSeeking": 1,
+          "chinTucking": 0.6666666666666666,
+          "legKickDefense": 0.4289408821661234
+        },
+        "styleLabels": [
+          {
+            "key": "counter-striker",
+            "label": "Counter striker"
+          },
+          {
+            "key": "outside-kicker",
+            "label": "Outside kicker"
+          },
+          {
+            "key": "control-grappler",
+            "label": "Control grappler"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-10/ALVIDREZ_CHRISTOPHER_R_09-30.png?itok=z9x2nDHm",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/christopher-alvidrez",
+      "discoverySources": [
+        "event:ufc-fight-night-january-23-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active-awaiting-rebooking",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/christopher-alvidrez",
+        "https://www.ufcstats.com",
+        "https://agentmma.com"
+      ],
+      "qaNotes": "Full pro record 7-1-0 (5 KO, 1 SUB, 1 DEC). Withdrew due to injury from UFC Fight Night 297 (2027-01-23 vs Ty Miller); UFC record 0-0-0."
+    },
+    {
+      "id": "ufc-smilla-sundell",
+      "slug": "smilla-sundell",
+      "name": "Smilla Sundell",
+      "nickname": null,
+      "country": "Sweden",
+      "countryCode": "SE",
+      "hometown": null,
+      "age": 22,
+      "divisionId": "womens-bantamweight",
+      "divisionName": "Women's Bantamweight",
+      "heightIn": 70,
+      "weightLb": 135,
+      "reachIn": 69,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 3,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 2,
+        "subWins": 0,
+        "decWins": 1,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-01-23",
+      "lastEventDate": null,
+      "nextEventDate": "2027-01-23",
+      "officialStats": {
+        "sigStrLandedPerMin": 7.07,
+        "sigStrAbsorbedPerMin": 5.67,
+        "sigStrAccuracyPct": 30,
+        "sigStrDefensePct": 56,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "15:00",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 43,
+          "body": 39,
+          "leg": 18
+        },
+        "strikePosition": {
+          "standing": 81,
+          "clinch": 19,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 2,
+          "sub": 0,
+          "dec": 1
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": null,
+        "lastEventDate": null,
+        "nextEventDate": "2027-01-23",
+        "sourceUrl": "https://www.ufc.com/athlete/smilla-sundell",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/SUNDELL_SMILLA_L_10-13.png?itok=Gmp39_jz",
+        "imageSourceUrl": "https://www.ufc.com/athlete/smilla-sundell"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 66,
+        "pot": 74,
+        "longevity": 98,
+        "ratings": {
+          "striking": 66,
+          "grappling": 64,
+          "wrestling": 65,
+          "submissions": 64,
+          "cardio": 70,
+          "durability": 64
+        },
+        "tendencies": {
+          "pressure": 0.4339995850894333,
+          "counter": 0.45891089108910893,
+          "range": 0.4886138613861387,
+          "pocket": 0.7613861386138614,
+          "kicking": 0.718,
+          "clinch": 0.606,
+          "takedownEntry": 0.1,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 0.49196642856813283,
+          "pace": 0.9355555555555556,
+          "starterSpeed": 0.5266755479573831,
+          "riskTolerance": 0.4720441973376355,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6555555555555556,
+          "legKickDefense": 0.25823250150905885
+        },
+        "styleLabels": [
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/SUNDELL_SMILLA_L_10-13.png?itok=Gmp39_jz",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/smilla-sundell",
+      "discoverySources": [
+        "event:ufc-fight-night-january-23-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ageAtSnapshot20261001": 21,
+      "birthDate": "2004-11-12",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-01-23",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/smilla-sundell",
+        "https://en.wikipedia.org/wiki/Smilla_Sundell",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Sweden (SE), height 70 in, reach 69 in, weight 135 lb, pro MMA 3-0-0 (2 KO, 1 DEC). Turned 22 on 2026-11-12 (21 at 2026-10-01 snapshot)."
+    },
+    {
+      "id": "ufc-louis-lee-scott",
+      "slug": "louis-lee-scott",
+      "name": "Louis Lee Scott",
+      "nickname": null,
+      "country": "England",
+      "countryCode": "GB",
+      "hometown": "Leeds",
+      "age": 26,
+      "divisionId": "bantamweight",
+      "divisionName": "Bantamweight",
+      "heightIn": 68,
+      "weightLb": 135,
+      "reachIn": 70,
+      "legReachIn": 38,
+      "proRecord": {
+        "wins": 11,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 7,
+        "subWins": 2,
+        "decWins": 2,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-01-30",
+      "lastEventDate": null,
+      "nextEventDate": "2027-01-30",
+      "officialStats": {
+        "sigStrLandedPerMin": 5.35,
+        "sigStrAbsorbedPerMin": 0.81,
+        "sigStrAccuracyPct": 58,
+        "sigStrDefensePct": 71,
+        "takedownAvgPer15": 2.43,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 100,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "12:20",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 29,
+          "body": 36,
+          "leg": 35
+        },
+        "strikePosition": {
+          "standing": 80,
+          "clinch": 15,
+          "ground": 5
+        },
+        "winMethod": {
+          "ko": 7,
+          "sub": 2,
+          "dec": 2
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "Leeds, England",
+        "lastEventDate": null,
+        "nextEventDate": "2027-01-30",
+        "sourceUrl": "https://www.ufc.com/athlete/louis-lee-scott",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-08/SCOTT_LOUIS_LEE_R_08-19.png?itok=LI80Ph-5",
+        "imageSourceUrl": "https://www.ufc.com/athlete/louis-lee-scott"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 68,
+        "pot": 70,
+        "longevity": 96,
+        "ratings": {
+          "striking": 70,
+          "grappling": 66,
+          "wrestling": 69,
+          "submissions": 65,
+          "cardio": 68,
+          "durability": 72
+        },
+        "tendencies": {
+          "pressure": 0.433793079256627,
+          "counter": 0.8167289719626168,
+          "range": 0.944018691588785,
+          "pocket": 0.30598130841121496,
+          "kicking": 1,
+          "clinch": 0.51,
+          "takedownEntry": 0.505,
+          "topControl": 0.26,
+          "submissionHunt": 0.1,
+          "scramble": 0.6796240714503164,
+          "pace": 0.7444444444444445,
+          "starterSpeed": 0.470719652592929,
+          "riskTolerance": 0.6434019805521515,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.7,
+          "legKickDefense": 0.3181795813952287
+        },
+        "styleLabels": [
+          {
+            "key": "counter-striker",
+            "label": "Counter striker"
+          },
+          {
+            "key": "outside-kicker",
+            "label": "Outside kicker"
+          },
+          {
+            "key": "opportunistic-wrestler",
+            "label": "Opportunistic wrestler"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2025-08/SCOTT_LOUIS_LEE_R_08-19.png?itok=LI80Ph-5",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/louis-lee-scott",
+      "discoverySources": [
+        "event:ufc-336"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-01-30",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/louis-lee-scott",
+        "https://www.sherdog.com",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Full pro record 11-0-0 (7 KO, 2 SUB, 2 DEC) per Sherdog/ufcstats; UFC record 0-0-0."
+    },
+    {
+      "id": "ufc-sean-clancy-jr",
+      "slug": "sean-clancy-jr",
+      "name": "Sean Clancy Jr.",
+      "nickname": null,
+      "country": "Scotland",
+      "countryCode": "GB",
+      "hometown": "Paisley",
+      "age": 24,
+      "divisionId": "welterweight",
+      "divisionName": "Welterweight",
+      "heightIn": 73,
+      "weightLb": 170,
+      "reachIn": 72,
+      "legReachIn": 43,
+      "proRecord": {
+        "wins": 9,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 6,
+        "subWins": 3,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-01-30",
+      "lastEventDate": null,
+      "nextEventDate": "2027-01-30",
+      "officialStats": {
+        "sigStrLandedPerMin": 5.73,
+        "sigStrAbsorbedPerMin": 1.24,
+        "sigStrAccuracyPct": 60,
+        "sigStrDefensePct": 67,
+        "takedownAvgPer15": 1.69,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "08:54",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 67,
+          "body": 22,
+          "leg": 12
+        },
+        "strikePosition": {
+          "standing": 51,
+          "clinch": 0,
+          "ground": 49
+        },
+        "winMethod": {
+          "ko": 6,
+          "sub": 3,
+          "dec": 0
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "Paisley, Scotland",
+        "lastEventDate": null,
+        "nextEventDate": "2027-01-30",
+        "sourceUrl": "https://www.ufc.com/athlete/sean-clancy-jr",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-09/CLANCY_JR_SEAN_R_08-25.png?itok=GM-K67M3",
+        "imageSourceUrl": "https://www.ufc.com/athlete/sean-clancy-jr"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 70,
+        "longevity": 99,
+        "ratings": {
+          "striking": 69,
+          "grappling": 67,
+          "wrestling": 66,
+          "submissions": 66,
+          "cardio": 67,
+          "durability": 69
+        },
+        "tendencies": {
+          "pressure": 0.6878110407926964,
+          "counter": 0.7809773123909249,
+          "range": 0.8985165794066319,
+          "pocket": 0.35148342059336823,
+          "kicking": 0.562,
+          "clinch": 0.15,
+          "takedownEntry": 0.3816666666666667,
+          "topControl": 1,
+          "submissionHunt": 0.1,
+          "scramble": 0.5250807533895746,
+          "pace": 0.7866666666666667,
+          "starterSpeed": 0.8297698175002933,
+          "riskTolerance": 0.20028700687358847,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6833333333333333,
+          "legKickDefense": 0.7162783339229887
+        },
+        "styleLabels": [
+          {
+            "key": "pressure-striker",
+            "label": "Pressure striker"
+          },
+          {
+            "key": "outside-kicker",
+            "label": "Outside kicker"
+          },
+          {
+            "key": "control-grappler",
+            "label": "Control grappler"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-09/CLANCY_JR_SEAN_R_08-25.png?itok=GM-K67M3",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/sean-clancy-jr",
+      "discoverySources": [
+        "event:ufc-336"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ageAtSnapshot20261001": 23,
+      "birthDate": "2002-11-25",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-01-30",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/sean-clancy-jr",
+        "https://www.sherdog.com",
+        "https://ufcalendar.com"
+      ],
+      "qaNotes": "Full pro record 9-0-0 (6 KO, 3 SUB, 0 DEC). Turned 24 on 2026-11-25 (23 at 2026-10-01 snapshot)."
+    },
+    {
+      "id": "ufc-preston-la-grange",
+      "slug": "preston-la-grange",
+      "name": "Preston La Grange",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Cedar Rapids, IA",
+      "age": 28,
+      "divisionId": "middleweight",
+      "divisionName": "Middleweight",
+      "heightIn": 76,
+      "weightLb": 185,
+      "reachIn": 76,
+      "legReachIn": 46,
+      "proRecord": {
+        "wins": 7,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 3,
+        "subWins": 4,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-02-06",
+      "lastEventDate": null,
+      "nextEventDate": "2027-02-06",
+      "officialStats": {
+        "sigStrLandedPerMin": 5,
+        "sigStrAbsorbedPerMin": 1.25,
+        "sigStrAccuracyPct": 63,
+        "sigStrDefensePct": 63,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 67,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 6.25,
+        "avgFightTime": "02:24",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 92,
+          "body": 8,
+          "leg": 0
+        },
+        "strikePosition": {
+          "standing": 67,
+          "clinch": 17,
+          "ground": 17
+        },
+        "winMethod": {
+          "ko": 3,
+          "sub": 4,
+          "dec": 0
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "Cedar Rapids, IA, United States",
+        "lastEventDate": null,
+        "nextEventDate": "2027-02-06",
+        "sourceUrl": "https://www.ufc.com/athlete/preston-la-grange",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/LA_GRANGE_PRESTON_L.png?itok=NemXkxlG",
+        "imageSourceUrl": "https://www.ufc.com/athlete/preston-la-grange"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 67,
+        "longevity": 95,
+        "ratings": {
+          "striking": 68,
+          "grappling": 66,
+          "wrestling": 66,
+          "submissions": 66,
+          "cardio": 66,
+          "durability": 67
+        },
+        "tendencies": {
+          "pressure": 0.5166657922725018,
+          "counter": 0.7625,
+          "range": 0.875,
+          "pocket": 0.375,
+          "kicking": 0.25,
+          "clinch": 0.558,
+          "takedownEntry": 0.1,
+          "topControl": 0.524,
+          "submissionHunt": 0.1,
+          "scramble": 0.6630821339860916,
+          "pace": 0.7055555555555556,
+          "starterSpeed": 0.6040076676200253,
+          "riskTolerance": 0.6480397100442765,
+          "finishSeeking": 1,
+          "chinTucking": 0.6722222222222223,
+          "legKickDefense": 0.3376875363865694
+        },
+        "styleLabels": [
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          },
+          {
+            "key": "front-runner",
+            "label": "Front-runner"
+          },
+          {
+            "key": "aggressive-finisher",
+            "label": "Aggressive finisher"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/LA_GRANGE_PRESTON_L.png?itok=NemXkxlG",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/preston-la-grange",
+      "discoverySources": [
+        "event:ufc-fight-night-february-06-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "birthDate": "1998-12-16",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-02-06",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/preston-la-grange",
+        "https://www.sherdog.com",
+        "https://www.ufcstats.com",
+        "https://ufcalendar.com"
+      ],
+      "qaNotes": "Full pro record 7-1-0 (3 KO, 4 SUB, 0 DEC). Middleweight (185 lb) confirmed for Feb 2027 UFC debut vs Ben Johnston."
+    },
+    {
+      "id": "ufc-taner-trembley",
+      "slug": "taner-trembley",
+      "name": "Taner Trembley",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Fairmont, MN",
+      "age": 31,
+      "divisionId": "featherweight",
+      "divisionName": "Featherweight",
+      "heightIn": 69,
+      "weightLb": 145,
+      "reachIn": 69.5,
+      "legReachIn": 41,
+      "proRecord": {
+        "wins": 7,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 2,
+        "subWins": 5,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 1
+      },
+      "octagonDebut": "2027-02-13",
+      "lastEventDate": null,
+      "nextEventDate": "2027-02-13",
+      "officialStats": {
+        "sigStrLandedPerMin": 9.2,
+        "sigStrAbsorbedPerMin": 12.4,
+        "sigStrAccuracyPct": 46,
+        "sigStrDefensePct": 47,
+        "takedownAvgPer15": 1,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "15:00",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 69,
+          "body": 19,
+          "leg": 12
+        },
+        "strikePosition": {
+          "standing": 87,
+          "clinch": 13,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 2,
+          "sub": 5,
+          "dec": 0
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "Fairmont, MN, United States",
+        "lastEventDate": null,
+        "nextEventDate": "2027-02-13",
+        "sourceUrl": "https://www.ufc.com/athlete/taner-trembley",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-08/TREMBLEY_TANER_R_08-18.png?itok=iasgCf33",
+        "imageSourceUrl": "https://www.ufc.com/athlete/taner-trembley"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 64,
+        "pot": 64,
+        "longevity": 89,
+        "ratings": {
+          "striking": 64,
+          "grappling": 64,
+          "wrestling": 66,
+          "submissions": 64,
+          "cardio": 72,
+          "durability": 53
+        },
+        "tendencies": {
+          "pressure": 0.4037973774355169,
+          "counter": 0.1586956521739129,
+          "range": 0.10652173913043472,
+          "pocket": 1,
+          "kicking": 0.562,
+          "clinch": 0.46199999999999997,
+          "takedownEntry": 0.26666666666666666,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 0.7152119193105503,
+          "pace": 1,
+          "starterSpeed": 0.6625262607192098,
+          "riskTolerance": 0.2765360249918891,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.5944444444444444,
+          "legKickDefense": 0.24520757010383187
+        },
+        "styleLabels": [
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          },
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          },
+          {
+            "key": "risk-averse",
+            "label": "Risk averse"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-08/TREMBLEY_TANER_R_08-18.png?itok=iasgCf33",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/taner-trembley",
+      "discoverySources": [
+        "event:ufc-fight-night-february-13-2027"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-02-13",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/taner-trembley",
+        "https://www.sherdog.com",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Full pro record 7-1-0 (2 KO, 5 SUB, 0 DEC); UFC record 0-0-0."
+    },
+    {
+      "id": "ufc-jorge-masvidal",
+      "slug": "jorge-masvidal",
+      "name": "Jorge Masvidal",
+      "nickname": "Gamebred",
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Miami, FL",
+      "age": 42,
+      "divisionId": "welterweight",
+      "divisionName": "Welterweight",
+      "heightIn": 71,
+      "weightLb": 170,
+      "reachIn": 74,
+      "legReachIn": 39.5,
+      "proRecord": {
+        "wins": 35,
+        "losses": 17,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 16,
+        "subWins": 2,
+        "decWins": 17,
+        "koLosses": 2,
+        "subLosses": 2,
+        "decLosses": 13
+      },
+      "octagonDebut": "2012-07-15",
+      "lastEventDate": "2023-04-08",
+      "nextEventDate": "2027-02-20",
+      "officialStats": {
+        "sigStrLandedPerMin": 4.05,
+        "sigStrAbsorbedPerMin": 3.05,
+        "sigStrAccuracyPct": 48,
+        "sigStrDefensePct": 64,
+        "takedownAvgPer15": 1.38,
+        "takedownAccuracyPct": 25,
+        "takedownDefensePct": 73,
+        "submissionAvgPer15": 0.32,
+        "knockdownAvgPer15": 0.43,
+        "avgFightTime": "13:35",
+        "firstRoundFinishes": 8,
+        "strikeTarget": {
+          "head": 62,
+          "body": 23,
+          "leg": 15
+        },
+        "strikePosition": {
+          "standing": 72,
+          "clinch": 16,
+          "ground": 13
+        },
+        "winMethod": {
+          "ko": 16,
+          "sub": 2,
+          "dec": 17
+        },
+        "fightingStyle": "Boxer",
+        "trainsAt": "American Top Team ATT Coconut Creek, FL",
+        "placeOfBirth": "Miami, FL, United States",
+        "lastEventDate": "2023-04-08",
+        "nextEventDate": "2027-02-20",
+        "sourceUrl": "https://www.ufc.com/athlete/jorge-masvidal",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2023-06/MASVIDAL_JORGE_L_04-08.png?itok=HY-pCa7o",
+        "imageSourceUrl": "https://www.ufc.com/athlete/jorge-masvidal"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 62,
+        "pot": 62,
+        "longevity": 38,
+        "ratings": {
+          "striking": 69,
+          "grappling": 65,
+          "wrestling": 66,
+          "submissions": 63,
+          "cardio": 63,
+          "durability": 46
+        },
+        "tendencies": {
+          "pressure": 0.5230159468493936,
+          "counter": 0.48580246913580244,
+          "range": 0.5228395061728396,
+          "pocket": 0.7271604938271605,
+          "kicking": 0.64,
+          "clinch": 0.534,
+          "takedownEntry": 0.32999999999999996,
+          "topControl": 0.43600000000000005,
+          "submissionHunt": 0.20666666666666667,
+          "scramble": 0.8638365486048674,
+          "pace": 0.6,
+          "starterSpeed": 0.621654660099443,
+          "riskTolerance": 0.1650896316894626,
+          "finishSeeking": 0.39545454545454545,
+          "chinTucking": 0.5555555555555556,
+          "legKickDefense": 0.5591462257864025
+        },
+        "styleLabels": [
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          },
+          {
+            "key": "risk-averse",
+            "label": "Risk averse"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2023-06/MASVIDAL_JORGE_L_04-08.png?itok=HY-pCa7o",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/jorge-masvidal",
+      "discoverySources": [
+        "event:ufc-337"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 12,
+        "losses": 10,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 6,
+        "subWins": 1,
+        "decWins": 5,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 9
+      },
+      "contractStatus": "confirmed-returning-ufc337",
+      "activityStatus": "returning",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/jorge-masvidal",
+        "https://www.ufcstats.com",
+        "https://en.wikipedia.org/wiki/Jorge_Masvidal"
+      ],
+      "qaNotes": "True UFC record 12-10-0 (6 KO, 1 SUB, 5 DEC). Returning out of retirement vs Mike Perry at UFC 337 (2027-02-20)."
+    },
+    {
+      "id": "ufc-adam-livingston",
+      "slug": "adam-livingston",
+      "name": "Adam Livingston",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "NY",
+      "age": 25,
+      "divisionId": "lightweight",
+      "divisionName": "Lightweight",
+      "heightIn": 73,
+      "weightLb": 155,
+      "reachIn": 72.5,
+      "legReachIn": 42,
+      "proRecord": {
+        "wins": 8,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 5,
+        "subWins": 1,
+        "decWins": 2,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2027-02-20",
+      "lastEventDate": null,
+      "nextEventDate": "2027-02-20",
+      "officialStats": {
+        "sigStrLandedPerMin": 4.5,
+        "sigStrAbsorbedPerMin": 4.44,
+        "sigStrAccuracyPct": 36,
+        "sigStrDefensePct": 57,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 67,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "08:54",
+        "firstRoundFinishes": null,
+        "strikeTarget": {
+          "head": 81,
+          "body": 6,
+          "leg": 13
+        },
+        "strikePosition": {
+          "standing": 100,
+          "clinch": 0,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 5,
+          "sub": 1,
+          "dec": 2
+        },
+        "fightingStyle": null,
+        "trainsAt": null,
+        "placeOfBirth": "NY, United States",
+        "lastEventDate": null,
+        "nextEventDate": "2027-02-20",
+        "sourceUrl": "https://www.ufc.com/athlete/adam-livingston",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-09/LIVINGSTON_ADAM_R_09-01.png?itok=jdzeWBC8",
+        "imageSourceUrl": "https://www.ufc.com/athlete/adam-livingston"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 65,
+        "pot": 68,
+        "longevity": 97,
+        "ratings": {
+          "striking": 64,
+          "grappling": 63,
+          "wrestling": 65,
+          "submissions": 64,
+          "cardio": 66,
+          "durability": 65
+        },
+        "tendencies": {
+          "pressure": 0.5956908447643067,
+          "counter": 0.3573333333333333,
+          "range": 0.3593333333333333,
+          "pocket": 0.8906666666666667,
+          "kicking": 0.5880000000000001,
+          "clinch": 0.15,
+          "takedownEntry": 0.1,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 0.8310137233865766,
+          "pace": 0.65,
+          "starterSpeed": 0.24427029139878403,
+          "riskTolerance": 0.5326863450325229,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6611111111111111,
+          "legKickDefense": 0.7823338365526762
+        },
+        "styleLabels": [
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          },
+          {
+            "key": "slow-starter",
+            "label": "Slow starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-09/LIVINGSTON_ADAM_R_09-01.png?itok=jdzeWBC8",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/adam-livingston",
+      "discoverySources": [
+        "event:ufc-337"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-dwcs-booked-2027-02-20",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/adam-livingston",
+        "https://www.sherdog.com",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Full pro record 8-1-0 (5 KO, 1 SUB, 2 DEC); UFC record 0-0-0."
+    },
+    {
+      "id": "ufc-akbar-abdullaev",
+      "slug": "akbar-abdullaev",
+      "name": "Akbar Abdullaev",
+      "nickname": null,
+      "country": "Kyrgyzstan",
+      "countryCode": "KG",
+      "hometown": "Mady",
+      "age": 29,
+      "divisionId": "lightweight",
+      "divisionName": "Lightweight",
+      "heightIn": 69,
+      "weightLb": 155,
+      "reachIn": 70,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 14,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 13,
+        "subWins": 1,
+        "decWins": 0
+      },
+      "octagonDebut": "2026-12-05",
+      "lastEventDate": "2026-12-05",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 7.6,
+        "sigStrAbsorbedPerMin": 1.98,
+        "sigStrAccuracyPct": 61,
+        "sigStrDefensePct": 74,
+        "takedownAvgPer15": 2.48,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 2.48,
+        "avgFightTime": "03:02",
+        "firstRoundFinishes": 10,
+        "strikeTarget": {
+          "head": 59,
+          "body": 33,
+          "leg": 9
+        },
+        "strikePosition": {
+          "standing": 89,
+          "clinch": 11,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 13,
+          "sub": 1,
+          "dec": 0
+        },
+        "fightingStyle": "Muay Thai",
+        "trainsAt": "Al-Munar FC",
+        "placeOfBirth": "Mady, Osh",
+        "lastEventDate": "2026-12-05",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/akbar-abdullaev",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/ABDULLAEV_AKBAR_R_12-05.png?itok=Z4KTqZRa",
+        "imageSourceUrl": "https://www.ufc.com/athlete/akbar-abdullaev"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 67,
+        "longevity": 72,
+        "ratings": {
+          "striking": 71,
+          "grappling": 65,
+          "wrestling": 66,
+          "submissions": 65,
+          "cardio": 65,
+          "durability": 68
+        },
+        "tendencies": {
+          "pressure": 0.6823586306464478,
+          "counter": 0.7567105263157895,
+          "range": 0.8676315789473684,
+          "pocket": 0.3823684210526316,
+          "kicking": 0.484,
+          "clinch": 0.41400000000000003,
+          "takedownEntry": 0.5133333333333333,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 0.5105006067453327,
+          "pace": 0.9944444444444445,
+          "starterSpeed": 0.5839667418741775,
+          "riskTolerance": 0.46542363637621004,
+          "finishSeeking": 1,
+          "chinTucking": 0.6777777777777778,
+          "legKickDefense": 0.3422679140672481
+        },
+        "styleLabels": [
+          {
+            "key": "pressure-striker",
+            "label": "Pressure striker"
+          },
+          {
+            "key": "opportunistic-wrestler",
+            "label": "Opportunistic wrestler"
+          },
+          {
+            "key": "aggressive-finisher",
+            "label": "Aggressive finisher"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/ABDULLAEV_AKBAR_R_12-05.png?itok=Z4KTqZRa",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/akbar-abdullaev",
+      "discoverySources": [
+        "event:ufc-fight-night-december-05-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/akbar-abdullaev",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Lost UFC debut via KO/TKO on 2026-12-05."
+    },
+    {
+      "id": "ufc-ivan-gnizditskiy",
+      "slug": "ivan-gnizditskiy",
+      "name": "Ivan Gnizditskiy",
+      "nickname": "Samurai",
+      "country": "Russia",
+      "countryCode": "RU",
+      "hometown": "Uray",
+      "age": 30,
+      "divisionId": "light-heavyweight",
+      "divisionName": "Light Heavyweight",
+      "heightIn": 73,
+      "weightLb": 205,
+      "reachIn": null,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 7,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 6,
+        "subWins": 1,
+        "decWins": 0
+      },
+      "octagonDebut": "2026-12-05",
+      "lastEventDate": "2026-12-05",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 2.43,
+        "sigStrAbsorbedPerMin": 3.76,
+        "sigStrAccuracyPct": 54,
+        "sigStrDefensePct": 53,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 1.66,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "09:03",
+        "firstRoundFinishes": 5,
+        "strikeTarget": {
+          "head": 50,
+          "body": 36,
+          "leg": 14
+        },
+        "strikePosition": {
+          "standing": 77,
+          "clinch": 5,
+          "ground": 18
+        },
+        "winMethod": {
+          "ko": 6,
+          "sub": 1,
+          "dec": 0
+        },
+        "fightingStyle": "Striker",
+        "trainsAt": "Tiger Muay Thai",
+        "placeOfBirth": "Uray, Russia",
+        "lastEventDate": "2026-12-05",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/ivan-gnizditskiy",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/GNIZDITSKIY_IVAN_R_12-05.png?itok=63JYabxJ",
+        "imageSourceUrl": "https://www.ufc.com/athlete/ivan-gnizditskiy"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 66,
+        "pot": 66,
+        "longevity": 82,
+        "ratings": {
+          "striking": 65,
+          "grappling": 67,
+          "wrestling": 66,
+          "submissions": 68,
+          "cardio": 64,
+          "durability": 65
+        },
+        "tendencies": {
+          "pressure": 0.19414633758906713,
+          "counter": 0.05,
+          "range": 0.05,
+          "pocket": 1,
+          "kicking": 0.6140000000000001,
+          "clinch": 0.27,
+          "takedownEntry": 0.1,
+          "topControl": 0.546,
+          "submissionHunt": 0.6533333333333333,
+          "scramble": 0.44879352271984585,
+          "pace": 0.42000000000000004,
+          "starterSpeed": 0.5934048153321503,
+          "riskTolerance": 0.5689437898257824,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6611111111111111,
+          "legKickDefense": 0.4328490716147663
+        },
+        "styleLabels": [
+          {
+            "key": "submission-hunter",
+            "label": "Submission hunter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/GNIZDITSKIY_IVAN_R_12-05.png?itok=63JYabxJ",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/ivan-gnizditskiy",
+      "discoverySources": [
+        "event:ufc-fight-night-december-05-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/ivan-gnizditskiy",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Lost UFC debut via KO/TKO on 2026-12-05. Reach unconfirmed on ufc.com (~74 in in external sources; left null)."
+    },
+    {
+      "id": "ufc-modestino-rodrigues",
+      "slug": "modestino-rodrigues",
+      "name": "Modestino Rodrigues",
+      "nickname": null,
+      "country": "Brazil",
+      "countryCode": "BR",
+      "hometown": "Fonte Boa, AM",
+      "age": 23,
+      "divisionId": "middleweight",
+      "divisionName": "Middleweight",
+      "heightIn": 75,
+      "weightLb": 185,
+      "reachIn": 77.5,
+      "legReachIn": 42,
+      "proRecord": {
+        "wins": 8,
+        "losses": 2,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 8,
+        "subWins": 0,
+        "decWins": 0
+      },
+      "octagonDebut": "2026-12-05",
+      "lastEventDate": "2026-12-05",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 3.02,
+        "sigStrAbsorbedPerMin": 3.87,
+        "sigStrAccuracyPct": 33,
+        "sigStrDefensePct": 51,
+        "takedownAvgPer15": 0.98,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 100,
+        "submissionAvgPer15": 2.95,
+        "knockdownAvgPer15": 1.97,
+        "avgFightTime": "07:38",
+        "firstRoundFinishes": 6,
+        "strikeTarget": {
+          "head": 63,
+          "body": 7,
+          "leg": 30
+        },
+        "strikePosition": {
+          "standing": 91,
+          "clinch": 7,
+          "ground": 2
+        },
+        "winMethod": {
+          "ko": 8,
+          "sub": 0,
+          "dec": 0
+        },
+        "fightingStyle": "Kickboxer",
+        "trainsAt": "Revira Black Team",
+        "placeOfBirth": "Fonte Boa, AM, Brazil",
+        "lastEventDate": "2026-12-05",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/modestino-rodrigues",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/RODRIGUES_MODESTINO_L_12-05.png?itok=Tos9_O7y",
+        "imageSourceUrl": "https://www.ufc.com/athlete/modestino-rodrigues"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 71,
+        "longevity": 84,
+        "ratings": {
+          "striking": 65,
+          "grappling": 67,
+          "wrestling": 69,
+          "submissions": 72,
+          "cardio": 63,
+          "durability": 65
+        },
+        "tendencies": {
+          "pressure": 0.5752658139018729,
+          "counter": 0.19519867549668868,
+          "range": 0.15298013245033126,
+          "pocket": 1,
+          "kicking": 1,
+          "clinch": 0.318,
+          "takedownEntry": 0.2633333333333333,
+          "topControl": 0.194,
+          "submissionHunt": 1,
+          "scramble": 0.8285995380664204,
+          "pace": 0.4855555555555555,
+          "starterSpeed": 0.3504250609608791,
+          "riskTolerance": 0.5030283859914693,
+          "finishSeeking": 1,
+          "chinTucking": 0.6611111111111111,
+          "legKickDefense": 0.601844223039254
+        },
+        "styleLabels": [
+          {
+            "key": "submission-hunter",
+            "label": "Submission hunter"
+          },
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          },
+          {
+            "key": "aggressive-finisher",
+            "label": "Aggressive finisher"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/RODRIGUES_MODESTINO_L_12-05.png?itok=Tos9_O7y",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/modestino-rodrigues",
+      "discoverySources": [
+        "event:ufc-fight-night-december-05-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 1
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/modestino-rodrigues"
+      ],
+      "qaNotes": "Lost UFC debut via Unanimous Decision on 2026-12-05."
+    },
+    {
+      "id": "ufc-anvarbek-daniyalbekov",
+      "slug": "anvarbek-daniyalbekov",
+      "name": "Anvarbek Daniyalbekov",
+      "nickname": "The Destroyer",
+      "country": "Russia",
+      "countryCode": "RU",
+      "hometown": "Atlanaul, Dagestan",
+      "age": 31,
+      "divisionId": "middleweight",
+      "divisionName": "Middleweight",
+      "heightIn": 71,
+      "weightLb": 185,
+      "reachIn": null,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 15,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 12,
+        "subWins": 0,
+        "decWins": 3
+      },
+      "octagonDebut": "2026-12-05",
+      "lastEventDate": "2026-12-05",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 5.53,
+        "sigStrAbsorbedPerMin": 1,
+        "sigStrAccuracyPct": 58,
+        "sigStrDefensePct": 71,
+        "takedownAvgPer15": 3,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 67,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "15:00",
+        "firstRoundFinishes": 7,
+        "strikeTarget": {
+          "head": 51,
+          "body": 10,
+          "leg": 40
+        },
+        "strikePosition": {
+          "standing": 78,
+          "clinch": 4,
+          "ground": 18
+        },
+        "winMethod": {
+          "ko": 12,
+          "sub": 0,
+          "dec": 3
+        },
+        "fightingStyle": "Striker",
+        "trainsAt": "ATLAN",
+        "placeOfBirth": "Atlanaul, Dagestan, Russia",
+        "lastEventDate": "2026-12-05",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/anvarbek-daniyalbekov",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/DANIYALBEKOV_ANVARBEK_L_12-05.png?itok=T3vBIJpv",
+        "imageSourceUrl": "https://www.ufc.com/athlete/anvarbek-daniyalbekov"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 69,
+        "pot": 69,
+        "longevity": 70,
+        "ratings": {
+          "striking": 72,
+          "grappling": 66,
+          "wrestling": 68,
+          "submissions": 66,
+          "cardio": 70,
+          "durability": 72
+        },
+        "tendencies": {
+          "pressure": 0.43265843518123037,
+          "counter": 0.8005424954792043,
+          "range": 0.9234177215189874,
+          "pocket": 0.3265822784810126,
+          "kicking": 1,
+          "clinch": 0.246,
+          "takedownEntry": 0.6,
+          "topControl": 0.546,
+          "submissionHunt": 0.1,
+          "scramble": 0.2518920324465296,
+          "pace": 0.7644444444444445,
+          "starterSpeed": 0.40986477392560705,
+          "riskTolerance": 0.03,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.7,
+          "legKickDefense": 0.8050402141799051
+        },
+        "styleLabels": [
+          {
+            "key": "counter-striker",
+            "label": "Counter striker"
+          },
+          {
+            "key": "outside-kicker",
+            "label": "Outside kicker"
+          },
+          {
+            "key": "opportunistic-wrestler",
+            "label": "Opportunistic wrestler"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-12/DANIYALBEKOV_ANVARBEK_L_12-05.png?itok=T3vBIJpv",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/anvarbek-daniyalbekov",
+      "discoverySources": [
+        "event:ufc-fight-night-december-05-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 1,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 1,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/anvarbek-daniyalbekov",
+        "https://agentmma.com"
+      ],
+      "qaNotes": "Won UFC debut via Decision on 2026-12-05. Reach uncertain (73-76 in across regional sources; left null)."
+    },
+    {
+      "id": "ufc-alik-lorenz",
+      "slug": "alik-lorenz",
+      "name": "Alik Lorenz",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Davenport, IA",
+      "age": 29,
+      "divisionId": "light-heavyweight",
+      "divisionName": "Light Heavyweight",
+      "heightIn": 74,
+      "weightLb": 205,
+      "reachIn": 77.5,
+      "legReachIn": 45,
+      "proRecord": {
+        "wins": 8,
+        "losses": 3,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 7,
+        "subWins": 1,
+        "decWins": 0
+      },
+      "octagonDebut": "2026-11-21",
+      "lastEventDate": "2026-11-21",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 5.55,
+        "sigStrAbsorbedPerMin": 8.09,
+        "sigStrAccuracyPct": 51,
+        "sigStrDefensePct": 32,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 60,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 1.81,
+        "avgFightTime": "02:46",
+        "firstRoundFinishes": 7,
+        "strikeTarget": {
+          "head": 85,
+          "body": 13,
+          "leg": 2
+        },
+        "strikePosition": {
+          "standing": 91,
+          "clinch": 2,
+          "ground": 7
+        },
+        "winMethod": {
+          "ko": 7,
+          "sub": 1,
+          "dec": 0
+        },
+        "fightingStyle": "Striker",
+        "trainsAt": "The MMA Lab",
+        "placeOfBirth": "Davenport, IA, United States",
+        "lastEventDate": "2026-11-21",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/alik-lorenz",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/LORENZ_ALIK_R_11-21.png?itok=LTnQxcg_",
+        "imageSourceUrl": "https://www.ufc.com/athlete/alik-lorenz"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 64,
+        "pot": 64,
+        "longevity": 78,
+        "ratings": {
+          "striking": 65,
+          "grappling": 65,
+          "wrestling": 65,
+          "submissions": 65,
+          "cardio": 64,
+          "durability": 59
+        },
+        "tendencies": {
+          "pressure": 0.4497361415451635,
+          "counter": 0.09828828828828828,
+          "range": 0.05,
+          "pocket": 1,
+          "kicking": 0.302,
+          "clinch": 0.198,
+          "takedownEntry": 0.1,
+          "topControl": 0.30400000000000005,
+          "submissionHunt": 0.1,
+          "scramble": 0.5392607757413276,
+          "pace": 0.7666666666666667,
+          "starterSpeed": 0.537628965789895,
+          "riskTolerance": 0.7944371827272456,
+          "finishSeeking": 1,
+          "chinTucking": 0.6277777777777778,
+          "legKickDefense": 0.40013693612431833
+        },
+        "styleLabels": [
+          {
+            "key": "pocket-boxer",
+            "label": "Pocket boxer"
+          },
+          {
+            "key": "front-runner",
+            "label": "Front-runner"
+          },
+          {
+            "key": "aggressive-finisher",
+            "label": "Aggressive finisher"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/LORENZ_ALIK_R_11-21.png?itok=LTnQxcg_",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/alik-lorenz",
+      "discoverySources": [
+        "event:ufc-fight-night-november-21-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/alik-lorenz"
+      ],
+      "qaNotes": "Lost UFC debut via KO/TKO on 2026-11-21."
+    },
+    {
+      "id": "ufc-shoaib-yousaf",
+      "slug": "shoaib-yousaf",
+      "name": "Shoaib Yousaf",
+      "nickname": "The Assassin",
+      "country": "England",
+      "countryCode": "GB",
+      "hometown": "Nelson",
+      "age": 31,
+      "divisionId": "lightweight",
+      "divisionName": "Lightweight",
+      "heightIn": 70,
+      "weightLb": 155,
+      "reachIn": 72,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 14,
+        "losses": 4,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 8,
+        "subWins": 2,
+        "decWins": 4
+      },
+      "octagonDebut": "2026-11-21",
+      "lastEventDate": "2026-11-21",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 4.17,
+        "sigStrAbsorbedPerMin": 6.78,
+        "sigStrAccuracyPct": 42,
+        "sigStrDefensePct": 26,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 100,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "03:50",
+        "firstRoundFinishes": 9,
+        "strikeTarget": {
+          "head": 44,
+          "body": 19,
+          "leg": 38
+        },
+        "strikePosition": {
+          "standing": 88,
+          "clinch": 13,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 8,
+          "sub": 2,
+          "dec": 4
+        },
+        "fightingStyle": "MMA",
+        "trainsAt": "Manchester Top Team",
+        "placeOfBirth": "Nelson, England",
+        "lastEventDate": "2026-11-21",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/shoaib-yousaf",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/YOUSAF_SHOAIB_L_11-21.png?itok=ceSbUhXJ",
+        "imageSourceUrl": "https://www.ufc.com/athlete/shoaib-yousaf"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 65,
+        "pot": 65,
+        "longevity": 64,
+        "ratings": {
+          "striking": 64,
+          "grappling": 66,
+          "wrestling": 67,
+          "submissions": 66,
+          "cardio": 65,
+          "durability": 63
+        },
+        "tendencies": {
+          "pressure": 0.537905125019773,
+          "counter": 0.05,
+          "range": 0.05,
+          "pocket": 1,
+          "kicking": 1,
+          "clinch": 0.46199999999999997,
+          "takedownEntry": 0.1,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 1,
+          "pace": 0.6133333333333333,
+          "starterSpeed": 0.30790178839075283,
+          "riskTolerance": 0.5626603895090156,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6499999999999999,
+          "legKickDefense": 0.5375194417934883
+        },
+        "styleLabels": [
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          },
+          {
+            "key": "slow-starter",
+            "label": "Slow starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/YOUSAF_SHOAIB_L_11-21.png?itok=ceSbUhXJ",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/shoaib-yousaf",
+      "discoverySources": [
+        "event:ufc-fight-night-november-21-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/shoaib-yousaf",
+        "https://agentmma.com",
+        "https://www.cbssports.com"
+      ],
+      "qaNotes": "Lost UFC debut via KO/TKO on 2026-11-21. Height 70 in and reach 72 in (72-72.5 in) sourced externally."
+    },
+    {
+      "id": "ufc-john-mitchell",
+      "slug": "john-mitchell",
+      "name": "John Mitchell",
+      "nickname": "The Cork Horse",
+      "country": "Ireland",
+      "countryCode": "IE",
+      "hometown": "Cork",
+      "age": 31,
+      "divisionId": "lightweight",
+      "divisionName": "Lightweight",
+      "heightIn": 71,
+      "weightLb": 155,
+      "reachIn": 74.5,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 12,
+        "losses": 3,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 5,
+        "subWins": 2,
+        "decWins": 5
+      },
+      "octagonDebut": "2026-11-21",
+      "lastEventDate": "2026-11-21",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 6.78,
+        "sigStrAbsorbedPerMin": 4.17,
+        "sigStrAccuracyPct": 74,
+        "sigStrDefensePct": 58,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 100,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 3.91,
+        "avgFightTime": "03:50",
+        "firstRoundFinishes": 5,
+        "strikeTarget": {
+          "head": 73,
+          "body": 23,
+          "leg": 4
+        },
+        "strikePosition": {
+          "standing": 92,
+          "clinch": 4,
+          "ground": 4
+        },
+        "winMethod": {
+          "ko": 5,
+          "sub": 2,
+          "dec": 5
+        },
+        "fightingStyle": "MMA",
+        "trainsAt": "Fight Academy Ireland",
+        "placeOfBirth": "Cork, Ireland",
+        "lastEventDate": "2026-11-21",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/john-mitchell",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/MITCHELL_JOHN_R_11-21.png?itok=6IuAb4pU",
+        "imageSourceUrl": "https://www.ufc.com/athlete/john-mitchell"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 67,
+        "longevity": 70,
+        "ratings": {
+          "striking": 69,
+          "grappling": 66,
+          "wrestling": 67,
+          "submissions": 66,
+          "cardio": 66,
+          "durability": 66
+        },
+        "tendencies": {
+          "pressure": 0.5823529077365222,
+          "counter": 0.5617256637168142,
+          "range": 0.6194690265486726,
+          "pocket": 0.6305309734513274,
+          "kicking": 0.354,
+          "clinch": 0.246,
+          "takedownEntry": 0.1,
+          "topControl": 0.238,
+          "submissionHunt": 0.1,
+          "scramble": 0.22905030646654717,
+          "pace": 0.9033333333333334,
+          "starterSpeed": 0.732424390955154,
+          "riskTolerance": 0.3983956220026899,
+          "finishSeeking": 1,
+          "chinTucking": 0.6666666666666666,
+          "legKickDefense": 0.7734996685038104
+        },
+        "styleLabels": [
+          {
+            "key": "pocket-boxer",
+            "label": "Pocket boxer"
+          },
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          },
+          {
+            "key": "fast-starter",
+            "label": "Fast starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/MITCHELL_JOHN_R_11-21.png?itok=6IuAb4pU",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/john-mitchell",
+      "discoverySources": [
+        "event:ufc-fight-night-november-21-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 1,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 1,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/john-mitchell",
+        "https://matchpro.su"
+      ],
+      "qaNotes": "Won UFC debut via KO/TKO on 2026-11-21. Height ~71 in and reach ~74.5 in sourced externally (medium confidence)."
+    },
+    {
+      "id": "ufc-samuel-sanches",
+      "slug": "samuel-sanches",
+      "name": "Samuel Sanches",
+      "nickname": "The Prodigy",
+      "country": "Brazil",
+      "countryCode": "BR",
+      "hometown": "Salvador, BA",
+      "age": 23,
+      "divisionId": "lightweight",
+      "divisionName": "Lightweight",
+      "heightIn": 70,
+      "weightLb": 155,
+      "reachIn": 74.5,
+      "legReachIn": 40.5,
+      "proRecord": {
+        "wins": 11,
+        "losses": 2,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 8,
+        "subWins": 1,
+        "decWins": 2
+      },
+      "octagonDebut": "2026-04-04",
+      "lastEventDate": "2026-11-14",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 5,
+        "sigStrAbsorbedPerMin": 6.17,
+        "sigStrAccuracyPct": 45,
+        "sigStrDefensePct": 38,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 54,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 1.76,
+        "avgFightTime": "08:31",
+        "firstRoundFinishes": 7,
+        "strikeTarget": {
+          "head": 87,
+          "body": 12,
+          "leg": 1
+        },
+        "strikePosition": {
+          "standing": 88,
+          "clinch": 12,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 8,
+          "sub": 1,
+          "dec": 2
+        },
+        "fightingStyle": "Striker",
+        "trainsAt": "Galpão da Luta",
+        "placeOfBirth": "Salvador, BA, Brazil",
+        "lastEventDate": "2026-11-14",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/samuel-sanches",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/SANCHES_SAMUEL_R_11-14.png?itok=DbXDTqwC",
+        "imageSourceUrl": "https://www.ufc.com/athlete/samuel-sanches"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 63,
+        "pot": 66,
+        "longevity": 81,
+        "ratings": {
+          "striking": 65,
+          "grappling": 63,
+          "wrestling": 64,
+          "submissions": 64,
+          "cardio": 65,
+          "durability": 58
+        },
+        "tendencies": {
+          "pressure": 0.4632948404099402,
+          "counter": 0.22129999999999994,
+          "range": 0.18620000000000014,
+          "pocket": 1,
+          "kicking": 0.276,
+          "clinch": 0.43799999999999994,
+          "takedownEntry": 0.1,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 0.7378724840147901,
+          "pace": 0.7055555555555556,
+          "starterSpeed": 0.5528843420146843,
+          "riskTolerance": 0.287086829725256,
+          "finishSeeking": 1,
+          "chinTucking": 0.6222222222222222,
+          "legKickDefense": 0.5430130789609503
+        },
+        "styleLabels": [
+          {
+            "key": "pocket-boxer",
+            "label": "Pocket boxer"
+          },
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          },
+          {
+            "key": "risk-averse",
+            "label": "Risk averse"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/SANCHES_SAMUEL_R_11-14.png?itok=DbXDTqwC",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/samuel-sanches",
+      "discoverySources": [
+        "event:ufc-334"
+      ],
+      "verifiedAt": "2026-12-17",
+      "birthDate": "2003-01-28",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 1
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/samuel-sanches",
+        "https://www.sherdog.com",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Lost UFC debut via Unanimous Decision vs Evan Elder on 2026-11-14."
+    },
+    {
+      "id": "ufc-marcos-degli",
+      "slug": "marcos-degli",
+      "name": "Marcos Degli",
+      "nickname": "Tailandês",
+      "country": "Brazil",
+      "countryCode": "BR",
+      "hometown": "Campos do Jordão",
+      "age": 26,
+      "divisionId": "flyweight",
+      "divisionName": "Flyweight",
+      "heightIn": 66,
+      "weightLb": 125,
+      "reachIn": 67,
+      "legReachIn": 38,
+      "proRecord": {
+        "wins": 15,
+        "losses": 4,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 9,
+        "subWins": 5,
+        "decWins": 1
+      },
+      "octagonDebut": "2026-11-07",
+      "lastEventDate": "2026-11-07",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 2.71,
+        "sigStrAbsorbedPerMin": 3.07,
+        "sigStrAccuracyPct": 41,
+        "sigStrDefensePct": 65,
+        "takedownAvgPer15": 1.82,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 1.82,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "12:23",
+        "firstRoundFinishes": 8,
+        "strikeTarget": {
+          "head": 63,
+          "body": 16,
+          "leg": 21
+        },
+        "strikePosition": {
+          "standing": 84,
+          "clinch": 7,
+          "ground": 9
+        },
+        "winMethod": {
+          "ko": 9,
+          "sub": 5,
+          "dec": 1
+        },
+        "fightingStyle": "MMA",
+        "trainsAt": "Vale Top Team",
+        "placeOfBirth": "Campos do Jordão, Brazil",
+        "lastEventDate": "2026-11-07",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/marcos-degli",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/DEGLI_MARCOS_R_11-07.png?itok=A4UeUmH4",
+        "imageSourceUrl": "https://www.ufc.com/athlete/marcos-degli"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 70,
+        "longevity": 68,
+        "ratings": {
+          "striking": 65,
+          "grappling": 66,
+          "wrestling": 66,
+          "submissions": 69,
+          "cardio": 64,
+          "durability": 69
+        },
+        "tendencies": {
+          "pressure": 0.43580545163158235,
+          "counter": 0.2769372693726937,
+          "range": 0.25701107011070123,
+          "pocket": 0.9929889298892989,
+          "kicking": 0.796,
+          "clinch": 0.318,
+          "takedownEntry": 0.4033333333333333,
+          "topControl": 0.348,
+          "submissionHunt": 0.7066666666666667,
+          "scramble": 0.7607614645949122,
+          "pace": 0.45111111111111113,
+          "starterSpeed": 0.7089768913134437,
+          "riskTolerance": 0.4175972221031717,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6833333333333333,
+          "legKickDefense": 0.5245833605519358
+        },
+        "styleLabels": [
+          {
+            "key": "submission-hunter",
+            "label": "Submission hunter"
+          },
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          },
+          {
+            "key": "fast-starter",
+            "label": "Fast starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/DEGLI_MARCOS_R_11-07.png?itok=A4UeUmH4",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/marcos-degli",
+      "discoverySources": [
+        "event:ufc-fight-night-november-07-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 1
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/marcos-degli"
+      ],
+      "qaNotes": "Lost UFC debut via Unanimous Decision vs Mitch Raposo on 2026-11-07."
+    },
+    {
+      "id": "ufc-carlos-calderon",
+      "slug": "carlos-calderon",
+      "name": "Carlos Calderon",
+      "nickname": "Chief",
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Los Angeles, CA",
+      "age": 30,
+      "divisionId": "featherweight",
+      "divisionName": "Featherweight",
+      "heightIn": 69,
+      "weightLb": 145,
+      "reachIn": 71,
+      "legReachIn": null,
+      "proRecord": {
+        "wins": 11,
+        "losses": 5,
+        "draws": 0,
+        "noContests": 1
+      },
+      "methods": {
+        "koWins": 2,
+        "subWins": 6,
+        "decWins": 3
+      },
+      "octagonDebut": "2026-11-07",
+      "lastEventDate": "2026-11-07",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 4.34,
+        "sigStrAbsorbedPerMin": 4.57,
+        "sigStrAccuracyPct": 40,
+        "sigStrDefensePct": 37,
+        "takedownAvgPer15": 3.43,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "04:23",
+        "firstRoundFinishes": 5,
+        "strikeTarget": {
+          "head": 71,
+          "body": 29,
+          "leg": 0
+        },
+        "strikePosition": {
+          "standing": 79,
+          "clinch": 21,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 2,
+          "sub": 6,
+          "dec": 3
+        },
+        "fightingStyle": "Freestyle",
+        "trainsAt": "Havoc MMA",
+        "placeOfBirth": "Los Angeles, CA, United States",
+        "lastEventDate": "2026-11-07",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/carlos-calderon",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/CALDERON_CARLOS_R_11-07.png?itok=WgeQCe-t",
+        "imageSourceUrl": "https://www.ufc.com/athlete/carlos-calderon"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 65,
+        "pot": 65,
+        "longevity": 65,
+        "ratings": {
+          "striking": 64,
+          "grappling": 65,
+          "wrestling": 67,
+          "submissions": 66,
+          "cardio": 65,
+          "durability": 63
+        },
+        "tendencies": {
+          "pressure": 0.6000667004000677,
+          "counter": 0.32085253456221197,
+          "range": 0.3129032258064517,
+          "pocket": 0.9370967741935483,
+          "kicking": 0.25,
+          "clinch": 0.654,
+          "takedownEntry": 0.6716666666666666,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 0.8246705129604384,
+          "pace": 0.6322222222222222,
+          "starterSpeed": 0.3273660560020638,
+          "riskTolerance": 0.47132580687325176,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6499999999999999,
+          "legKickDefense": 0.579874521133484
+        },
+        "styleLabels": [
+          {
+            "key": "pocket-boxer",
+            "label": "Pocket boxer"
+          },
+          {
+            "key": "opportunistic-wrestler",
+            "label": "Opportunistic wrestler"
+          },
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-11/CALDERON_CARLOS_R_11-07.png?itok=WgeQCe-t",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/carlos-calderon",
+      "discoverySources": [
+        "event:ufc-fight-night-november-07-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 1,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/carlos-calderon",
+        "https://www.ufcstats.com",
+        "https://www.sherdog.com",
+        "https://agentmma.com"
+      ],
+      "qaNotes": "1 NC (Fury FC 44, Mar 2021). Lost UFC debut via Submission vs Austin Bashi on 2026-11-07. Height 69 in (5ft9-5ft11 across trackers), reach 71 in."
+    },
+    {
+      "id": "ufc-asaf-chopurov",
+      "slug": "asaf-chopurov",
+      "name": "Asaf Chopurov",
+      "nickname": "The Honey Badger",
+      "country": "Georgia",
+      "countryCode": "GE",
+      "hometown": null,
+      "age": 25,
+      "divisionId": "bantamweight",
+      "divisionName": "Bantamweight",
+      "heightIn": 67,
+      "weightLb": 135,
+      "reachIn": 67,
+      "legReachIn": 39,
+      "proRecord": {
+        "wins": 11,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 5,
+        "subWins": 5,
+        "decWins": 1
+      },
+      "octagonDebut": "2026-10-24",
+      "lastEventDate": "2026-10-24",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 3.6,
+        "sigStrAbsorbedPerMin": 5.13,
+        "sigStrAccuracyPct": 56,
+        "sigStrDefensePct": 43,
+        "takedownAvgPer15": 8,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 93,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "15:00",
+        "firstRoundFinishes": 7,
+        "strikeTarget": {
+          "head": 61,
+          "body": 33,
+          "leg": 6
+        },
+        "strikePosition": {
+          "standing": 37,
+          "clinch": 59,
+          "ground": 4
+        },
+        "winMethod": {
+          "ko": 5,
+          "sub": 5,
+          "dec": 1
+        },
+        "fightingStyle": "MMA",
+        "trainsAt": "Team Chingiz Allazov",
+        "placeOfBirth": "Georgia",
+        "lastEventDate": "2026-10-24",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/asaf-chopurov",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/CHOPUROV_ASAF_R_10-24.png?itok=b5Ri0AVs",
+        "imageSourceUrl": "https://www.ufc.com/athlete/asaf-chopurov"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 67,
+        "pot": 71,
+        "longevity": 83,
+        "ratings": {
+          "striking": 64,
+          "grappling": 69,
+          "wrestling": 72,
+          "submissions": 66,
+          "cardio": 69,
+          "durability": 63
+        },
+        "tendencies": {
+          "pressure": 0.6270019644023007,
+          "counter": 0.11624999999999996,
+          "range": 0.0525000000000001,
+          "pocket": 1,
+          "kicking": 0.406,
+          "clinch": 1,
+          "takedownEntry": 1,
+          "topControl": 0.238,
+          "submissionHunt": 0.1,
+          "scramble": 0.5180594991897727,
+          "pace": 0.55,
+          "starterSpeed": 0.7137326736468873,
+          "riskTolerance": 0.5203266576612742,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6499999999999999,
+          "legKickDefense": 0.8661555553553282
+        },
+        "styleLabels": [
+          {
+            "key": "pocket-boxer",
+            "label": "Pocket boxer"
+          },
+          {
+            "key": "chain-wrestler",
+            "label": "Chain wrestler"
+          },
+          {
+            "key": "fast-starter",
+            "label": "Fast starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/CHOPUROV_ASAF_R_10-24.png?itok=b5Ri0AVs",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/asaf-chopurov",
+      "discoverySources": [
+        "event:ufc-333"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ageAtSnapshot20261001": 24,
+      "birthDate": "2001-11-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 1
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/asaf-chopurov",
+        "https://www.ufcstats.com"
+      ],
+      "qaNotes": "Lost UFC debut via Split Decision vs Colby Thicknesse on 2026-10-24. Turned 25 on 2026-11-17 (24 at 2026-10-01 snapshot)."
+    },
+    {
+      "id": "ufc-louis-jourdain",
+      "slug": "louis-jourdain",
+      "name": "Louis Jourdain",
+      "nickname": "The Mad Prince",
+      "country": "Canada",
+      "countryCode": "CA",
+      "hometown": "Longueuil, QC",
+      "age": 29,
+      "divisionId": "bantamweight",
+      "divisionName": "Bantamweight",
+      "heightIn": 69,
+      "weightLb": 135,
+      "reachIn": 69.5,
+      "legReachIn": 41.5,
+      "proRecord": {
+        "wins": 9,
+        "losses": 4,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 4,
+        "subWins": 2,
+        "decWins": 3
+      },
+      "octagonDebut": "2026-10-17",
+      "lastEventDate": "2026-10-17",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 4.72,
+        "sigStrAbsorbedPerMin": 2.6,
+        "sigStrAccuracyPct": 45,
+        "sigStrDefensePct": 55,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 29,
+        "submissionAvgPer15": 1.63,
+        "knockdownAvgPer15": 0.81,
+        "avgFightTime": "09:14",
+        "firstRoundFinishes": 1,
+        "strikeTarget": {
+          "head": 44,
+          "body": 18,
+          "leg": 38
+        },
+        "strikePosition": {
+          "standing": 87,
+          "clinch": 5,
+          "ground": 8
+        },
+        "winMethod": {
+          "ko": 4,
+          "sub": 2,
+          "dec": 3
+        },
+        "fightingStyle": "Striker",
+        "trainsAt": "Brazilian Top Team Canada",
+        "placeOfBirth": "Longueuil, QC, Canada",
+        "lastEventDate": "2026-10-17",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/louis-jourdain",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/JOURDAIN_LOUIS_L_10-17.png?itok=SH3rRSc7",
+        "imageSourceUrl": "https://www.ufc.com/athlete/louis-jourdain"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 65,
+        "pot": 65,
+        "longevity": 78,
+        "ratings": {
+          "striking": 68,
+          "grappling": 64,
+          "wrestling": 62,
+          "submissions": 67,
+          "cardio": 65,
+          "durability": 66
+        },
+        "tendencies": {
+          "pressure": 0.5760550411636568,
+          "counter": 0.5970338983050847,
+          "range": 0.6644067796610169,
+          "pocket": 0.5855932203389831,
+          "kicking": 1,
+          "clinch": 0.27,
+          "takedownEntry": 0.1,
+          "topControl": 0.326,
+          "submissionHunt": 0.6433333333333333,
+          "scramble": 0.7060173384258864,
+          "pace": 0.6744444444444444,
+          "starterSpeed": 0.22971814439604682,
+          "riskTolerance": 0.3206462823865732,
+          "finishSeeking": 0.5681818181818181,
+          "chinTucking": 0.6666666666666666,
+          "legKickDefense": 0.6766806968015106
+        },
+        "styleLabels": [
+          {
+            "key": "outside-kicker",
+            "label": "Outside kicker"
+          },
+          {
+            "key": "submission-hunter",
+            "label": "Submission hunter"
+          },
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/JOURDAIN_LOUIS_L_10-17.png?itok=SH3rRSc7",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/louis-jourdain",
+      "discoverySources": [
+        "event:ufc-fight-night-october-17-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 1,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/louis-jourdain"
+      ],
+      "qaNotes": "Lost UFC debut via Submission vs Timmy Cuamba on 2026-10-17."
+    },
+    {
+      "id": "ufc-nick-galanti",
+      "slug": "nick-galanti",
+      "name": "Nick Galanti",
+      "nickname": null,
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Howell Township, NJ",
+      "age": 28,
+      "divisionId": "middleweight",
+      "divisionName": "Middleweight",
+      "heightIn": 73,
+      "weightLb": 185,
+      "reachIn": 75,
+      "legReachIn": 43,
+      "proRecord": {
+        "wins": 9,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 2,
+        "subWins": 5,
+        "decWins": 2,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2026-10-17",
+      "lastEventDate": "2026-10-17",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 4.46,
+        "sigStrAbsorbedPerMin": 0.5,
+        "sigStrAccuracyPct": 75,
+        "sigStrDefensePct": 50,
+        "takedownAvgPer15": 14.88,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 7.44,
+        "knockdownAvgPer15": 7.44,
+        "avgFightTime": "01:01",
+        "firstRoundFinishes": 5,
+        "strikeTarget": {
+          "head": 89,
+          "body": 11,
+          "leg": 0
+        },
+        "strikePosition": {
+          "standing": 11,
+          "clinch": 11,
+          "ground": 78
+        },
+        "winMethod": {
+          "ko": 2,
+          "sub": 5,
+          "dec": 2
+        },
+        "fightingStyle": "MMA",
+        "trainsAt": "Dante Rivera BJJ",
+        "placeOfBirth": "Howell Township, NJ, United States",
+        "lastEventDate": "2026-10-17",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/nick-galanti",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/GALANTI_NICK_R_10-17.png?itok=JdhH_GSm",
+        "imageSourceUrl": "https://www.ufc.com/athlete/nick-galanti"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 68,
+        "pot": 68,
+        "longevity": 85,
+        "ratings": {
+          "striking": 68,
+          "grappling": 68,
+          "wrestling": 68,
+          "submissions": 70,
+          "cardio": 66,
+          "durability": 66
+        },
+        "tendencies": {
+          "pressure": 0.4247198989638793,
+          "counter": 0.8383408071748879,
+          "range": 0.9715246636771301,
+          "pocket": 0.27847533632286997,
+          "kicking": 0.25,
+          "clinch": 0.41400000000000003,
+          "takedownEntry": 1,
+          "topControl": 1,
+          "submissionHunt": 1,
+          "scramble": 0.5653649901381372,
+          "pace": 0.6455555555555555,
+          "starterSpeed": 0.5838067073980359,
+          "riskTolerance": 0.22733290445736107,
+          "finishSeeking": 1,
+          "chinTucking": 0.6666666666666666,
+          "legKickDefense": 0.7086674653018638
+        },
+        "styleLabels": [
+          {
+            "key": "counter-striker",
+            "label": "Counter striker"
+          },
+          {
+            "key": "chain-wrestler",
+            "label": "Chain wrestler"
+          },
+          {
+            "key": "control-grappler",
+            "label": "Control grappler"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/GALANTI_NICK_R_10-17.png?itok=JdhH_GSm",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/nick-galanti",
+      "discoverySources": [
+        "event:ufc-fight-night-october-17-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 1,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 1,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/nick-galanti"
+      ],
+      "qaNotes": "Won UFC debut via Submission vs Leblanc on 2026-10-17; pro methods updated from 2/4/2 to 2/5/2."
+    },
+    {
+      "id": "ufc-joel-faglier",
+      "slug": "joel-faglier",
+      "name": "Joel Faglier",
+      "nickname": "The Sniper",
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Augusta, GA",
+      "age": 25,
+      "divisionId": "heavyweight",
+      "divisionName": "Heavyweight",
+      "heightIn": 74,
+      "weightLb": 240,
+      "reachIn": 73.5,
+      "legReachIn": 43,
+      "proRecord": {
+        "wins": 7,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 3,
+        "subWins": 3,
+        "decWins": 1,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "octagonDebut": "2026-10-17",
+      "lastEventDate": "2026-10-17",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 7.1,
+        "sigStrAbsorbedPerMin": 8.35,
+        "sigStrAccuracyPct": 67,
+        "sigStrDefensePct": 47,
+        "takedownAvgPer15": 2.09,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": 67,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "07:11",
+        "firstRoundFinishes": 4,
+        "strikeTarget": {
+          "head": 37,
+          "body": 51,
+          "leg": 12
+        },
+        "strikePosition": {
+          "standing": 86,
+          "clinch": 6,
+          "ground": 8
+        },
+        "winMethod": {
+          "ko": 3,
+          "sub": 3,
+          "dec": 1
+        },
+        "fightingStyle": "Karate",
+        "trainsAt": "Faglier’s MMA",
+        "placeOfBirth": "Augusta, GA, United States",
+        "lastEventDate": "2026-10-17",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/joel-faglier",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/FAGLIER_JOEL_R_10-17.png?itok=YydkpsHu",
+        "imageSourceUrl": "https://www.ufc.com/athlete/joel-faglier"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 65,
+        "pot": 66,
+        "longevity": 88,
+        "ratings": {
+          "striking": 66,
+          "grappling": 65,
+          "wrestling": 66,
+          "submissions": 66,
+          "cardio": 67,
+          "durability": 62
+        },
+        "tendencies": {
+          "pressure": 0.4464557695822326,
+          "counter": 0.253169014084507,
+          "range": 0.22676056338028183,
+          "pocket": 1,
+          "kicking": 0.562,
+          "clinch": 0.294,
+          "takedownEntry": 0.44833333333333336,
+          "topControl": 0.326,
+          "submissionHunt": 0.1,
+          "scramble": 0.9126160484909596,
+          "pace": 0.9388888888888889,
+          "starterSpeed": 0.33358412504010926,
+          "riskTolerance": 0.4165872621379417,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6444444444444444,
+          "legKickDefense": 0.4804412790502691
+        },
+        "styleLabels": [
+          {
+            "key": "scrambler",
+            "label": "Scrambler"
+          },
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          },
+          {
+            "key": "slow-starter",
+            "label": "Slow starter"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/FAGLIER_JOEL_R_10-17.png?itok=YydkpsHu",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/joel-faglier",
+      "discoverySources": [
+        "event:ufc-fight-night-october-17-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 1,
+        "losses": 0,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 1,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 0,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/joel-faglier"
+      ],
+      "qaNotes": "Won UFC debut via KO/TKO vs Mahjoub on 2026-10-17; pro methods updated from 2/3/1 to 3/3/1."
+    },
+    {
+      "id": "ufc-mackenzie-stiller",
+      "slug": "mackenzie-stiller",
+      "name": "Mackenzie Stiller",
+      "nickname": "Mack-Judo",
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "McHenry, IL",
+      "age": 27,
+      "divisionId": "womens-flyweight",
+      "divisionName": "Women's Flyweight",
+      "heightIn": 62.5,
+      "weightLb": 125,
+      "reachIn": 62.5,
+      "legReachIn": 36.5,
+      "proRecord": {
+        "wins": 6,
+        "losses": 2,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 0,
+        "subWins": 5,
+        "decWins": 1
+      },
+      "octagonDebut": "2026-10-17",
+      "lastEventDate": "2026-10-17",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 3.99,
+        "sigStrAbsorbedPerMin": 6.71,
+        "sigStrAccuracyPct": 33,
+        "sigStrDefensePct": 55,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "04:46",
+        "firstRoundFinishes": 4,
+        "strikeTarget": {
+          "head": 47,
+          "body": 37,
+          "leg": 16
+        },
+        "strikePosition": {
+          "standing": 100,
+          "clinch": 0,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 0,
+          "sub": 5,
+          "dec": 1
+        },
+        "fightingStyle": "Grappler",
+        "trainsAt": "One Touch Fight Team",
+        "placeOfBirth": "McHenry, IL, United States",
+        "lastEventDate": "2026-10-17",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/mackenzie-stiller",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/STILLER_MACKENZIE_R_10-17.png?itok=kv1pFuL_",
+        "imageSourceUrl": "https://www.ufc.com/athlete/mackenzie-stiller"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 65,
+        "pot": 65,
+        "longevity": 85,
+        "ratings": {
+          "striking": 65,
+          "grappling": 65,
+          "wrestling": 65,
+          "submissions": 67,
+          "cardio": 64,
+          "durability": 64
+        },
+        "tendencies": {
+          "pressure": 0.48473443460160925,
+          "counter": 0.05,
+          "range": 0.05,
+          "pocket": 1,
+          "kicking": 0.666,
+          "clinch": 0.15,
+          "takedownEntry": 0.1,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 0.5196404142881854,
+          "pace": 0.5933333333333334,
+          "starterSpeed": 0.34380229997647194,
+          "riskTolerance": 0.3820985548179673,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6555555555555556,
+          "legKickDefense": 0.35523900070011444
+        },
+        "styleLabels": [
+          {
+            "key": "balanced",
+            "label": "Balanced"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-10/STILLER_MACKENZIE_R_10-17.png?itok=kv1pFuL_",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/mackenzie-stiller",
+      "discoverySources": [
+        "event:ufc-fight-night-october-17-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/mackenzie-stiller"
+      ],
+      "qaNotes": "Lost UFC debut via KO/TKO vs Katlyn Cerminara on 2026-10-17."
+    },
+    {
+      "id": "ufc-jessie-rosas",
+      "slug": "jessie-rosas",
+      "name": "Jessie Rosas",
+      "nickname": "Tachidito",
+      "country": "United States",
+      "countryCode": "US",
+      "hometown": "Clovis, NM",
+      "age": 24,
+      "divisionId": "featherweight",
+      "divisionName": "Featherweight",
+      "heightIn": 67.5,
+      "weightLb": 145,
+      "reachIn": 68,
+      "legReachIn": 39,
+      "proRecord": {
+        "wins": 8,
+        "losses": 2,
+        "draws": 0,
+        "noContests": 0
+      },
+      "methods": {
+        "koWins": 2,
+        "subWins": 4,
+        "decWins": 1,
+        "koLosses": 1,
+        "subLosses": 1,
+        "decLosses": 0
+      },
+      "octagonDebut": "2026-09-12",
+      "lastEventDate": "2026-09-12",
+      "nextEventDate": null,
+      "officialStats": {
+        "sigStrLandedPerMin": 5,
+        "sigStrAbsorbedPerMin": 11.67,
+        "sigStrAccuracyPct": 50,
+        "sigStrDefensePct": 46,
+        "takedownAvgPer15": 0,
+        "takedownAccuracyPct": null,
+        "takedownDefensePct": null,
+        "submissionAvgPer15": 0,
+        "knockdownAvgPer15": 0,
+        "avgFightTime": "00:36",
+        "firstRoundFinishes": 5,
+        "strikeTarget": {
+          "head": 0,
+          "body": 33,
+          "leg": 67
+        },
+        "strikePosition": {
+          "standing": 100,
+          "clinch": 0,
+          "ground": 0
+        },
+        "winMethod": {
+          "ko": 2,
+          "sub": 4,
+          "dec": 1
+        },
+        "fightingStyle": "Grappler",
+        "trainsAt": null,
+        "placeOfBirth": "Clovis, NM, United States",
+        "lastEventDate": "2026-09-12",
+        "nextEventDate": null,
+        "sourceUrl": "https://www.ufc.com/athlete/jessie-rosas",
+        "fetchedAt": "2026-12-17T09:50:00.000Z",
+        "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-08/ROSAS_JESSIE_R_08-08.png?itok=9lFjJtOe",
+        "imageSourceUrl": "https://www.ufc.com/athlete/jessie-rosas"
+      },
+      "derivedModelRatings": {
+        "note": "Estimated on a 0 to 100 scale by the game rating pipeline from official UFC stats and style; not official UFC statistics.",
+        "ovr": 66,
+        "pot": 74,
+        "longevity": 89,
+        "ratings": {
+          "striking": 66,
+          "grappling": 66,
+          "wrestling": 66,
+          "submissions": 66,
+          "cardio": 66,
+          "durability": 65
+        },
+        "tendencies": {
+          "pressure": 0.19394079063352931,
+          "counter": 0.05,
+          "range": 0.05,
+          "pocket": 1,
+          "kicking": 1,
+          "clinch": 0.15,
+          "takedownEntry": 0.1,
+          "topControl": 0.15,
+          "submissionHunt": 0.1,
+          "scramble": 0.49836004588199834,
+          "pace": 0.7055555555555556,
+          "starterSpeed": 0.3497400579028018,
+          "riskTolerance": 0.4802433098861748,
+          "finishSeeking": 0.2,
+          "chinTucking": 0.6611111111111111,
+          "legKickDefense": 0.6656812231880802
+        },
+        "styleLabels": [
+          {
+            "key": "high-pace",
+            "label": "High pace"
+          }
+        ]
+      },
+      "imageUrl": "https://ufc.com/images/styles/athlete_bio_full_body/s3/2026-08/ROSAS_JESSIE_R_08-08.png?itok=9lFjJtOe",
+      "imageCopyrightNote": "Official ufc.com profile image URL; rights remain with UFC.",
+      "sourceUrl": "https://www.ufc.com/athlete/jessie-rosas",
+      "discoverySources": [
+        "event:ufc-fight-night-september-12-2026"
+      ],
+      "verifiedAt": "2026-12-17",
+      "ageAtSnapshot20261001": 23,
+      "birthDate": "2002-12-04",
+      "ufcRecord": {
+        "wins": 0,
+        "losses": 1,
+        "draws": 0,
+        "noContests": 0
+      },
+      "ufcMethods": {
+        "koWins": 0,
+        "subWins": 0,
+        "decWins": 0,
+        "koLosses": 1,
+        "subLosses": 0,
+        "decLosses": 0
+      },
+      "contractStatus": "confirmed-active-reinstated-sep-2026",
+      "activityStatus": "active",
+      "imageVerified": {
+        "httpStatus": 200,
+        "verifiedAt": "2026-12-17",
+        "identityMatchConfirmed": true
+      },
+      "qaSources": [
+        "https://www.ufc.com/athlete/jessie-rosas",
+        "https://www.ufcstats.com",
+        "https://www.sherdog.com"
+      ],
+      "qaNotes": "Brief Aug 2026 release reversed and re-signed for Noche UFC (2026-09-12, L KO/TKO vs Sean King III). 8th regional pro win method unclassified on Sherdog (2 KO, 4 SUB, 1 DEC, 1 other). Turned 24 on 2026-12-04 (23 at 2026-10-01 snapshot)."
+    }
+  ],
+  "excludedCandidates": {
+    "duplicatesCount": 1,
+    "duplicates": [
+      {
+        "slug": "jonny-parsons",
+        "name": "Jonny Parsons",
+        "duplicateOf": "ufc-norma-dyumont-viana-3",
+        "reason": "Already exists under transliterated slug in snapshot"
+      }
+    ],
+    "notFightingOrInvalidCount": 27,
+    "notFightingOrInvalid": [
+      {
+        "slug": "robert-valentin",
+        "name": null,
+        "status": null
+      },
+      {
+        "slug": "da",
+        "name": null,
+        "status": null
+      },
+      {
+        "slug": "aoriqileng",
+        "name": "Aoriqileng",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "edson-barboza",
+        "name": "Edson Barboza",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "darren-elkins",
+        "name": "Darren Elkins",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "bruno-lopes",
+        "name": "Bruno Lopes",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "ravena-oliveira-morais",
+        "name": "Ravena Oliveira",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "hailey-cowan",
+        "name": "Hailey Cowan",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "cody-gibson",
+        "name": "Cody Gibson",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "stewart-nicoll",
+        "name": "Stewart Nicoll",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "michel-pereira",
+        "name": "Michel Pereira",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "bekzat-almakhan",
+        "name": "Bekzat Almakhan",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "matt-schnell",
+        "name": "Matt Schnell",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "ariane-carnelossi",
+        "name": "Ariane Carnelossi",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "cameron-smotherman",
+        "name": "Cameron Smotherman",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "carlston-harris",
+        "name": "Carlston Harris",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "tuco-tokkos",
+        "name": "Tuco Tokkos",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "ivan-erslan",
+        "name": "Ivan Erslan",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "ketlen-vieira",
+        "name": "Ketlen Vieira",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "lyudovit-klayn-1",
+        "name": "Daniel Barez",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "vince-morales",
+        "name": "Vince Morales",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "mayra-bueno-silva",
+        "name": "Mayra Bueno Silva",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "max-griffin",
+        "name": "Max Griffin",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "stephan-bonnar",
+        "name": "Stephan Bonnar",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "joe-lauzon",
+        "name": "Joe Lauzon",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "ryan-hall",
+        "name": "Ryan Hall",
+        "status": "Not Fighting"
+      },
+      {
+        "slug": "david-teymur",
+        "name": "David Teymur",
+        "status": "Not Fighting"
+      }
+    ],
+    "inactiveOverTwoYearsCount": 10,
+    "inactiveOverTwoYears": [
+      {
+        "slug": "li-jingliang",
+        "name": "Li Jingliang",
+        "status": "Active",
+        "lastResultDateText": "Aug. 17, 2024",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/li-jingliang"
+      },
+      {
+        "slug": "rani-yahya",
+        "name": "Rani Yahya",
+        "status": "Active",
+        "lastResultDateText": "Apr. 27, 2024",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/rani-yahya"
+      },
+      {
+        "slug": "gregor-gillespie",
+        "name": "Gregor Gillespie",
+        "status": "Active",
+        "lastResultDateText": "May. 8, 2021",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/gregor-gillespie"
+      },
+      {
+        "slug": "nick-diaz",
+        "name": "Nick Diaz",
+        "status": "Active",
+        "lastResultDateText": "Sep. 25, 2021",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/nick-diaz"
+      },
+      {
+        "slug": "al-iaquinta",
+        "name": "Al Iaquinta",
+        "status": "Active",
+        "lastResultDateText": "Nov. 6, 2021",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/al-iaquinta"
+      },
+      {
+        "slug": "frankie-saenz",
+        "name": "Frankie Saenz",
+        "status": "Active",
+        "lastResultDateText": "Aug. 1, 2020",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/frankie-saenz"
+      },
+      {
+        "slug": "cortney-casey",
+        "name": "Cortney Casey",
+        "status": "Active",
+        "lastResultDateText": "Jul. 9, 2022",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/cortney-casey"
+      },
+      {
+        "slug": "alex-reyes",
+        "name": "Alex Reyes",
+        "status": "Active",
+        "lastResultDateText": "Aug. 17, 2024",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/alex-reyes"
+      },
+      {
+        "slug": "denis-tiuliulin",
+        "name": "Denis Tiuliulin",
+        "status": "Active",
+        "lastResultDateText": "Aug. 3, 2024",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/denis-tiuliulin"
+      },
+      {
+        "slug": "lucie-pudilova",
+        "name": "Lucie Pudilova",
+        "status": "Active",
+        "lastResultDateText": "Jul. 20, 2024",
+        "reason": "Last recorded UFC bout more than 730 days before snapshot and not ranked or booked on a current UFC card",
+        "sourceUrl": "https://www.ufc.com/athlete/lucie-pudilova"
+      }
+    ],
+    "unconfirmedDwcsProfilesCount": 12,
+    "unconfirmedDwcsProfiles": [
+      {
+        "slug": "igor-cavalcanti",
+        "name": "Igor Cavalcanti",
+        "status": "Active",
+        "divisionLabel": "Middleweight Division",
+        "record": {
+          "w": 1,
+          "l": 1,
+          "d": 0
+        },
+        "placeOfBirth": null,
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/igor-cavalcanti"
+      },
+      {
+        "slug": "mayton-perea",
+        "name": "Mayton Perea",
+        "status": "Active",
+        "divisionLabel": "Welterweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": null,
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/mayton-perea"
+      },
+      {
+        "slug": "callum-connor",
+        "name": "Callum Connor",
+        "status": "Active",
+        "divisionLabel": "Lightweight Division",
+        "record": {
+          "w": 0,
+          "l": 1,
+          "d": 0
+        },
+        "placeOfBirth": "Manchester, England",
+        "octagonDebut": "Dec. 16, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/callum-connor"
+      },
+      {
+        "slug": "ian-escuza",
+        "name": "Ian Escuza",
+        "status": "Active",
+        "divisionLabel": "Featherweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": null,
+        "octagonDebut": "Dec. 16, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/ian-escuza"
+      },
+      {
+        "slug": "adama-diop",
+        "name": "Adama Diop",
+        "status": "Active",
+        "divisionLabel": "Heavyweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": null,
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/adama-diop"
+      },
+      {
+        "slug": "george-staines",
+        "name": "George Staines",
+        "status": "Active",
+        "divisionLabel": "Lightweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": "Hull, England",
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/george-staines"
+      },
+      {
+        "slug": "aieza-bertolso",
+        "name": "Aieza Bertolso",
+        "status": "Active",
+        "divisionLabel": "Women's Strawweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": "Alto Taquari, MT, Brazil",
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/aieza-bertolso"
+      },
+      {
+        "slug": "salhahuddin-everett",
+        "name": "Salhahuddin Everett",
+        "status": "Active",
+        "divisionLabel": "Welterweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": "Las Vegas, NV, United States",
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/salhahuddin-everett"
+      },
+      {
+        "slug": "mateus-soares",
+        "name": "Mateus Soares",
+        "status": "Active",
+        "divisionLabel": "Bantamweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": "São João de Meriti, RJ, Brazil",
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/mateus-soares"
+      },
+      {
+        "slug": "gregory-foster",
+        "name": "Gregory Foster",
+        "status": "Active",
+        "divisionLabel": "Lightweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": "United States",
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/gregory-foster"
+      },
+      {
+        "slug": "luis-francischinelli",
+        "name": "Luis Francischinelli",
+        "status": "Active",
+        "divisionLabel": "Welterweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": "Itu, SP, Brazil",
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/luis-francischinelli"
+      },
+      {
+        "slug": "douglas-da-lapa",
+        "name": "Douglas Da Lapa",
+        "status": "Active",
+        "divisionLabel": "Middleweight Division",
+        "record": {
+          "w": 1,
+          "l": 0,
+          "d": 0
+        },
+        "placeOfBirth": "Rio de Janeiro, RJ, Brazil",
+        "octagonDebut": "Dec. 17, 2026",
+        "reason": "Recently published DWCS / prospect profile on ufc.com sitemap with 0 UFC main-roster fight cards or bookings and incomplete verification data",
+        "sourceUrl": "https://www.ufc.com/athlete/douglas-da-lapa"
+      }
+    ]
+  },
+  "qaAuditCompletedAt": "2026-12-17"
+}

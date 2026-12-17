@@ -241,6 +241,10 @@ export interface OfficialStats {
   nextEventDate?: string | null;
   sourceUrl: string;
   fetchedAt: string;
+  /** Official profile image URL when published by ufc.com; null/absent if unavailable. */
+  imageUrl?: string | null;
+  /** Source page where the official image URL was verified; third-party rights remain with UFC. */
+  imageSourceUrl?: string | null;
 }
 
 export interface Fighter {

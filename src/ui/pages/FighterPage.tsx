@@ -31,7 +31,8 @@ import { Bar, DataTable, EstimatedRating, KeyValues, LineChart, Notice, Panel, R
  * the career before this save and never change inside it, so they sit beside the simulated career
  * rather than inside it.
  */
-function OfficialStatsPanel({ stats }: { stats: NonNullable<Fighter['officialStats']> }) {
+function OfficialStatsPanel({ stats, fighterName }: { stats: NonNullable<Fighter['officialStats']>; fighterName: string }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const v = (n: number | null, suffix = '', digits = 2) => (n === null || n === undefined ? 'Not published' : `${Number(n).toFixed(digits)}${suffix}`);
   const pct = (n: number | null) => (n === null || n === undefined ? 'Not published' : `${Math.round(n)}%`);
   // Saves made from the first build of this snapshot hold placeholder values the profile renders when
@@ -70,6 +71,24 @@ function OfficialStatsPanel({ stats }: { stats: NonNullable<Fighter['officialSta
   if (bookedCard) rows.push(['Booked on a card at snapshot time', formatDate(bookedCard)]);
   return (
     <Panel title="Official career statistics">
+      {stats.imageUrl && !imgFailed && (
+        <div className="fighter-photo-wrap">
+          <img
+            className="fighter-photo"
+            src={stats.imageUrl}
+            alt={fighterName}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+          />
+          <div className="fighter-photo-credit">
+            <div>Official athlete profile portrait</div>
+            <a href={stats.imageSourceUrl ?? stats.sourceUrl} target="_blank" rel="noreferrer">
+              ufc.com profile source
+            </a>
+          </div>
+        </div>
+      )}
       <KeyValues rows={rows} />
       <p className="provenance">
         Sourced from the official athlete profile, fetched {stats.fetchedAt.slice(0, 10)}. These are the real career before this
@@ -239,7 +258,7 @@ export function FighterPage() {
             />
           </Panel>
 
-          {fighter.officialStats && <OfficialStatsPanel stats={fighter.officialStats} />}
+          {fighter.officialStats && <OfficialStatsPanel stats={fighter.officialStats} fighterName={fighter.name} />}
           <Panel title="Record and standing">
             <KeyValues
               rows={[

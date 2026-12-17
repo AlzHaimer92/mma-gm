@@ -165,6 +165,8 @@ export const COUNTRY_ISO: Record<string, string> = {
 const COUNTRY_SPELLING: Record<string, string> = {
   'Bosnia & Herzegovina': 'Bosnia and Herzegovina',
   'Bosnia &amp; Herzegovina': 'Bosnia and Herzegovina',
+  Connecticut: 'United States',
+  Osh: 'Kyrgyzstan',
   USA: 'United States',
   UK: 'United Kingdom',
 };
