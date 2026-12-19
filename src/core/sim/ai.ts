@@ -1,3 +1,4 @@
+import { buildSubmissionPickWeight } from '../config/builds';
 import { CALIBRATION as C } from '../config/calibration';
 import { clamp, Rng } from '../rng';
 import type { FightAction, StrikeAction, SubmissionName, WrestlingAction } from '../types/fight';
@@ -507,9 +508,13 @@ const BACK_SUBMISSION_SHARE: Partial<Record<SubmissionName, number>> = {
 };
 
 /** Picks the submission to attempt, weighted by how common it is. One draw, like a plain pick. */
-function pickSubmission(rng: Rng, st: FightState, subs: SubmissionName[]): SubmissionName {
+function pickSubmission(rng: Rng, st: FightState, subs: SubmissionName[], side: SideState): SubmissionName {
   const fromBack = st.position.zone === 'ground' && st.position.ground === 'back';
-  return rng.weighted(subs, (s) => (fromBack ? BACK_SUBMISSION_SHARE[s] ?? SUBMISSION_COMMONNESS[s] : SUBMISSION_COMMONNESS[s]));
+  const fromBottomGuard = st.position.zone === 'ground' && st.position.ground === 'guard' && st.position.controller !== side.idx;
+  return rng.weighted(subs, (s) => {
+    const base = fromBack ? BACK_SUBMISSION_SHARE[s] ?? SUBMISSION_COMMONNESS[s] : SUBMISSION_COMMONNESS[s];
+    return base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard);
+  });
 }
 
 /**
@@ -561,7 +566,7 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
     opts.push({ item: { action: { kind: 'grapple', name: 'take-back' }, power: 0.7 }, weight: 0.7 * side.base.grappling / 100 });
     if (subs.length > 0) {
       opts.push({
-        item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs), stage: 'entry' }, power: 0.7 },
+        item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs, side), stage: 'entry' }, power: 0.7 },
         weight: 0.04 * side.plan.submission * submissionAppetite(st, side),
       });
     }
@@ -587,7 +592,7 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
     // their own, so the same number of attempts would put submissions far above their real rate.
     if (subs.length > 0) {
       opts.push({
-        item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs), stage: 'entry' }, power: 0.75 },
+        item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs, side), stage: 'entry' }, power: 0.75 },
         weight: 0.072 * side.plan.submission * (0.5 + side.base.submissions / 110) * (dominant ? 1.4 : 0.8) * submissionAppetite(st, side),
       });
     }
@@ -623,7 +628,7 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
     });
     if (subs.length > 0) {
       opts.push({
-        item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs), stage: 'entry' }, power: 0.7 },
+        item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs, side), stage: 'entry' }, power: 0.7 },
         weight: 0.09 * side.plan.submission * (0.4 + side.base.submissions / 100) * (trapped ? 0.5 : 1.2) * submissionAppetite(st, side),
       });
     }

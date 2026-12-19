@@ -170,7 +170,9 @@ export function generateFighter(rng: Rng, opts: GenerateFighterOptions): Fighter
   const women = division.gender === 'women';
   const firstName = rng.pick(women ? bank.firstFemale : bank.first);
   const lastName = women ? feminineSurname(bank.code, rng.pick(bank.last)) : rng.pick(bank.last);
-  const build = opts.build ?? rng.pick(Object.keys(BUILDS) as BuildType[]);
+  // 'supple' is an uncommon player-selectable frame, so default random generation keeps the
+  // original eight builds and preserves seeded world outcomes and engine calibration.
+  const build = opts.build ?? rng.pick((Object.keys(BUILDS) as BuildType[]).filter((b) => b !== 'supple'));
   const phys = generatePhysicals(rng, division, build);
   const age = opts.age ?? Math.round(clamp(rng.normal(27, 3.6), 20, 40));
   const ratings = generateRatings(rng, opts.targetOvr, opts.spread ?? 7.5, build);

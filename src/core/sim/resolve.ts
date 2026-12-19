@@ -1,3 +1,9 @@
+import {
+  buildEscapeBonus,
+  buildGuardRetentionBonus,
+  buildSubmissionDefenseBonus,
+  buildSubmissionSetupBonus,
+} from '../config/builds';
 import { CALIBRATION as C } from '../config/calibration';
 import { clamp, Rng, sigmoid } from '../rng';
 import type {
@@ -556,7 +562,8 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
       const next = ADVANCE_CHAIN[pos.ground];
       const resistance = GROUND_VALUE[pos.ground] * 8;
       const atk = effective(st, actor, atkDomain, { bonus: -resistance });
-      const def = effective(st, defender, defDomain);
+      const retentionBonus = controlling ? buildGuardRetentionBonus(defender.fighter.build, pos.ground) : 0;
+      const def = effective(st, defender, defDomain, { bonus: retentionBonus });
       const p = clamp(C.grappling.advanceBase + sigmoid((atk - def) / C.grappleSpread) * C.grappling.advanceScale, 0.05, 0.82);
       if (ctx.rng.chance(p)) {
         pos.ground = next;
@@ -574,7 +581,13 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
         // Passing the guard of a real submission artist is where arms and necks get caught.
         const inGuard = pos.ground === 'guard' || pos.ground === 'half-guard';
         if (inGuard && ctx.rng.chance(counterSubmissionChance(st, defender, actor, C.submission.counterOnPassChance))) {
-          counterSub = ctx.rng.pick(pos.ground === 'guard' ? GUARD_COUNTERS : HALF_GUARD_COUNTERS);
+          const guardPool =
+            pos.ground === 'guard' && defender.fighter.build === 'supple'
+              ? SUPPLE_GUARD_COUNTERS
+              : pos.ground === 'guard'
+                ? GUARD_COUNTERS
+                : HALF_GUARD_COUNTERS;
+          counterSub = ctx.rng.pick(guardPool);
         }
       }
       void spent;
@@ -629,7 +642,8 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
     case 'guard-recovery':
     case 'escape-back': {
       const spent = spendStamina(actor, C.stamina.costs.scramble * 0.85);
-      const atk = effective(st, actor, 'ground-defense');
+      const escapeBonus = buildEscapeBonus(actor.fighter.build, pos.ground);
+      const atk = effective(st, actor, 'ground-defense', { bonus: escapeBonus });
       const def = effective(st, defender, 'ground-offense');
       const difficulty = GROUND_VALUE[pos.ground] * 10;
       const p = clamp(sigmoid((atk - def - difficulty + 6) / C.grappleSpread) * 0.7, 0.03, 0.72);
@@ -729,6 +743,7 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
 }
 
 const GUARD_COUNTERS: SubmissionName[] = ['triangle-choke', 'armbar', 'guillotine', 'kimura'];
+const SUPPLE_GUARD_COUNTERS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'guillotine', 'kimura'];
 const HALF_GUARD_COUNTERS: SubmissionName[] = ['kimura', 'guillotine'];
 
 /** Stand up and wall walk share a resolution path but differ in cost and difficulty. */
@@ -940,9 +955,16 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
     skillDeficit * 0.14 +
     controlDeficit * 0.45;
 
+  const setupBonus = buildSubmissionSetupBonus(attacker.fighter.build, name, {
+    zone: pos.zone,
+    ground: pos.ground,
+    isController,
+  });
+  const flexDefBonus = buildSubmissionDefenseBonus(defender.fighter.build, name);
+
   spendStamina(attacker, C.stamina.costs.submissionAttempt);
   timeUsed += C.timeCost.submissionStage * 0.6;
-  const entryAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty - reqPenalty });
+  const entryAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty - reqPenalty + setupBonus });
   const entryDef = effective(st, defender, 'submission-defense');
   const entryP = clamp(C.submission.entryBase + sigmoid((entryAtk - entryDef) / C.submissionSpread) * C.submission.entryScale, 0.03, 0.85);
   if (!ctx.rng.chance(entryP)) {
@@ -963,8 +985,8 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
   // Stage 2: secured against active defense
   timeUsed += C.timeCost.submissionStage * 0.7;
   spendStamina(defender, C.stamina.costs.submissionAttempt * 1.15);
-  const securedAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty * 0.5 - reqPenalty * 0.5 });
-  const securedDef = effective(st, defender, 'submission-defense', { bonus: defender.stamina < 40 ? -6 : 0 });
+  const securedAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty * 0.5 - reqPenalty * 0.5 + setupBonus * 0.5 });
+  const securedDef = effective(st, defender, 'submission-defense', { bonus: (defender.stamina < 40 ? -6 : 0) + flexDefBonus });
   const securedP = clamp(C.submission.securedBase + sigmoid((securedAtk - securedDef) / C.submissionSpread) * C.submission.securedScale, 0.03, 0.8);
   if (!ctx.rng.chance(securedP)) {
     emit('defense', 'escaped', ['escaped'], 0.8);
@@ -985,7 +1007,7 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
   // Difficulty applies at the finish as well. Ignoring it here let a secured twister tap a
   // fighter about as often as a secured rear naked choke.
   const finishAtk = effective(st, attacker, 'submission-offense', { bonus: fatigueTerm - difficulty * C.submission.finishDifficultyWeight });
-  const finishDef = effective(st, defender, 'submission-defense');
+  const finishDef = effective(st, defender, 'submission-defense', { bonus: flexDefBonus });
   const finishP = clamp(C.submission.finishBase + sigmoid((finishAtk - finishDef) / C.submissionSpread) * C.submission.finishScale, 0.015, 0.78);
 
   if (ctx.rng.chance(finishP)) {

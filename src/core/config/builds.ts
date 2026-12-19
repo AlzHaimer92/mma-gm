@@ -1,5 +1,7 @@
 import type { BuildType } from '../types/common';
+import type { SubmissionName } from '../types/fight';
 import type { RatingKey } from '../types/fighter';
+import type { GroundPosition } from '../sim/state';
 
 /**
  * Builds are not cosmetic labels and none of them is strictly better than another.
@@ -116,6 +118,21 @@ export const BUILDS: Record<BuildType, BuildProfile> = {
     takedownLeverage: 0.87,
     agingRate: 1.0,
   },
+  supple: {
+    id: 'supple',
+    label: 'Supple',
+    description:
+      'Unusually flexible hips, spine and shoulders. Creates dangerous submission angles, improves triangle setups and guard retention, and makes escapes from compromised positions easier. Flexibility alone does not guarantee submission success.',
+    heightOffset: 1.5,
+    reachOverHeight: 2.3,
+    walkAroundOffset: -2,
+    cutDifficulty: 0.94,
+    leverage: 0.96,
+    fatigue: 0.98,
+    ratingBias: { submissions: 3, grappling: 2, wrestling: -2, durability: -2 },
+    takedownLeverage: 0.93,
+    agingRate: 1.03,
+  },
   powerful: {
     id: 'powerful',
     label: 'Powerful',
@@ -165,4 +182,114 @@ export function inferBuild(
   if (reachDelta >= 2.6) return 'long';
   if (heightDelta >= 0.8) return 'athletic';
   return 'balanced';
+}
+
+// ---------------------------------------------------------------------------
+// Biomechanical ground flexibility modifiers (active for 'supple' only)
+// ---------------------------------------------------------------------------
+
+/**
+ * Guard retention bonus in rating points when defending a pass attempt on the ground.
+ * Returns 0 for every build other than 'supple'.
+ */
+export function buildGuardRetentionBonus(build: BuildType, ground: GroundPosition): number {
+  if (build !== 'supple') return 0;
+  if (ground === 'guard') return 3.5;
+  if (ground === 'half-guard') return 2.0;
+  return 0;
+}
+
+/**
+ * Bonus in rating points when attempting to escape a compromised ground position.
+ * Returns 0 for every build other than 'supple'.
+ */
+export function buildEscapeBonus(build: BuildType, ground: GroundPosition): number {
+  if (build !== 'supple') return 0;
+  if (ground === 'mount' || ground === 'side-control' || ground === 'back' || ground === 'turtle' || ground === 'half-guard') {
+    return 3.5;
+  }
+  if (ground === 'guard') return 2.0;
+  return 0;
+}
+
+/**
+ * Situational offensive setup bonus for submissions where hip, leg, or spine mobility
+ * genuinely improves angles. Never a flat bonus to all submissions; heel hooks and other
+ * leg locks receive 0 automatic bonus.
+ */
+export function buildSubmissionSetupBonus(
+  build: BuildType,
+  name: SubmissionName,
+  ctx: { zone: 'standing' | 'clinch' | 'ground'; ground: GroundPosition; isController: boolean }
+): number {
+  if (build !== 'supple') return 0;
+  const fromBottomGuard = ctx.zone === 'ground' && ctx.ground === 'guard' && !ctx.isController;
+  switch (name) {
+    case 'triangle-choke':
+      if (fromBottomGuard) return 4.0;
+      if (ctx.zone === 'ground' && ctx.ground === 'mount' && ctx.isController) return 2.0;
+      return 0;
+    case 'omoplata':
+      return fromBottomGuard ? 4.5 : 0;
+    case 'armbar':
+      if (ctx.zone === 'ground' && (fromBottomGuard || ((ctx.ground === 'mount' || ctx.ground === 'back') && ctx.isController))) {
+        return 2.5;
+      }
+      return 0;
+    case 'guillotine':
+      if (ctx.zone === 'clinch' || (ctx.zone === 'ground' && (ctx.ground === 'guard' || ctx.ground === 'scramble'))) {
+        return 1.0;
+      }
+      return 0;
+    case 'twister':
+      return ctx.zone === 'ground' && ctx.ground === 'back' && ctx.isController ? 1.0 : 0;
+    // Heel hooks, other leg locks, and upper-body/pressure submissions gain no automatic flexibility bonus.
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Situational defensive bonus against submissions where joint or spine range of motion
+ * genuinely buys escape room. Blood chokes and leg locks (incl. heel hook) receive 0.
+ */
+export function buildSubmissionDefenseBonus(build: BuildType, name: SubmissionName): number {
+  if (build !== 'supple') return 0;
+  switch (name) {
+    case 'kimura':
+    case 'americana':
+    case 'omoplata':
+      return 3.5;
+    case 'twister':
+      return 3.0;
+    case 'armbar':
+      return 2.0;
+    case 'neck-crank':
+      return 1.5;
+    // Blood chokes and leg locks (heel hook, kneebar, ankle lock, toe hold, calf slicer) receive 0.
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Selection weight multiplier when choosing which submission to attempt from bottom guard.
+ * Returns 1 for every build other than 'supple'.
+ */
+export function buildSubmissionPickWeight(
+  build: BuildType,
+  name: SubmissionName,
+  fromBottomGuard: boolean
+): number {
+  if (build !== 'supple' || !fromBottomGuard) return 1;
+  switch (name) {
+    case 'omoplata':
+      return 2.2;
+    case 'triangle-choke':
+      return 1.65;
+    case 'armbar':
+      return 1.3;
+    default:
+      return 1;
+  }
 }

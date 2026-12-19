@@ -78,6 +78,7 @@ export type BuildType =
   | 'athletic'
   | 'long'
   | 'rangy'
+  | 'supple'
   | 'powerful'
   | 'heavy-frame';
 
