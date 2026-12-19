@@ -661,6 +661,24 @@ const MIGRATION_23: Migration = {
 };
 MIGRATIONS.push(MIGRATION_23);
 
+const MIGRATION_24: Migration = {
+  to: 24,
+  describe: 'Initializes two-fighter career pointers (fighterIds and activeFighterId) safely for existing single-fighter saves.',
+  apply: (save) => {
+    if (!save.player) return;
+    if (!Array.isArray(save.player.fighterIds) || save.player.fighterIds.length === 0) {
+      save.player.fighterIds = save.player.fighterId ? [save.player.fighterId] : [];
+    }
+    if (save.player.activeFighterId === undefined) {
+      save.player.activeFighterId = save.player.fighterId ?? save.player.fighterIds[0] ?? null;
+    }
+    if (!save.player.fighterId && save.player.activeFighterId) {
+      save.player.fighterId = save.player.activeFighterId;
+    }
+  },
+};
+MIGRATIONS.push(MIGRATION_24);
+
 /**
  * Repairs to values a save copied from the real roster snapshot or its builder. Every step is
  * idempotent, so it runs on every load without a schema bump.

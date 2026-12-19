@@ -842,6 +842,43 @@ export const SUBMISSION_LABEL: Record<SubmissionName, string> = {
 
 const JOINT_LOCKS: SubmissionName[] = ['armbar', 'kimura', 'americana', 'heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer', 'omoplata', 'twister', 'toe-hold'];
 
+export interface SubmissionRequirement {
+  zones: ('ground' | 'clinch')[];
+  ground: GroundPosition[];
+  role: 'controller' | 'bottom' | 'either';
+  /** Minimum submissions rating recommended to execute cleanly; below it suffers an entry penalty. */
+  minSkill: number;
+  /** Seconds of positional control needed before clean setup; early rushes suffer an entry penalty. */
+  minControlSeconds: number;
+  /** Position the defender earns when reversing or countering a failed attempt. */
+  counterPosition: GroundPosition;
+}
+
+export const SUBMISSION_REQUIREMENTS: Record<SubmissionName, SubmissionRequirement> = {
+  'rear-naked-choke': { zones: ['ground'], ground: ['back', 'turtle'], role: 'controller', minSkill: 42, minControlSeconds: 3, counterPosition: 'guard' },
+  guillotine: { zones: ['clinch', 'ground'], ground: ['guard', 'half-guard', 'scramble'], role: 'either', minSkill: 44, minControlSeconds: 0, counterPosition: 'side-control' },
+  'arm-triangle': { zones: ['ground'], ground: ['mount', 'half-guard', 'side-control'], role: 'controller', minSkill: 52, minControlSeconds: 4, counterPosition: 'half-guard' },
+  'triangle-choke': { zones: ['ground'], ground: ['guard', 'mount'], role: 'either', minSkill: 50, minControlSeconds: 2, counterPosition: 'side-control' },
+  armbar: { zones: ['ground'], ground: ['guard', 'mount', 'back'], role: 'either', minSkill: 46, minControlSeconds: 2, counterPosition: 'guard' },
+  kimura: { zones: ['ground'], ground: ['guard', 'half-guard', 'side-control'], role: 'either', minSkill: 48, minControlSeconds: 2, counterPosition: 'half-guard' },
+  americana: { zones: ['ground'], ground: ['side-control', 'mount'], role: 'controller', minSkill: 48, minControlSeconds: 4, counterPosition: 'half-guard' },
+  'heel-hook': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 66, minControlSeconds: 2, counterPosition: 'side-control' },
+  kneebar: { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 62, minControlSeconds: 2, counterPosition: 'half-guard' },
+  'ankle-lock': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 54, minControlSeconds: 1, counterPosition: 'guard' },
+  'darce-choke': { zones: ['clinch', 'ground'], ground: ['side-control', 'half-guard', 'guard', 'turtle'], role: 'controller', minSkill: 58, minControlSeconds: 2, counterPosition: 'half-guard' },
+  'anaconda-choke': { zones: ['ground'], ground: ['side-control', 'turtle'], role: 'controller', minSkill: 60, minControlSeconds: 2, counterPosition: 'scramble' },
+  'von-flue-choke': { zones: ['ground'], ground: ['side-control'], role: 'either', minSkill: 60, minControlSeconds: 4, counterPosition: 'guard' },
+  'neck-crank': { zones: ['ground'], ground: ['back', 'side-control'], role: 'controller', minSkill: 52, minControlSeconds: 3, counterPosition: 'guard' },
+  'calf-slicer': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 74, minControlSeconds: 3, counterPosition: 'half-guard' },
+  'shoulder-choke': { zones: ['ground'], ground: ['side-control', 'mount'], role: 'controller', minSkill: 58, minControlSeconds: 4, counterPosition: 'half-guard' },
+  'peruvian-necktie': { zones: ['ground'], ground: ['turtle'], role: 'controller', minSkill: 68, minControlSeconds: 2, counterPosition: 'scramble' },
+  twister: { zones: ['ground'], ground: ['back'], role: 'controller', minSkill: 78, minControlSeconds: 5, counterPosition: 'scramble' },
+  'north-south-choke': { zones: ['ground'], ground: ['side-control'], role: 'controller', minSkill: 64, minControlSeconds: 5, counterPosition: 'guard' },
+  omoplata: { zones: ['ground'], ground: ['guard'], role: 'bottom', minSkill: 60, minControlSeconds: 2, counterPosition: 'side-control' },
+  'toe-hold': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 64, minControlSeconds: 2, counterPosition: 'half-guard' },
+  'ezekiel-choke': { zones: ['ground'], ground: ['mount', 'guard'], role: 'either', minSkill: 62, minControlSeconds: 4, counterPosition: 'half-guard' },
+};
+
 /**
  * A submission is a staged sequence, not a single roll. Entry, secured, defense,
  * adjustment, resolution. Each stage emits its own event so the narrative can describe
@@ -886,10 +923,26 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
   const lossScale = 2 * sigmoid((effective(st, defender, 'submission-offense') - effective(st, attacker, 'submission-offense')) / C.submissionSpread);
   const positionLoss = C.submission.positionLossOnFail * lossScale;
 
-  // Stage 1: entry
+  // Stage 1: entry (respects position, control time, and technical prerequisite threshold)
+  const req = SUBMISSION_REQUIREMENTS[name];
+  const zoneOk = pos.zone !== 'standing' && req.zones.includes(pos.zone);
+  const posOk = pos.zone !== 'ground' || req.ground.includes(pos.ground);
+  const isController = pos.controller === attacker.idx;
+  const roleOk =
+    pos.zone !== 'ground' ||
+    req.role === 'either' ||
+    (req.role === 'controller' ? isController : !isController);
+  const skillDeficit = Math.max(0, req.minSkill - attacker.base.submissions);
+  const controlDeficit = pos.zone === 'ground' ? Math.max(0, req.minControlSeconds - pos.heldSeconds) : 0;
+  const reqPenalty =
+    (zoneOk && posOk ? 0 : 8) +
+    (roleOk ? 0 : 6) +
+    skillDeficit * 0.14 +
+    controlDeficit * 0.45;
+
   spendStamina(attacker, C.stamina.costs.submissionAttempt);
   timeUsed += C.timeCost.submissionStage * 0.6;
-  const entryAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty });
+  const entryAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty - reqPenalty });
   const entryDef = effective(st, defender, 'submission-defense');
   const entryP = clamp(C.submission.entryBase + sigmoid((entryAtk - entryDef) / C.submissionSpread) * C.submission.entryScale, 0.03, 0.85);
   if (!ctx.rng.chance(entryP)) {
@@ -910,7 +963,7 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
   // Stage 2: secured against active defense
   timeUsed += C.timeCost.submissionStage * 0.7;
   spendStamina(defender, C.stamina.costs.submissionAttempt * 1.15);
-  const securedAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty * 0.5 });
+  const securedAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty * 0.5 - reqPenalty * 0.5 });
   const securedDef = effective(st, defender, 'submission-defense', { bonus: defender.stamina < 40 ? -6 : 0 });
   const securedP = clamp(C.submission.securedBase + sigmoid((securedAtk - securedDef) / C.submissionSpread) * C.submission.securedScale, 0.03, 0.8);
   if (!ctx.rng.chance(securedP)) {
@@ -918,7 +971,7 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
     if (ctx.rng.chance(positionLoss * 1.4)) {
       if (pos.zone === 'ground') {
         pos.controller = defender.idx;
-        pos.ground = ctx.rng.chance(0.5) ? 'half-guard' : 'guard';
+        pos.ground = req.counterPosition;
         emitPositionLoss(ctx, attacker, defender);
       }
     }
@@ -959,7 +1012,7 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
   if (ctx.rng.chance(positionLoss)) {
     if (pos.zone === 'ground') {
       pos.controller = defender.idx;
-      pos.ground = 'guard';
+      pos.ground = req.counterPosition;
       emitPositionLoss(ctx, attacker, defender);
     }
   }

@@ -13,6 +13,7 @@ import { bankForCountry } from '@core/data/names';
 import type { Difficulty, GameMode } from '@core/types/common';
 import { CREATION_PRESETS } from '@core/world/generator';
 import { buildCreatedFighter, createNewGame, presetAgeBounds, validateAllocation } from '@core/world/newgame';
+import { addSecondPlayerFighter } from '@core/world/player-roster';
 import { saveGame } from '@core/save/store';
 import { cleanNickname } from '@core/data/real-fighter';
 import { useGame } from '../store';
@@ -109,6 +110,15 @@ export function NewGamePage() {
     cardio: 57,
     durability: 57,
   });
+
+  // Optional second player fighter (max 2 per save).
+  const [addSecond, setAddSecond] = useState(false);
+  const [secondFirstName, setSecondFirstName] = useState('Jordan');
+  const [secondLastName, setSecondLastName] = useState('Reyes');
+  const [secondDivisionId, setSecondDivisionId] = useState<DivisionId>('welterweight');
+  const [secondAge, setSecondAge] = useState(23);
+  const [secondPresetKey, setSecondPresetKey] = useState('balanced-prospect');
+  const [secondCountry, setSecondCountry] = useState('United States');
 
   const [coachName, setCoachName] = useState('Coach Reyes');
   const [gymName, setGymName] = useState('Vanguard Fight Team');
@@ -231,6 +241,35 @@ export function NewGamePage() {
               : { name: coachNameTrimmed, gymId: existingGymId }
             : undefined,
       });
+      if (mode === 'fighter' && addSecond && secondFirstName.trim() && secondLastName.trim()) {
+        const p2 = CREATION_PRESETS.find((p) => p.key === secondPresetKey) ?? preset;
+        const even2 = Math.floor(p2.points / 6);
+        const alloc2: Ratings = { striking: even2, grappling: even2, wrestling: even2, submissions: even2, cardio: even2, durability: even2 };
+        const div2 = DIVISION_BY_ID[secondDivisionId];
+        const secondFighter = buildCreatedFighter(
+          {
+            firstName: secondFirstName.trim(),
+            lastName: secondLastName.trim(),
+            nickname: null,
+            country: secondCountry,
+            hometown: null,
+            age: secondAge,
+            heightIn: Math.round(div2.priors.heightIn.mean),
+            walkingWeightLb: Math.round(div2.limitLb + div2.typicalWalkAroundOverLb),
+            divisionId: secondDivisionId,
+            build: 'balanced',
+            reachIn: Math.round(div2.priors.heightIn.mean + 2),
+            stance: 'orthodox',
+            gymId: null,
+            presetKey: p2.key,
+            allocation: alloc2,
+            startingRecord: p2.startingRecord,
+          },
+          (seed ^ 0x9e3779b9) >>> 0,
+          snapshot.meta.snapshotDate
+        );
+        addSecondPlayerFighter(save, secondFighter, { makeActive: false });
+      }
       await saveGame(save);
       setSave(save);
       navigate('/dashboard');
@@ -587,6 +626,58 @@ export function NewGamePage() {
               </div>
             </div>
           )}
+          <div className="mt" style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+            <label className="row tight">
+              <input type="checkbox" checked={addSecond} onChange={(e) => setAddSecond(e.target.checked)} />
+              <span className="small"><strong>Add a second fighter</strong> to this same career world (max 2)</span>
+            </label>
+            {addSecond && (
+              <div className="grid c3 mt">
+                <div className="field">
+                  <label>2nd fighter first name</label>
+                  <input type="text" value={secondFirstName} onChange={(e) => setSecondFirstName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>2nd fighter last name</label>
+                  <input type="text" value={secondLastName} onChange={(e) => setSecondLastName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>Division</label>
+                  <select value={secondDivisionId} onChange={(e) => setSecondDivisionId(e.target.value as DivisionId)}>
+                    {DIVISIONS.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Country</label>
+                  <select value={secondCountry} onChange={(e) => setSecondCountry(e.target.value)}>
+                    {NAME_BANKS.map((b) => (
+                      <option key={b.code} value={b.country}>
+                        {b.country}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>Age</label>
+                  <input type="number" min={18} max={38} value={secondAge} onChange={(e) => setSecondAge(Number(e.target.value))} />
+                </div>
+                <div className="field">
+                  <label>Starting tier</label>
+                  <select value={secondPresetKey} onChange={(e) => setSecondPresetKey(e.target.value)}>
+                    {CREATION_PRESETS.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
         </Panel>
       )}
 

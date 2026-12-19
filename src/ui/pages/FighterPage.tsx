@@ -23,6 +23,7 @@ import {
 import { totalFollowers } from '@core/types/identity';
 import { computeLeverage } from '@core/world/economy';
 import { displayedPot } from '@core/world/pot';
+import { deriveFighterProfile, deriveStrengthsWeaknesses } from '@core/world/profiles';
 import { useGame } from '../store';
 import { Bar, DataTable, EstimatedRating, KeyValues, LineChart, Notice, Panel, Rating, RealTag, Tabs } from '../components';
 
@@ -285,15 +286,54 @@ export function FighterPage() {
           </Panel>
 
           <Panel title="Style">
-            <div className="row mb">
-              {fighter.styleLabels.map((s) => (
-                <span className="tag" key={s.key}>
-                  {s.label}
-                </span>
-              ))}
-            </div>
-            <p className="small dim">
-              Style labels describe what a fighter chooses to do. They are not extra performance ratings.
+            {(() => {
+              const profile = deriveFighterProfile(fighter);
+              const sw = deriveStrengthsWeaknesses(fighter);
+              return (
+                <>
+                  <div className="row mb">
+                    <span className="tag champ">{profile.primary.label}</span>
+                    {profile.secondary && <span className="tag">{profile.secondary.label}</span>}
+                    {fighter.styleLabels.map((s) => (
+                      <span className="tag" key={s.key}>
+                        {s.label}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="small dim">{profile.summary}</p>
+                  <div className="mt">
+                    <div className="small" style={{ fontWeight: 600 }}>Strengths</div>
+                    <ul className="small dim" style={{ paddingLeft: 16, margin: '4px 0 8px' }}>
+                      {sw.strengths.map((t) => (
+                        <li key={t.key}>
+                          <strong className="good">{t.label}</strong>: {t.detail}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="small" style={{ fontWeight: 600 }}>Weaknesses</div>
+                    <ul className="small dim" style={{ paddingLeft: 16, margin: '4px 0 8px' }}>
+                      {sw.weaknesses.map((t) => (
+                        <li key={t.key}>
+                          <strong className="warn">{t.label}</strong>: {t.detail}
+                        </li>
+                      ))}
+                    </ul>
+                    {!isMine && sw.exploitHints.length > 0 && (
+                      <>
+                        <div className="small" style={{ fontWeight: 600 }}>Scouting gameplan</div>
+                        <ul className="small dim" style={{ paddingLeft: 16, margin: '4px 0 0' }}>
+                          {sw.exploitHints.map((h, i) => (
+                            <li key={i}>{h}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+            <p className="small faint mt">
+              Style profiles describe choices and tendencies derived from the six ratings. They are not extra performance ratings.
             </p>
             {isMine && (
               <table className="mt">
@@ -600,6 +640,20 @@ export function FighterPage() {
                   Personality changes what a fighter chooses to do. It never changes Ovr. Repeated choices shift public
                   identity gradually rather than switching it.
                 </p>
+                {fighter.personalityHistory && fighter.personalityHistory.length > 0 && (
+                  <div className="mt">
+                    <h3>Personality evolution</h3>
+                    <ul className="small dim">
+                      {fighter.personalityHistory.slice().reverse().slice(0, 6).map((h, i) => (
+                        <li key={`${h.date}-${i}`}>
+                          <strong>{h.date}:</strong> {h.trigger}
+                          {h.addedTrait ? ` (+${h.addedTrait.replace('-', ' ')})` : ''}
+                          {h.removedTrait ? ` (-${h.removedTrait.replace('-', ' ')})` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {fighter.isRealPerson && (
                   <p className="provenance">
                     Personality is a model estimate generated inside the game. It is not sourced and is not a claim about

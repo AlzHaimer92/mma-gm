@@ -20,6 +20,7 @@ import { chooseAction, chooseInitiative, updateTactics, type Decision } from './
 import { effective, recoverStamina, spendStamina } from './effective';
 import { drawJudges, resolveDecision, scoreRoundForJudge, trueRoundScore, type JudgePersona } from './judging';
 import { buildPlanProfile, planCoherence } from './plan';
+import { tacticalProfileDelta } from '../world/profiles';
 import {
   resolveClinchEntry,
   resolveDefensiveAction,
@@ -131,6 +132,13 @@ function buildSide(
   const reachOpp = opponent.fighter.reachIn ?? heightOpp + 1.8;
 
   const plan = buildPlanProfile(f.tendencies, setup.gamePlan, f.ratings);
+  const tacticalDelta = tacticalProfileDelta(f, opponent.fighter, clamp(setup.tacticalFamiliarity * coherence, 0, 1));
+  const k = 0.2;
+  plan.legKick = clamp(plan.legKick + tacticalDelta.legKick * k, 0.05, 1);
+  plan.bodyAttack = clamp(plan.bodyAttack + tacticalDelta.bodyAttack * k, 0.05, 1);
+  plan.takedown = clamp(plan.takedown + tacticalDelta.takedown * k, 0.05, 1);
+  plan.clinch = clamp(plan.clinch + tacticalDelta.clinch * k, 0.05, 1);
+  plan.counter = clamp(plan.counter + tacticalDelta.counter * k, 0.05, 1);
 
   return {
     idx,

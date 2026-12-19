@@ -34,7 +34,7 @@ const AGE_CURVES: Record<RatingKey, AgeCurve> = {
 };
 
 /** Base weekly rating movement at full training input and unlimited room. */
-const BASE_WEEKLY_GAIN = 0.075;
+const BASE_WEEKLY_GAIN = 0.064;
 
 /** Base weekly decline at one year past the curve peak. */
 const BASE_WEEKLY_DECLINE = 0.016;
@@ -122,6 +122,10 @@ export function developWeek(
 
     let delta = 0;
 
+    const totalFights = fighter.record.wins + fighter.record.losses + fighter.record.draws;
+    const experienceFactor = clamp(1 + Math.min(totalFights, 20) * 0.008, 1, 1.16);
+    const highRatingTaper = current >= 78 ? clamp(1 - (current - 78) * 0.032, 0.35, 1) : 1;
+
     if (room > 0) {
       delta +=
         weeks *
@@ -137,6 +141,8 @@ export function developWeek(
         ageMultiplier(key, age, profile) *
         room *
         longevityFactor *
+        experienceFactor *
+        highRatingTaper *
         input.difficultyScale;
     }
 

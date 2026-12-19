@@ -3,6 +3,7 @@ import { clamp, Rng } from '../rng';
 import type { FightAction, StrikeAction, SubmissionName, WrestlingAction } from '../types/fight';
 import { effective } from './effective';
 import { GROUND_VALUE, opponentOf, totalLegDamage, type FightState, type SideState } from './state';
+import { deriveFighterProfile, tacticalReadQuality } from '../world/profiles';
 
 export interface Decision {
   action: FightAction;
@@ -122,6 +123,17 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   // range, where no takedown is available, kept most grapplers striking all night.
   if (side.wantsGround) distanceDesire -= C.ai.grapplerCloseDistance;
   if (totalLegDamage(side.damage) > C.striking.legDamageMobilityThreshold) distanceDesire -= 0.2;
+  // Mid-fight adaptation: experienced, higher-IQ fighters notice when the opponent is
+  // compromised (leg damage, low stamina, or taking clean shots) and adjust.
+  const read = tacticalReadQuality(side.fighter, side.tacticalFamiliarity);
+  if (st.round >= 2 && read > 0.62) {
+    if (opp.stamina < 42 && side.stamina > opp.stamina + 10) {
+      distanceDesire -= 0.06 * read;
+    }
+    if (side.roundStats.sigStrikesLanded + 4 < opp.roundStats.sigStrikesLanded && myGroundEdge > myStandingEdge - 4) {
+      side.wantsGround = side.wantsGround || read > 0.72;
+    }
+  }
   side.wantsDistance = distanceDesire > side.plan.pressure;
 }
 
@@ -184,13 +196,17 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
 
   const learned = new Set(side.fighter.learnedTechniques ?? []);
   const learnedMult = (a: string) => (learned.has(a) ? 1.65 : 1);
+  const styleKey = deriveFighterProfile(side.fighter).primary.key;
+  const boxerBias = styleKey === 'boxer' ? 1.1 : 1;
+  const kickBias = styleKey === 'kickboxer' ? 1.1 : styleKey === 'muay-thai' ? 1.06 : styleKey === 'boxer' ? 0.86 : 1;
+  const muayThaiClinchBias = styleKey === 'muay-thai' ? 1.15 : 1;
 
   if (range === 'long') {
     for (const p of PUNCHES_LONG) {
       const base = p === 'jab' ? 1.5 : p === 'body-jab-head-cross' ? 0.14 : 0.56;
       opts.push({ item: p, weight: base * learnedMult(p) });
     }
-    opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.35 })));
+    opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.35 * kickBias })));
   } else if (range === 'kick') {
     for (const p of PUNCHES_LONG) {
       const base = p === 'jab' ? 1.2 : p === 'body-jab-head-cross' ? 0.14 : 0.76;
@@ -200,7 +216,7 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     opts.push({ item: 'jab-low-kick', weight: 0.05 * learnedMult('jab-low-kick') });
     opts.push({ item: 'leg-kick-cross', weight: 0.05 * learnedMult('leg-kick-cross') });
     opts.push({ item: 'cross-lead-hook-rear-kick', weight: 0.03 * learnedMult('cross-lead-hook-rear-kick') });
-    opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.15 })));
+    opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.15 * kickBias })));
   } else if (range === 'boxing') {
     const comboBudget = 0.75 + side.plan.pace * 0.6;
     for (const p of PUNCHES_BOXING) {
@@ -221,10 +237,17 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
                     p === 'leg-kick-cross'
                   ? comboBudget * 0.1
                   : 0.85;
-      opts.push({ item: p, weight: base * (p === 'body-punch' ? 0.6 + side.plan.bodyAttack : 1) * learnedMult(p) });
+      opts.push({
+        item: p,
+        weight:
+          base *
+          (p === 'body-punch' ? 0.6 + side.plan.bodyAttack : 1) *
+          (p === 'jab' || p === 'cross' || p === 'hook' || p === 'body-punch' || p === 'jab-cross-hook' ? boxerBias : 1) *
+          learnedMult(p),
+      });
     }
-    opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 0.55 })));
-    opts.push({ item: 'knee', weight: 0.18 * side.tendencies.clinch });
+    opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 0.55 * kickBias })));
+    opts.push({ item: 'knee', weight: 0.18 * side.tendencies.clinch * muayThaiClinchBias });
   } else {
     const pocketComboBudget = 0.9 + side.plan.pace * 0.7;
     for (const p of PUNCHES_POCKET) {
@@ -243,10 +266,10 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
           learnedMult(p),
       });
     }
-    opts.push({ item: 'elbow', weight: 0.34 * side.tendencies.clinch });
-    opts.push({ item: 'knee', weight: 0.26 * side.tendencies.clinch });
-    opts.push({ item: 'uppercut', weight: 0.7 });
-    opts.push({ item: 'spinning-elbow', weight: 0.05 * side.tendencies.riskTolerance * (side.desperate ? 2 : 1) });
+    opts.push({ item: 'elbow', weight: 0.34 * side.tendencies.clinch * muayThaiClinchBias });
+    opts.push({ item: 'knee', weight: 0.26 * side.tendencies.clinch * muayThaiClinchBias });
+    opts.push({ item: 'uppercut', weight: 0.7 * boxerBias });
+    opts.push({ item: 'spinning-elbow', weight: 0.05 * side.tendencies.riskTolerance * (side.desperate ? 2 : 1) * muayThaiClinchBias });
   }
 
   // A fighter who wants a finish loads up. A cautious one picks safer shots.

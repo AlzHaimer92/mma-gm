@@ -42,7 +42,7 @@ export const DEBUT_LATEST_DAYS = 90;
  * About where the weakest newcomers on a fresh main roster sit. A created fighter below it is
  * outclassed by the whole division, so the new game screen recommends the regional start.
  */
-export const MAIN_START_NEWCOMER_FLOOR = 55;
+export const MAIN_START_NEWCOMER_FLOOR = 67;
 
 const promotionalFights = (f: Fighter) => f.ufcRecord.wins + f.ufcRecord.losses + f.ufcRecord.draws + f.ufcRecord.noContests;
 

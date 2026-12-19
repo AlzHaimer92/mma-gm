@@ -144,8 +144,22 @@ const EVENTS: CampEventDefinition[] = [
   {
     kind: 'teammate-conflict',
     mandatory: false,
-    weight: 1.4,
-    applies: (c) => c.teammates.length > 1 && c.inCamp,
+    weight: 0.25,
+    cooldownDays: 240,
+    applies: (c) => {
+      if (c.teammates.length <= 1 || !c.inCamp) return false;
+      const gym = c.me.gymId ? c.save.gyms[c.me.gymId] : null;
+      const culture = gym?.culture ?? 65;
+      const coachRel = c.me.relationships?.coach ?? 60;
+      const hasFriction = c.teammates.some((t) => {
+        const rel = c.save.relationships?.[`${c.me.id}|${t.id}`] ?? c.save.relationships?.[`${t.id}|${c.me.id}`];
+        return (rel?.resentment ?? 0) >= 18 || (rel?.privateHostility ?? 0) >= 15;
+      });
+      if (hasFriction) return true;
+      // Healthy rooms with strong coaching rarely suffer random infighting.
+      if (culture >= 72 && coachRel >= 65) return false;
+      return culture < 62;
+    },
     build: (c) => {
       const mate = pickTeammate(c)!;
       const p = pronouns(mate);
@@ -289,9 +303,13 @@ const EVENTS: CampEventDefinition[] = [
   {
     kind: 'gym-politics',
     mandatory: false,
-    weight: 1.2,
-    cooldownDays: 90,
-    applies: (c) => Boolean(c.gymName) && c.teammates.length > 0,
+    weight: 0.35,
+    cooldownDays: 210,
+    applies: (c) => {
+      if (!c.gymName || c.teammates.length === 0) return false;
+      const gym = c.me.gymId ? c.save.gyms[c.me.gymId] : null;
+      return (gym?.culture ?? 65) < 68;
+    },
     build: (c) => ({
       sender: 'gym-owner',
       senderName: c.gymName ?? 'The gym',

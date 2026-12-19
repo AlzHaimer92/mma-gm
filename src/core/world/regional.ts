@@ -85,8 +85,8 @@ export interface RegionalState {
   lastMonthly: string | null;
 }
 
-export const CALL_UP_THRESHOLD = 68;
-export const TRYOUT_THRESHOLD = 50;
+export const CALL_UP_THRESHOLD = 78;
+export const TRYOUT_THRESHOLD = 58;
 const TRYOUT_COOLDOWN_DAYS = 300;
 const CALL_UP_REOFFER_DAYS = 120;
 const AMATEUR = ':am';
@@ -923,14 +923,16 @@ export function callUpReadiness(save: SaveGame, f: Fighter): CallUpReadiness {
   add('ability', 'Ability against the main roster', clamp((ovr - 56) * 1.6, -14, 22), `Ovr ${ovr} (main roster floor is roughly 56 to 62)`);
   const age = ageOn(f.birthDate, save.date) ?? f.ageAtSnapshot ?? 26;
   const upside = age <= 24 && f.pot >= ovr + 8 ? 6 : age <= 26 && f.pot >= ovr + 5 ? 3 : 0;
+  const rareProspectLift = f.pot >= 86 && ovr >= 72 && f.winStreak >= 3 ? 6 : 0;
   const agePenalty = age >= 35 ? -15 : age >= 32 ? -8 : 0;
-  add('age', 'Age and Pot', upside + agePenalty, `Age ${age}, Pot ${f.pot}`);
+  add('age', 'Age and Pot', upside + rareProspectLift + agePenalty, `Age ${age}, Pot ${f.pot}`);
   add('draw', 'Following', clamp(f.popularity * 0.25, 0, 6), `Popularity ${Math.round(f.popularity)}`);
 
   const blockers: string[] = [];
   if (age < PRO_AGE || isAmateurFighter(f)) blockers.push(`Turn professional first, at ${PRO_AGE}.`);
   const proFights = w + l + f.record.draws;
-  const minFights = promotion?.level === 3 ? 3 : 4;
+  const isRarePhenom = f.pot >= 86 && ovr >= 72 && f.winStreak >= 3 && w >= 3;
+  const minFights = isRarePhenom ? 3 : promotion?.level === 3 ? 4 : 5;
   if (proFights < minFights) blockers.push(`At least ${minFights} professional fights. ${proFights} so far.`);
   // The player is judged on the circuit, not on the record they arrived with. A created fighter
   // with an imported 15-3 record was offered a contract, or a tryout, on the first day of a career

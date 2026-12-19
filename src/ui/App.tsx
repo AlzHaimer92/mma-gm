@@ -5,6 +5,7 @@ import { DIVISIONS } from '@core/config/divisions';
 import { formatDate } from '@core/types/common';
 import { lastPlayedSaveId, loadGame } from '@core/save/store';
 import { actionableMessages } from '@core/world/inbox';
+import { canAddSecondPlayerFighter, getPlayerFighterIds, switchActivePlayerFighter } from '@core/world/player-roster';
 import { ErrorBoundary, OctagonMark } from './components';
 import { foldName, nameMatches } from './search';
 import { exportSave } from './native';
@@ -40,6 +41,8 @@ import { RecordsPage } from './pages/Records';
 import { LeadersPage } from './pages/Leaders';
 import { GymPage, GymsPage } from './pages/Gyms';
 import { DataPage, HallOfFamePage, HelpPage, LoadGamePage, NewsPage, SettingsPage } from './pages/Misc';
+import { InsideOctagonPage } from './pages/InsideOctagon';
+import { AddFighterPage } from './pages/AddFighter';
 
 /**
  * The left navigation.
@@ -102,6 +105,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       {save.player.fighterId && link('/compliance', 'Compliance')}
       {save.player.fighterId && link('/rivalries', 'Rivalries')}
       {save.player.fighterId && nextBoutId && link(`/fightweek/${nextBoutId}`, 'Fight week')}
+      {save.player.mode === 'fighter' && canAddSecondPlayerFighter(save) && link('/add-fighter', 'Add 2nd fighter')}
       {save.player.gymId && link('/coach', 'Gym management')}
       <div className="nav-group">World</div>
       {link('/calendar', 'Calendar')}
@@ -109,6 +113,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       {link('/roster', 'Roster')}
       {link('/gyms', 'Gyms')}
       {link('/news', 'News')}
+      {link('/inside-octagon', 'Inside the Octagon')}
       {link('/officials', 'Officials')}
       <div className="nav-group">Divisions</div>
       {DIVISIONS.map((d) => link(`/division/${d.id}`, d.shortName))}
@@ -175,8 +180,11 @@ function FighterSearch({ onDone, className }: { onDone?: () => void; className?:
 
 function TopBar() {
   const save = useGame((s) => s.save);
+  const mutate = useGame((s) => s.mutate);
+  const showToast = useGame((s) => s.showToast);
   if (!save) return null;
 
+  const fighterIds = save.player.mode === 'fighter' ? getPlayerFighterIds(save) : [];
   const fighter = save.player.fighterId ? save.fighters[save.player.fighterId] : null;
   const gym = save.player.gymId ? save.gyms[save.player.gymId] : null;
   const modeLabel = save.player.mode === 'fighter' ? 'Fighter career' : save.player.mode === 'coach' ? 'Coach mode' : 'Spectator';
@@ -189,6 +197,29 @@ function TopBar() {
           {modeLabel} · {formatDate(save.date)}
         </span>
       </div>
+      {fighterIds.length > 1 && (
+        <div className="row tight" role="group" aria-label="Switch active fighter">
+          {fighterIds.map((fid) => {
+            const f = save.fighters[fid];
+            if (!f) return null;
+            const active = fid === save.player.fighterId;
+            return (
+              <button
+                key={fid}
+                className={active ? 'primary small' : 'small'}
+                aria-pressed={active}
+                onClick={() => {
+                  if (active) return;
+                  const res = mutate((s) => switchActivePlayerFighter(s, fid));
+                  if (res?.ok) showToast(`Switched active fighter to ${f.name}.`, 'info');
+                }}
+              >
+                {f.firstName} {f.record.wins}-{f.record.losses}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <AdvanceBar />
       <span className="spacer" />
       <FighterSearch className="topbar-search" />
@@ -464,6 +495,7 @@ function Shell() {
           <Route path="/gyms" element={<GymsPage />} />
           <Route path="/gym/:gymId" element={<GymPage />} />
           <Route path="/news" element={<NewsPage />} />
+          <Route path="/inside-octagon" element={<InsideOctagonPage />} />
           <Route path="/division/:divisionId" element={<DivisionPage />} />
           <Route path="/fighter/:fighterId" element={<FighterRoute />} />
           <Route path="/event/:eventId" element={<EventPage />} />
@@ -487,6 +519,7 @@ function Shell() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/help" element={<HelpPage />} />
           <Route path="/load" element={<LoadGamePage />} />
+          <Route path="/add-fighter" element={<AddFighterPage />} />
           <Route path="/new" element={<NewGamePage />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

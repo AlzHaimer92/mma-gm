@@ -60,9 +60,9 @@ export const PARTIAL_VERB = ['grazes with', 'catches part of', 'half lands', 'cl
 
 export const MISS_VERB = ['misses with', 'comes up short with', 'swings and misses on', 'falls short with', 'is wide with'];
 
-export const BLOCK_VERB = ['is blocked', 'is picked off', 'is caught on the guard', 'is smothered'];
+export const BLOCK_VERB = ['is blocked', 'is picked off', 'is caught on the guard', 'is smothered', 'meets a high guard', 'is checked cleanly'];
 
-export const SLIP_VERB = ['is slipped', 'sails past', 'finds only air', 'is rolled under'];
+export const SLIP_VERB = ['is slipped', 'sails past', 'finds only air', 'is rolled under', 'misses over the shoulder', 'is leaned away from'];
 
 export const HURT_PHRASE = [
   'is visibly shaken',
@@ -134,6 +134,9 @@ export const SUBMISSION_ENTRY_VERB = [
   'reaches for',
   'attacks with',
   'sets up',
+  'chains into',
+  'wraps up',
+  'hunts for',
 ];
 
 export const SUBMISSION_ESCAPE_PHRASE = [
@@ -143,6 +146,9 @@ export const SUBMISSION_ESCAPE_PHRASE = [
   'gets the posture back',
   'slips the head out',
   'survives it',
+  'clears the knee line and escapes',
+  'wins the hand fight and breaks free',
+  'postures up and sheds the lock',
 ];
 
 export const CONTROL_PHRASE = [
@@ -278,6 +284,8 @@ export const SUBMISSION_SECURED_PHRASE = [
   'sinks the {sub} in deep',
   'has the {sub} tight and {d} is fighting for survival',
   'cranks on the {sub} and {d} is in real danger',
+  'closes the space on the {sub} and turns up the pressure',
+  'adjusts the angle on the {sub} to cut off the escape',
 ];
 
 export const TAKEDOWN_STUFFED = [
@@ -295,16 +303,22 @@ export const TAKEDOWN_PARTIAL = [
 
 /** The call when the referee or the doctor ends it. {a} is the winner, {d} the other fighter. */
 export const FINISH_CALL: Record<string, string[]> = {
-  ko: ['{d} is out and the referee waves it off. It is all over.', 'That is it. {d} is out before the referee can get there.'],
+  ko: [
+    '{d} is out and the referee waves it off. It is all over.',
+    'That is it. {d} is out before the referee can get there.',
+    'Clean knockout. {d} drops flat and the referee stops it immediately.',
+  ],
   'tko-strikes': [
     'The referee steps in. {d} was not defending and {a} gets the stoppage.',
     '{a} keeps throwing and the referee has seen enough. It is over.',
     'The referee jumps in to save {d}. {a} gets it done.',
+    '{d} is stuck covering up under unanswered shots and the referee waves it off.',
   ],
   'tko-ground-strikes': [
     'The referee dives in. {d} cannot get out from under it and {a} gets the stoppage.',
     '{a} keeps the shots coming and the referee waves it off.',
     'Nothing coming back from {d}, and the referee stops it on the ground.',
+    'Heavy follow-up shots force the referee to step between them on the mat.',
   ],
   'doctor-stoppage': ['Between rounds the doctor looks at {d} and will not let it go on. It is over.'],
   'corner-stoppage': ['{d}\'s corner waves it off on the stool. It is over.'],

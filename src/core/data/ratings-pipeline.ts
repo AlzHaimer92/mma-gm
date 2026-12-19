@@ -116,14 +116,14 @@ function blend(parts: { z: number | null; w: number; note?: string }[], notes: s
  */
 export function rankPrior(rank: number | null, isChampion: boolean, isInterim: boolean, pfpRank: number | null): number {
   let base: number;
-  if (isChampion) base = 86.5;
-  else if (isInterim) base = 84.5;
-  else if (rank === null) base = 66;
-  else base = remap(rank, 1, 15, 83.5, 74.5);
+  if (isChampion) base = 90.0;
+  else if (isInterim) base = 88.5;
+  else if (rank === null) base = 72.5;
+  else base = remap(rank, 1, 15, 87.5, 78.5);
 
   if (pfpRank !== null) {
     // Pound for pound standing is cross division evidence of exceptional quality.
-    base = Math.max(base, remap(pfpRank, 1, 15, 89.5, 82));
+    base = Math.max(base, remap(pfpRank, 1, 15, 93.0, 85.5));
   }
   return base;
 }

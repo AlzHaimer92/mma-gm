@@ -208,17 +208,31 @@ export function applyRelationship(
 export function recordFightBetween(save: SaveGame, aId: FighterId, bId: FighterId, boutId: string, winnerId: FighterId | null, wasWar: boolean): void {
   const r = ensureRelationship(save, aId, bId);
   r.fights.push({ boutId, date: save.date, winnerId });
-  // A hard, competitive fight usually raises respect on both sides.
-  applyRelationship(
-    save,
-    aId,
-    bId,
-    wasWar
-      ? { respect: 14, rivalry: 8, familiarity: 20, privateHostility: -6 }
-      : { respect: 6, rivalry: 5, familiarity: 15 },
-    'fight',
-    wasWar ? 'A hard fight that both of them will remember.' : 'They shared the cage.'
-  );
+  const meetingCount = r.fights.length;
+  const isRematch = meetingCount >= 2;
+  const delta: RelationshipDelta = wasWar
+    ? { respect: 14, rivalry: isRematch ? 16 : 12, familiarity: 20, privateHostility: -4 }
+    : isRematch
+      ? { respect: 8, rivalry: 11, resentment: 4, familiarity: 16 }
+      : { respect: 6, rivalry: 2, familiarity: 15 };
+  const note = wasWar
+    ? isRematch
+      ? `War number ${meetingCount} between them. Neither side forgets nights like this.`
+      : 'A hard fight that both of them will remember.'
+    : isRematch
+      ? `Meeting number ${meetingCount} deepens the rivalry.`
+      : 'They shared the cage.';
+  applyRelationship(save, aId, bId, delta, 'fight', note);
+  if (wasWar || isRematch) {
+    escalateRivalry(
+      save,
+      aId,
+      bId,
+      isRematch ? 'personal' : 'competitive',
+      wasWar ? (isRematch ? 18 : 14) : 10,
+      wasWar ? 'a gruelling fight that kept fans talking' : `rematch number ${meetingCount}`
+    );
+  }
 }
 
 /** Fighters this fighter would rather not face, and how strongly. */

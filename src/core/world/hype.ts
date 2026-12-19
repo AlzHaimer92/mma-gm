@@ -76,9 +76,9 @@ export function escalateRivalry(
  * had stopped crossing paths, and nothing removed the record, so a save accumulated permanently
  * hot rivalries between fighters who had not met in years and the store grew without bound.
  */
-export const RIVALRY_QUIET_DAYS = 90;
-export const RIVALRY_WEEKLY_DECAY = 1.5;
-export const RIVALRY_FORGET_DAYS = 900;
+export const RIVALRY_QUIET_DAYS = 150;
+export const RIVALRY_WEEKLY_DECAY = 1.0;
+export const RIVALRY_FORGET_DAYS = 1460;
 
 export function decayRivalries(save: SaveGame): number {
   const store = rivalryStore(save);
@@ -86,7 +86,10 @@ export function decayRivalries(save: SaveGame): number {
   for (const [key, rivalry] of Object.entries(store)) {
     const quiet = daysBetween(rivalry.lastEventOn, save.date);
     if (quiet >= RIVALRY_QUIET_DAYS && rivalry.intensity > 0) {
-      rivalry.intensity = clamp(rivalry.intensity - RIVALRY_WEEKLY_DECAY, 0, 100);
+      // Deeply personal or storied feuds linger for years before finally cooling down.
+      const storied = rivalry.intensity >= 65 || rivalry.history.length >= 4;
+      const step = storied ? RIVALRY_WEEKLY_DECAY * 0.5 : RIVALRY_WEEKLY_DECAY;
+      rivalry.intensity = clamp(rivalry.intensity - step, 0, 100);
       rivalry.resolved = rivalry.intensity < 8;
     }
     // A rivalry nobody has touched in years, with nothing left in it, is not a rivalry.

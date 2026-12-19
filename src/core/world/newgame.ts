@@ -21,6 +21,7 @@ import { ensureOfficials } from './officials';
 import { startRegionalCareer } from './regional';
 import { seedManagers, seedOpeningBalance } from './finance';
 import { MIN_REGIONAL_START_AGE } from '../config/regional';
+import { seedFinnishGyms, seedIceCageFighters } from '../data/finnish-data';
 
 /**
  * New game construction.
@@ -191,12 +192,12 @@ function fillRoster(save: SaveGame, rng: Rng): number {
       const tier = rng.next();
       const targetOvr =
         tier < 0.06
-          ? rng.normalClamped(76, 3, 70, 82)
+          ? rng.normalClamped(81, 3, 76, 87)
           : tier < 0.3
-            ? rng.normalClamped(70, 3.5, 62, 78)
+            ? rng.normalClamped(75, 3, 69, 82)
             : tier < 0.7
-              ? rng.normalClamped(65, 4, 55, 73)
-              : rng.normalClamped(60, 4.5, 48, 68);
+              ? rng.normalClamped(71, 3.5, 64, 78)
+              : rng.normalClamped(66, 3.5, 59, 72);
 
       const age =
         tier < 0.3 ? rng.int(26, 34) : tier < 0.7 ? rng.int(23, 32) : rng.int(21, 29);
@@ -404,6 +405,7 @@ export function createNewGame(snapshot: SnapshotFile, opts: NewGameOptions): New
 
   // 5. Player setup.
   if (opts.mode === 'fighter') {
+    const finnishGyms = seedFinnishGyms(save, rng);
     if (opts.createdFighter) {
       const created = opts.createdFighter;
       save.fighters[created.id] = created;
@@ -420,16 +422,12 @@ export function createNewGame(snapshot: SnapshotFile, opts: NewGameOptions): New
       }
       if (!created.gymId) {
         const open = Object.values(save.gyms).filter((g) => g.fighterIds.length < g.capacity);
-        // A created fighter trains near home: a gym in their own country when there is one. This
-        // used to apply to regional starts only, so a main roster start from Brazil was placed by a
-        // pick across every gym in the world and often landed on another continent.
         const local = open.filter((g) => g.country === created.country);
         const gym = rng.weighted(local.length > 0 ? local : open, (g) => g.reputation);
         moveFighterToGym(save, created.id, gym.id);
       }
       if (opts.regionalPromotionId) startRegionalCareer(save, created, opts.regionalPromotionId, rng);
-      // The projection pass above ran before the created fighter existed, so their Pot read zero
-      // until the year end refresh.
+      if (save.regional) seedIceCageFighters(save, rng, finnishGyms);
       updatePot(save, created);
       created.potConfidence = potConfidenceFor(created, save.date);
       created.ratingHistory = [
@@ -440,7 +438,6 @@ export function createNewGame(snapshot: SnapshotFile, opts: NewGameOptions): New
       const f = save.fighters[opts.playerFighterId];
       if (f) {
         const table = save.rankings[f.divisionId];
-        // Where the career starts, so the ranking milestones count only what this career climbs.
         save.player.startRanking =
           table?.championId === f.id ? 0 : table?.interimChampionId === f.id ? 1 : table?.entries.find((e) => e.fighterId === f.id)?.rank ?? f.ranking ?? null;
         const existing = f.contractId ? save.contracts[f.contractId] : null;
@@ -450,6 +447,8 @@ export function createNewGame(snapshot: SnapshotFile, opts: NewGameOptions): New
         }
       }
     }
+    save.player.fighterIds = save.player.fighterId ? [save.player.fighterId] : [];
+    save.player.activeFighterId = save.player.fighterId;
   } else if (opts.mode === 'coach') {
     let gym: Gym | undefined;
     if (opts.coach?.gymId) {

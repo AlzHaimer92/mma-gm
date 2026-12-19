@@ -618,7 +618,7 @@ export const CALIBRATION: Calibration = {
     securedBase: 0.14,
     securedScale: 0.68,
     finishBase: 0.005,
-    finishScale: 0.22,
+    finishScale: 0.18,
     fatigueScale: 0.1,
     positionLossOnFail: 0.27,
     technicalChance: 0.11,

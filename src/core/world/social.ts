@@ -294,7 +294,7 @@ const TEMPLATES: Template[] = [
         'The wrestling looks noticeably better than last time out.',
         'It is a highlight reel of one good round.',
       ])} The caption mentions you by name.`,
-    tones: ['respectful', 'confident', 'dismissive', 'funny', 'technical'],
+    tones: ['respectful', 'confident', 'dismissive', 'funny', 'technical', 'calm'],
   },
   {
     key: 'opp-callout',
@@ -309,7 +309,7 @@ const TEMPLATES: Template[] = [
         '{he} has your number and everyone can see it',
         'you are the easiest name on the list',
       ])}. It is already being written up.`,
-    tones: ['aggressive', 'dismissive', 'funny', 'confident', 'silent'],
+    tones: ['aggressive', 'dismissive', 'funny', 'confident', 'diplomatic', 'silent'],
     baseEffects: { rivalry: 6 },
   },
   {
@@ -332,7 +332,7 @@ const TEMPLATES: Template[] = [
     applies: (c) => Boolean(c.opponent) && c.rivalryIntensity < 25,
     headline: (c) => `${c.opponent!.name} speaks well of you`,
     body: (c) => `${c.opponent!.name} called you ${c.rng.pick(['the toughest out in the division', 'a problem for anyone', 'the fight {he} wanted'])}. No edge to it.`,
-    tones: ['respectful', 'confident', 'honest', 'funny'],
+    tones: ['respectful', 'humble', 'confident', 'honest', 'funny'],
   },
   {
     key: 'fans-inactivity',
@@ -385,12 +385,12 @@ const TEMPLATES: Template[] = [
     key: 'viral-clip',
     context: 'viral-clip',
     source: 'fans',
-    cooldownDays: 60,
+    cooldownDays: 95,
     applies: () => true,
     headline: () => 'A clip of yours is going around',
     body: (c) =>
       `An old clip of you ${c.rng.pick(['finishing a sparring round', 'answering a question badly', 'warming up', 'in a scramble'])} has resurfaced and is being shared widely.`,
-    tones: ['funny', 'promotional', 'dismissive', 'honest'],
+    tones: ['funny', 'promotional', 'dismissive', 'honest', 'humble'],
   },
   {
     key: 'promotion-promote',
@@ -485,7 +485,7 @@ const TEMPLATES: Template[] = [
     applies: (c) => c.lastResultWasWin === true && (c.daysSinceLastFight ?? 99) < 12,
     headline: () => 'The win is getting attention',
     body: (c) => `The performance is being replayed and picked apart. ${c.rng.pick(['People want to know who is next.', 'The finish is doing the rounds.', 'A few of the bigger names have commented.'])}`,
-    tones: ['confident', 'respectful', 'promotional', 'emotional', 'aggressive'],
+    tones: ['confident', 'humble', 'respectful', 'promotional', 'emotional', 'aggressive'],
   },
   {
     key: 'after-loss-criticism',
@@ -511,8 +511,80 @@ const TEMPLATES: Template[] = [
     applies: (c) => c.me.popularity > 25 && !c.isAmateur,
     headline: () => 'A sponsor wants a post',
     body: () => 'A brand you work with has asked for one post before the fight. It is straightforward and it pays.',
-    tones: ['promotional', 'funny', 'honest', 'silent'],
+    tones: ['promotional', 'diplomatic', 'funny', 'honest', 'silent'],
     baseEffects: { sponsorRisk: -2 },
+  },
+  {
+    key: 'fans-streak-buzz',
+    context: 'after-win',
+    source: 'fans',
+    cooldownDays: 90,
+    applies: (c) => c.me.winStreak >= 3,
+    headline: (c) => `Fans are talking about your ${c.me.winStreak}-fight win streak`,
+    body: (c) =>
+      `With ${c.me.winStreak} straight wins, threads across the division are debating whether you are ready for a steeper step up next.`,
+    tones: ['humble', 'confident', 'promotional', 'calm', 'aggressive'],
+    baseEffects: { hype: 3, favorability: 2 },
+  },
+  {
+    key: 'ranking-milestone-buzz',
+    context: 'title-talk',
+    source: 'reporter',
+    cooldownDays: 100,
+    applies: (c) => c.me.ranking !== null && c.me.ranking <= 10 && !c.isAmateur,
+    headline: () => `Media round-up puts you in the top ten conversation`,
+    body: (c) =>
+      `Several analysts ranked your division this week and singled out number ${c.me.ranking} as a name that cannot be ignored much longer.`,
+    tones: ['calm', 'humble', 'technical', 'diplomatic', 'controversial'],
+    baseEffects: { mediaReputation: 2 },
+  },
+  {
+    key: 'rival-reacts-win',
+    context: 'callout',
+    source: 'rival',
+    cooldownDays: 60,
+    applies: (c) => c.lastResultWasWin === true && (c.daysSinceLastFight ?? 999) < 35 && Boolean(c.rematchCandidate) && c.rivalryIntensity >= 25,
+    headline: (c) => `${c.rematchCandidate?.name ?? 'A rival'} downplays your win`,
+    body: () =>
+      `A familiar rival was quick to comment after the result, insisting you still have not solved the matchup they represent.`,
+    tones: ['calm', 'diplomatic', 'aggressive', 'funny', 'controversial', 'silent'],
+    baseEffects: { rivalry: 5 },
+  },
+  {
+    key: 'rival-reacts-loss',
+    context: 'insult',
+    source: 'rival',
+    cooldownDays: 60,
+    applies: (c) => c.lastResultWasWin === false && (c.daysSinceLastFight ?? 999) < 35 && Boolean(c.rematchCandidate),
+    headline: (c) => `${c.rematchCandidate?.name ?? 'A rival'} piles on after the loss`,
+    body: () =>
+      `Within days of the setback, an old rival told reporters the result proved everything they had been saying all along.`,
+    tones: ['humble', 'calm', 'honest', 'aggressive', 'dismissive', 'silent'],
+    baseEffects: { rivalry: 7 },
+  },
+  {
+    key: 'promotion-interest-hint',
+    context: 'promotion-request',
+    source: 'promotion',
+    cooldownDays: 120,
+    applies: (c) => c.me.winStreak >= 2 && !c.isAmateur && c.me.popularity >= 30,
+    headline: (c) => `${c.promotionName} sees momentum building`,
+    body: () =>
+      `A matchmaker's assistant hinted that active media presence and a professional tone are helping your leverage heading into future bookings.`,
+    tones: ['diplomatic', 'promotional', 'humble', 'confident', 'silent'],
+    baseEffects: { promotionRelationship: 3 },
+  },
+  {
+    key: 'coach-tactical-note',
+    context: 'training-footage',
+    source: 'teammate',
+    cooldownDays: 75,
+    applies: (c) => Boolean(c.opponent) && (c.daysToFight ?? 99) < 50,
+    headline: () => 'Corner notes after sparring',
+    body: () =>
+      `Your coach pulled you aside after live rounds and suggested keeping the outside noise quiet until you have locked down your adjustments.`,
+    tones: ['calm', 'technical', 'humble', 'confident', 'honest'],
+    baseEffects: { confidence: 2 },
   },
 ];
 
@@ -710,7 +782,7 @@ export const OPTIONAL_SOCIAL_ITEMS_PER_WEEK = 1;
 /** The fighter an item comes from, when it comes from one, so replies move that relationship. */
 function sourceFighterIdFor(template: Template, ctx: GenerationContext): FighterId | null {
   if (template.source === 'opponent') return ctx.opponent?.id ?? null;
-  if (template.source === 'former-opponent') return ctx.rematchCandidate?.id ?? null;
+  if (template.source === 'former-opponent' || template.source === 'rival') return ctx.rematchCandidate?.id ?? null;
   return null;
 }
 
@@ -818,7 +890,13 @@ function applySocialEffects(save: SaveGame, me: Fighter, item: SocialItem, reply
   if (item.sourceFighterId) {
     // Social exchanges move the full relationship, not just a rivalry counter. A respectful
     // or funny reply builds friendship; an aggressive one builds hostility.
-    const friendly = reply.tone === 'respectful' || reply.tone === 'funny' || reply.tone === 'emotional' || reply.tone === 'honest';
+    const friendly =
+      reply.tone === 'respectful' ||
+      reply.tone === 'funny' ||
+      reply.tone === 'emotional' ||
+      reply.tone === 'honest' ||
+      reply.tone === 'humble' ||
+      reply.tone === 'diplomatic';
     const hostile = reply.tone === 'aggressive' || reply.tone === 'controversial' || reply.tone === 'dismissive';
     applyRelationship(
       save,
@@ -826,7 +904,14 @@ function applySocialEffects(save: SaveGame, me: Fighter, item: SocialItem, reply
       item.sourceFighterId,
       {
         friendship: friendly ? 7 : hostile ? -6 : 0,
-        respect: reply.tone === 'respectful' ? 8 : reply.tone === 'technical' ? 5 : hostile ? -3 : 1,
+        respect:
+          reply.tone === 'respectful' || reply.tone === 'humble'
+            ? 8
+            : reply.tone === 'technical' || reply.tone === 'calm' || reply.tone === 'diplomatic'
+              ? 5
+              : hostile
+                ? -3
+                : 1,
         rivalry: e.rivalry ?? 0,
         publicHostility: hostile ? 8 : friendly ? -4 : 0,
         privateHostility: reply.tone === 'controversial' ? 6 : 0,

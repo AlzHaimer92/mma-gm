@@ -51,12 +51,14 @@ import { closeFightWeek, ensureFightWeekTasks, pendingStages, pruneFightWeek, st
 import { generateSocialItems, pruneSocial, socialRng } from './social';
 import { campLifeRng, generateCampLife, seedGymRelationships } from './camp-life';
 import { decayRelationships, openCallouts, pruneCallouts, recordFightBetween, resolveCallout } from './relationships';
+import { evolvePersonalityFromBout, personalityRivalryScale } from './personality-evolution';
 import { enforceAbsentChampions, maybeSuggestMove, raiseForcedMoveDecision, settleOneFightMoves } from './weightclass';
 import { assignOfficials, judgePersonasFor, recordOfficialOutcome, refereeTendencyFor } from './officials';
 import { applyResultToContenders, fulfilContenderStatus, reviewContenderClaims } from './contender';
 import { evaluateAllInterests, pruneMatchupInterests } from './matchup-interest';
 import { runMatchupInterestPass } from './matchup-pass';
 import { ensurePlayerDebut } from './debut';
+import { getPlayerFighterIds, isPlayerFighter } from './player-roster';
 import { existingTitleOffer, interimTitleJustification, rankChallengers, titleShotEligibility, unificationDue } from './title-eligibility';
 import { cancelStaleDivisionBouts, enforceDivisionInvariant, runNpcCallouts, runNpcWeightClassMoves } from './npc-behaviour';
 import { pruneGamePlans } from './gameplan-memory';
@@ -259,7 +261,7 @@ export function prepareSide(save: SaveGame, bout: Bout, fighter: Fighter, rng: R
     // once both have weighed in (creditWeightForfeits, after both sides are prepared).
     if (isA) bout.forfeitA = forfeit;
     else bout.forfeitB = forfeit;
-    if (!save.events[bout.eventId]?.promotionId || fighter.id === save.player.fighterId) pushNews(save, {
+    if (!save.events[bout.eventId]?.promotionId || isPlayerFighter(save, fighter.id)) pushNews(save, {
       date: save.date,
       headline: `${fighter.name} misses weight`,
       body: `${cut.headline}. ${cut.detail}`,
@@ -306,8 +308,8 @@ export function resolveBout(
   const bHome = Boolean(hostEvent && b.country === hostEvent.country);
   const homeSide: -1 | 0 | 1 = aHome === bHome ? 0 : aHome ? 1 : -1;
 
-  const prepA = prepareSide(save, bout, a, rng, save.player.fighterId === a.id ? playerPlan : undefined);
-  const prepB = prepareSide(save, bout, b, rng, save.player.fighterId === b.id ? playerPlan : undefined);
+  const prepA = prepareSide(save, bout, a, rng, isPlayerFighter(save, a.id) ? playerPlan : undefined);
+  const prepB = prepareSide(save, bout, b, rng, isPlayerFighter(save, b.id) ? playerPlan : undefined);
   creditWeightForfeits(bout);
 
   const opts: FightSimOptions = {
@@ -350,7 +352,7 @@ export function resolveBout(
   // What the officials did is recorded against them, so a judge builds a history.
   if (!regional) recordOfficialOutcome(save, bout, result);
   // A regional result is news only when it is the player's.
-  const playerInvolved = bout.fighterAId === save.player.fighterId || bout.fighterBId === save.player.fighterId;
+  const playerInvolved = isPlayerFighter(save, bout.fighterAId) || isPlayerFighter(save, bout.fighterBId);
   if (event && (!regional || playerInvolved)) newsForResult(save, result, event.name, beltsBefore);
   return result;
 }
@@ -386,7 +388,7 @@ export function fightExperience(fighter: Fighter, opponent: Fighter, won: boolea
  * draws from its own seeded rng, so the world sequence is untouched.
  */
 function refreshPlayerPotAfterFight(save: SaveGame, a: Fighter, b: Fighter): void {
-  for (const f of [a, b]) if (f.id === save.player.fighterId) updatePot(save, f);
+  for (const f of [a, b]) if (isPlayerFighter(save, f.id)) updatePot(save, f);
 }
 
 function isLeapYearOf(date: IsoDate): boolean {
@@ -556,6 +558,30 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
     applyFollowerChange(fighter, socialFromResult(fighter, result, bout.isMainEvent));
     fighter.publicLabels = derivePublicLabels(save, fighter);
 
+    // Event-driven personality evolution (never random drift).
+    const wasRivalBout = (save.relationships?.[`${a.id}|${b.id}`]?.rivalry ?? save.relationships?.[`${b.id}|${a.id}`]?.rivalry ?? 0) >= 35;
+    if (won) {
+      evolvePersonalityFromBout(fighter, {
+        date: result.date,
+        kind: wasRivalBout ? 'rival-win' : 'fight-win',
+        wasFinishWin: isFinish(result.method),
+        opponentRank: opponent.ranking,
+      });
+    } else if (!drew) {
+      evolvePersonalityFromBout(fighter, {
+        date: result.date,
+        kind: wasRivalBout ? 'rival-loss' : 'fight-loss',
+        wasFinishLoss: isFinish(result.method),
+        opponentRank: opponent.ranking,
+      });
+    }
+    if (result.fightQuality >= 80) {
+      evolvePersonalityFromBout(fighter, { date: result.date, kind: 'war-bout' });
+    }
+    if (won && isChampionshipBout(bout)) {
+      evolvePersonalityFromBout(fighter, { date: result.date, kind: 'title-win' });
+    }
+
     // Gym record.
     if (fighter.gymId) {
       const gym = save.gyms[fighter.gymId];
@@ -567,14 +593,15 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
     void opponent;
   }
 
-  // A close or damaging fight leaves something between them.
+  // A close or damaging fight leaves something between them, scaled by personalities.
   if (result.method === 'decision-split' || result.fightQuality > 78) {
+    const rivalScale = (personalityRivalryScale(a) + personalityRivalryScale(b)) / 2;
     escalateRivalry(
       save,
       a.id,
       b.id,
       isChampionshipBout(bout) ? 'championship' : 'competitive',
-      result.method === 'decision-split' ? 26 : 16,
+      Math.round((result.method === 'decision-split' ? 26 : 16) * rivalScale),
       result.method === 'decision-split' ? 'a split decision neither man accepted' : 'a fight that demanded a second meeting'
     );
   }
@@ -647,6 +674,31 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
     if (winner.gymId && winner.titleReigns === 1) {
       const gym = save.gyms[winner.gymId];
       if (gym) gym.championsProduced++;
+    }
+  }
+
+  // Organic era-defining career milestones (never scripted, earned strictly through simulated bouts).
+  if (result.winnerId) {
+    const winner = save.fighters[result.winnerId];
+    if (winner && (winner.winStreak === 7 || winner.winStreak === 10)) {
+      pushNews(save, {
+        date: result.date,
+        headline: `${winner.name} extends historic ${winner.winStreak}-fight win streak`,
+        body: `Through simulated competition alone, ${winner.name} has won ${winner.winStreak} consecutive bouts and is building an era-defining resume.`,
+        tags: ['milestone', 'legend', bout.divisionId],
+        fighterIds: [winner.id],
+        importance: winner.winStreak >= 10 ? 5 : 4,
+      });
+    }
+    if (winner && result.isTitleFight && (winner.titleDefenses === 3 || winner.titleDefenses === 5)) {
+      pushNews(save, {
+        date: result.date,
+        headline: `${winner.name} cements reign with title defense #${winner.titleDefenses}`,
+        body: `${winner.name} now holds ${winner.titleDefenses} undisputed championship defenses in the ${bout.divisionId} division.`,
+        tags: ['title', 'legend', bout.divisionId],
+        fighterIds: [winner.id],
+        importance: 5,
+      });
     }
   }
 
@@ -1544,7 +1596,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
       const d = rng.pick(shortDivisions);
       const prospect = generateFighter(rng, {
         divisionId: d.id,
-        targetOvr: rng.normalClamped(62, 5, 50, 76),
+        targetOvr: rng.normalClamped(70, 5, 62, 82),
         spread: rng.range(5, 12),
         age: rng.int(21, 28),
         today: save.date,
@@ -1669,18 +1721,20 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
   // removes anything a later pass reads.
   if (Number(save.date.slice(8, 10)) <= 7) {
     compactSave(save);
-    if (save.player.mode === 'fighter' && playerFighterId) {
-      const me = save.fighters[playerFighterId];
-      const coach = me?.personalCoach;
-      if (me && !me.retired && coach && coach.hiredOn !== save.date) {
-        const cash = save.finance?.cash ?? save.player.balance;
-        if (coach.monthlyFee <= 0 || cash >= coach.monthlyFee) {
-          if (coach.monthlyFee > 0) {
-            record(save, me.id, 'out', 'coaching', coach.monthlyFee, `Monthly personal coach retainer: ${coach.name}`);
+    if (save.player.mode === 'fighter') {
+      for (const fid of getPlayerFighterIds(save)) {
+        const me = save.fighters[fid];
+        const coach = me?.personalCoach;
+        if (me && !me.retired && coach && coach.hiredOn !== save.date) {
+          const cash = save.finance?.cash ?? save.player.balance;
+          if (coach.monthlyFee <= 0 || cash >= coach.monthlyFee) {
+            if (coach.monthlyFee > 0) {
+              record(save, me.id, 'out', 'coaching', coach.monthlyFee, `Monthly personal coach retainer: ${coach.name}`);
+            }
+            advancePersonalCoachMonth(me, false);
+          } else {
+            headlines.push(`Missed monthly retainer for personal coach ${coach.name} (${me.name}). Chemistry did not improve this month.`);
           }
-          advancePersonalCoachMonth(me, false);
-        } else {
-          headlines.push(`Missed monthly retainer for personal coach ${coach.name}. Chemistry did not improve this month.`);
         }
       }
     }
@@ -1763,6 +1817,20 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
       if (!onCircuit) {
         const debut = ensurePlayerDebut(save, me);
         if (debut) headlines.push(debut);
+      }
+      // Keep any second player fighter progressing independently with debut & fight-week readiness.
+      for (const otherId of getPlayerFighterIds(save)) {
+        if (otherId === me.id) continue;
+        const other = save.fighters[otherId];
+        if (!other || other.retired) continue;
+        const otherBooked = hasLiveBooking(save, other);
+        if (otherBooked && daysBetween(save.date, otherBooked.date) <= FIGHT_WEEK_DAYS + 2) {
+          startFightWeek(save, other, otherBooked, rng, headlines);
+        }
+        if (!other.circuit) {
+          const debut = ensurePlayerDebut(save, other);
+          if (debut) headlines.push(debut);
+        }
       }
       pruneMatchupInterests(save);
       pruneGamePlans(save);

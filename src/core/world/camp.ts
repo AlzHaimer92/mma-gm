@@ -11,6 +11,7 @@ import { planCoherence } from '../sim/plan';
 import { record } from './finance';
 import { noteCampStored } from './indexes';
 import { personalCoachModifiers } from './personal-coach';
+import { campPhaseFor } from './coach-recommendation';
 
 /**
  * Training camps.
@@ -553,13 +554,15 @@ export function runCampWeek(save: SaveGame, camp: TrainingCamp, rng: Rng): CampW
     });
   }
 
+  const phase = campPhaseFor(week, Math.max(1, camp.weeks));
+
   // A built base makes the same week of camp worth slightly more.
   const baseLift = 1 + (camp.baseBuilding ?? 0) * BASE_BUILDING_TRAINING_LIFT;
   const effectiveIntensity = clamp(camp.intensity * capacity * (overtraining ? 0.6 : 1) * baseLift, 0, 1);
   // Development takes the work without the injury restriction, because developWeek applies the
   // capacity itself. Passing the restricted figure as well squared it, so a hand fracture at 45
   // percent capacity trained at 20 percent. The restricted figure still drives the injury roll.
-  const trainingIntensity = clamp(camp.intensity * (overtraining ? 0.6 : 1) * baseLift, 0, 1);
+  const trainingIntensity = clamp(camp.intensity * (overtraining ? 0.6 : 1) * baseLift * phase.devScale, 0, 1);
 
   const input: DevelopmentInput = {
     trainingQuality: trainingIntensity,
@@ -579,6 +582,9 @@ export function runCampWeek(save: SaveGame, camp: TrainingCamp, rng: Rng): CampW
       if (deltas[k] && deltas[k]! > 0) deltas[k] = deltas[k]! * coachMods.developmentMult;
     }
   }
+  if (phase.sharpnessBonus > 0) {
+    fighter.campSharpness = clamp(fighter.campSharpness + phase.sharpnessBonus * 100 * 0.45, 0, 100);
+  }
   if (isPlayer) {
     const learned = tryLearnNewTechnique(fighter, input.coaching, rng);
     if (learned) {
@@ -592,14 +598,14 @@ export function runCampWeek(save: SaveGame, camp: TrainingCamp, rng: Rng): CampW
     }
   }
 
-  // Camp wear. Hard weeks cost Longevity even when nothing goes wrong.
+  // Camp wear. Hard weeks cost Longevity even when nothing goes wrong. Taper eases the load.
   applyWear(
     fighter,
     {
-      neurological: (quality.hardSparring / 100) * camp.intensity * 0.13,
-      joint: camp.intensity * 0.1,
-      body: camp.intensity * 0.08,
-      recovery: camp.intensity * 0.14 * (overtraining ? 1.8 : 1),
+      neurological: (quality.hardSparring / 100) * camp.intensity * 0.13 * phase.wearScale,
+      joint: camp.intensity * 0.1 * phase.wearScale,
+      body: camp.intensity * 0.08 * phase.wearScale,
+      recovery: camp.intensity * 0.14 * (overtraining ? 1.8 : 1) * phase.wearScale,
     },
     fighter.development.resilience
   );

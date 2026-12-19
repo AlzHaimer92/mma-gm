@@ -6,6 +6,7 @@ import { DIVISION_BY_ID } from '@core/config/divisions';
 import { formatDate, formatMoney, formatNumber } from '@core/types/common';
 import { ovrDisplayed, RATING_LONG_LABEL, RATING_KEYS } from '@core/types/fighter';
 import { estimateRatings, scoutingReport } from '@core/world/scouting';
+import { deriveFighterProfile, deriveStrengthsWeaknesses } from '@core/world/profiles';
 import { onShortNoticeList, respondToOffer, type OfferResponse, type OfferTone } from '@core/world/offers';
 import { BOOKING_KIND_LABEL, type BookingKind } from '@core/world/matchmaking';
 import { MATCHUP_SOURCE_LABEL, type MatchupSource } from '@core/world/matchup-interest';
@@ -204,6 +205,36 @@ export function OfferPage() {
           <p className="small faint mt">
             Better scouting narrows the estimate. It never changes the fighter underneath.
           </p>
+          {(() => {
+            const profile = deriveFighterProfile(opponent);
+            const sw = deriveStrengthsWeaknesses(opponent);
+            return (
+              <div className="mt">
+                <div className="row mb">
+                  <span className="tag champ">{profile.primary.label}</span>
+                  {profile.secondary && <span className="tag">{profile.secondary.label}</span>}
+                </div>
+                <p className="small dim">{profile.summary}</p>
+                {sw.strengths.length > 0 && (
+                  <p className="small dim mt">
+                    <strong className="good">Strengths:</strong> {sw.strengths.slice(0, 3).map((s) => s.label).join(', ')}
+                  </p>
+                )}
+                {sw.weaknesses.length > 0 && (
+                  <p className="small dim">
+                    <strong className="warn">Openings:</strong> {sw.weaknesses.slice(0, 3).map((w) => w.label).join(', ')}
+                  </p>
+                )}
+                {sw.exploitHints.length > 0 && (
+                  <ul className="small dim" style={{ paddingLeft: 16, margin: '4px 0 0' }}>
+                    {sw.exploitHints.slice(0, 3).map((h, i) => (
+                      <li key={i}>{h}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })()}
         </Panel>
 
         <Panel title="Response">

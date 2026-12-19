@@ -28,6 +28,7 @@ import { useGame } from '../store';
 import { planSourceLabel, recallPlan, rememberPlan } from '@core/world/gameplan-memory';
 import { Bar, KeyValues, Notice, Panel } from '../components';
 import { GamePlanPicker } from '../GamePlanPicker';
+import { buildCoachCampRecommendation, campPhaseFor } from '@core/world/coach-recommendation';
 
 /** Past this many weeks a camp is warned about: the overtraining check starts to bite. */
 const LONG_CAMP_WEEKS = 10;
@@ -75,8 +76,14 @@ export function CampPage() {
   const [arriveEarly, setArriveEarly] = useState(0);
   // Null until the player picks a length, so the default follows the notice available.
   const [chosenWeeks, setChosenWeeks] = useState<number | null>(null);
+  const [recDismissed, setRecDismissed] = useState(false);
 
   const bout = fighter?.nextBoutId ? save.bouts[fighter.nextBoutId] : null;
+  const opponent = bout ? save.fighters[bout.fighterAId === fighter?.id ? bout.fighterBId : bout.fighterAId] : null;
+  const recommendation = useMemo(
+    () => (fighter && bout && opponent ? buildCoachCampRecommendation(save, fighter, bout, opponent) : null),
+    [save, fighter, bout, opponent]
+  );
   const existing = useMemo(
     () => (fighter ? Object.values(save.camps).find((c) => c.fighterId === fighter.id && (c.status === 'planned' || c.status === 'running')) : null),
     [save, fighter]
@@ -236,6 +243,10 @@ export function CampPage() {
                 ? ([['Starts', formatDate(existing.startDate)]] as [string, string][])
                 : []),
               ['Weeks completed', `${existing.weeksCompleted} of ${existing.weeks}`],
+              [
+                'Current phase',
+                campPhaseFor(Math.min(existing.weeks, existing.weeksCompleted + 1), Math.max(1, existing.weeks)).label,
+              ],
               ['Intensity', <Bar key="i" value={existing.intensity * 100} />],
               ['Location', CAMP_TYPE_LABEL[existing.campType] ?? existing.campType],
               ['Game plan', existing.gamePlan.map((p) => GAME_PLAN_LABEL[p]).join(', ') || 'None set'],
@@ -243,6 +254,9 @@ export function CampPage() {
               ['Overtrained', existing.overtrained ? <span key="o" className="bad">yes</span> : 'no'],
             ]}
           />
+          <p className="small dim mt">
+            {campPhaseFor(Math.min(existing.weeks, existing.weeksCompleted + 1), Math.max(1, existing.weeks)).summary}
+          </p>
           <h3 className="mt">Camp log</h3>
           {existing.outcomes.length === 0 ? (
             <p className="dim small">Nothing notable has happened yet.</p>
@@ -269,6 +283,38 @@ export function CampPage() {
 
       {!existing && bout && weeksAvailable === 0 && (
         <Notice>Too close to the fight for a camp. Set the game plan in fight week.</Notice>
+      )}
+
+      {!existing && bout && weeksAvailable > 0 && recommendation && !recDismissed && (
+        <Panel title={`Coach recommendation (${recommendation.coachName})`}>
+          <p className="small dim">
+            {recommendation.coachRole} · {recommendation.confidenceLabel} · Suggested length:{' '}
+            <strong>{recommendation.recommendedWeeks} weeks</strong> · Intensity:{' '}
+            <strong>{Math.round(recommendation.intensity * 100)}%</strong>
+          </p>
+          <p className="small mt">{recommendation.threatSummary}</p>
+          <p className="small">{recommendation.strengthSummary}</p>
+          <p className="small dim">
+            {recommendation.analystTieIn} · <Link to="/inside-octagon">Open Inside the Octagon</Link>
+          </p>
+          <div className="row mt">
+            <button
+              className="btn primary"
+              onClick={() => {
+                setChosenWeeks(Math.min(weeksAvailable, recommendation.recommendedWeeks));
+                setFocus(normalizeFocus(recommendation.focus));
+                setIntensity(recommendation.intensity);
+                setPlans(recommendation.gamePlan);
+                showToast(`Applied ${recommendation.coachName}'s camp plan. You can still adjust any detail.`, 'good');
+              }}
+            >
+              Accept recommendation
+            </button>
+            <button className="btn" onClick={() => setRecDismissed(true)}>
+              Dismiss
+            </button>
+          </div>
+        </Panel>
       )}
 
       {!existing && bout && weeksAvailable > 0 && (

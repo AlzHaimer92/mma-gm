@@ -385,6 +385,8 @@ export interface Fighter {
   fame?: FameProfile;
   social?: SocialProfile;
   publicLabels?: PublicLabel[];
+  /** Optional log of event-driven personality shifts across the fighter's career. */
+  personalityHistory?: { date: IsoDate; trigger: string; addedTrait?: string; removedTrait?: string }[];
 
   // Simulation bookkeeping
   weightMisses: number;
@@ -424,6 +426,8 @@ export interface Fighter {
   gymJoinedOn?: IsoDate | null;
   /** Personal head coach hired independently of gym management (Create a Fighter only). */
   personalCoach?: import('../world/personal-coach').PersonalCoach | null;
+  /** Optional evolving fighting style focus trained during a career. */
+  preferredStyle?: import('../world/profiles').FightingStyleProfileKey | null;
 }
 
 export interface FighterRatingEstimate {

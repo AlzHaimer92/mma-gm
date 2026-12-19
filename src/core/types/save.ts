@@ -46,7 +46,7 @@ import type {
   TrainingCamp,
 } from './world';
 
-export const SAVE_SCHEMA_VERSION = 23;
+export const SAVE_SCHEMA_VERSION = 24;
 
 export interface SaveSettings {
   difficulty: Difficulty;
@@ -165,6 +165,10 @@ export interface PlayerState {
   balance: number;
   /** When the player last asked around for a manager. Optional, so older saves need no step. */
   lastManagerSearch?: IsoDate;
+  /** Up to two controlled fighters in Create a Fighter mode. Optional for old 1-fighter saves. */
+  fighterIds?: FighterId[];
+  /** Currently focused player fighter (kept in sync with fighterId). */
+  activeFighterId?: FighterId | null;
 }
 
 export interface WorldHistory {
