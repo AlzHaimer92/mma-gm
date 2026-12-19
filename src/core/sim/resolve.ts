@@ -13,7 +13,7 @@ import type {
 } from '../types/fight';
 import type { Decision } from './ai';
 import { effective, spendStamina } from './effective';
-import { isKick, isSpinning, STRIKE_PROFILE } from './strikes';
+import { isCombination, isKick, isSpinning, STRIKE_PROFILE } from './strikes';
 import {
   addDamage,
   GROUND_VALUE,
@@ -267,7 +267,7 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   const scored = result === 'clean-land' || result === 'partial-land';
   const significant = zone === 'distance' || power >= 0.35;
   recordStrike(attacker, scored, significant, prof.strikeCount, target, zone);
-  if (name === 'combination' && scored) bump(attacker, 'combinations');
+  if (isCombination(name) && scored) bump(attacker, 'combinations');
 
   let damage = emptyDelta();
   const finish: ResolveOutcome['finish'] = NO_FINISH;
@@ -608,14 +608,18 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
       // decided who held it.
       const p = clamp(base + sigmoid((atk - def - C.grappling.sweepDifficulty) / C.grappleSpread) * C.grappling.sweepScale, 0.02, 0.7);
       if (ctx.rng.chance(p)) {
+        const legHunt =
+          (pos.ground === 'guard' || pos.ground === 'half-guard') &&
+          actor.base.submissions >= 62 &&
+          ctx.rng.chance(0.08 + actor.tendencies.submissionHunt * 0.14);
         pos.controller = actor.idx;
-        pos.ground = name === 'reversal' ? 'half-guard' : 'guard';
+        pos.ground = legHunt ? 'leg-entanglement' : name === 'reversal' ? 'half-guard' : 'guard';
         pos.heldSeconds = 0;
         pos.inactivitySeconds = 0;
         result = 'reversed';
-        tags.push('sweep');
+        tags.push(legHunt ? 'leg-entry' : 'sweep');
         bump(actor, 'reversals');
-        scoreImpact = 2.2;
+        scoreImpact = legHunt ? 1.8 : 2.2;
       } else {
         result = 'defended';
       }
@@ -679,9 +683,11 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
       const def = effective(st, defender, 'scramble');
       timeUsed = C.timeCost.scramble;
       if (ctx.rng.chance(clamp(sigmoid((atk - def) / C.grappleSpread), 0.08, 0.9))) {
+        const legEntry = actor.base.submissions >= 65 && ctx.rng.chance(0.06 + actor.tendencies.submissionHunt * 0.1);
         pos.controller = actor.idx;
-        pos.ground = ctx.rng.chance(0.45) ? 'half-guard' : 'guard';
+        pos.ground = legEntry ? 'leg-entanglement' : ctx.rng.chance(0.45) ? 'half-guard' : 'guard';
         result = 'completed';
+        if (legEntry) tags.push('leg-entry');
         scoreImpact = 0.8;
       } else {
         pos.controller = defender.idx;
@@ -805,6 +811,8 @@ const SUBMISSION_DIFFICULTY: Record<SubmissionName, number> = {
   twister: 11,
   'north-south-choke': 5,
   omoplata: 6,
+  'toe-hold': 6,
+  'ezekiel-choke': 7,
 };
 
 export const SUBMISSION_LABEL: Record<SubmissionName, string> = {
@@ -828,9 +836,11 @@ export const SUBMISSION_LABEL: Record<SubmissionName, string> = {
   twister: 'twister',
   'north-south-choke': 'north south choke',
   omoplata: 'omoplata',
+  'toe-hold': 'toe hold',
+  'ezekiel-choke': 'ezekiel choke',
 };
 
-const JOINT_LOCKS: SubmissionName[] = ['armbar', 'kimura', 'americana', 'heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer', 'omoplata', 'twister'];
+const JOINT_LOCKS: SubmissionName[] = ['armbar', 'kimura', 'americana', 'heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer', 'omoplata', 'twister', 'toe-hold'];
 
 /**
  * A submission is a staged sequence, not a single roll. Entry, secured, defense,

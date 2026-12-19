@@ -44,6 +44,14 @@ export const STRIKE_PROFILE: Record<StrikeAction, StrikeProfile> = {
   'clinch-strike': { difficulty: -2, damage: 0.6, knockdown: 0.3, cost: 'punch', time: 'strikeSingle', counterExposure: 0.6, strikeCount: 1, cut: 0.7, label: 'short strike', restricted: 'clinch' },
   'ground-strike': { difficulty: -3, damage: 0.85, knockdown: 0.55, cost: 'punch', time: 'groundStrike', counterExposure: 0.5, strikeCount: 1, cut: 1.1, label: 'ground strike', restricted: 'ground' },
   'ground-elbow': { difficulty: 0, damage: 1.0, knockdown: 0.7, cost: 'elbow', time: 'groundStrike', counterExposure: 0.6, strikeCount: 1, cut: 2.9, label: 'ground elbow', restricted: 'ground' },
+  'jab-cross-hook': { difficulty: 2.5, damage: 0.96, knockdown: 1.0, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.25, strikeCount: 3, cut: 0.95, label: 'jab cross hook' },
+  'jab-low-kick': { difficulty: 1, damage: 0.82, knockdown: 0.4, cost: 'kick', time: 'strikeCombination', counterExposure: 0.95, strikeCount: 2, cut: 0.35, label: 'jab to low kick' },
+  'cross-lead-hook-rear-kick': { difficulty: 5, damage: 1.08, knockdown: 1.15, cost: 'kick', time: 'strikeCombination', counterExposure: 1.5, strikeCount: 3, cut: 0.8, label: 'cross lead hook rear kick' },
+  'jab-body-shot-head-hook': { difficulty: 3.5, damage: 0.95, knockdown: 0.92, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.3, strikeCount: 3, cut: 0.75, label: 'jab body shot head hook' },
+  'feint-overhand': { difficulty: 4.5, damage: 1.18, knockdown: 1.35, cost: 'powerPunch', time: 'strikeSingle', counterExposure: 1.45, strikeCount: 1, cut: 1.05, label: 'feint overhand' },
+  'uppercut-hook': { difficulty: 4, damage: 1.02, knockdown: 1.12, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.4, strikeCount: 2, cut: 0.9, label: 'uppercut hook' },
+  'body-jab-head-cross': { difficulty: 1.5, damage: 0.88, knockdown: 0.85, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.05, strikeCount: 2, cut: 0.65, label: 'body jab head cross' },
+  'leg-kick-cross': { difficulty: 2.5, damage: 0.92, knockdown: 0.78, cost: 'kick', time: 'strikeCombination', counterExposure: 1.15, strikeCount: 2, cut: 0.45, label: 'leg kick cross' },
 };
 
 export const KICK_ACTIONS: StrikeAction[] = [
@@ -55,6 +63,21 @@ export const KICK_ACTIONS: StrikeAction[] = [
   'side-kick',
   'spinning-kick',
 ];
+
+export const COMBINATION_ACTIONS: StrikeAction[] = [
+  'combination',
+  'jab-cross-hook',
+  'jab-low-kick',
+  'cross-lead-hook-rear-kick',
+  'jab-body-shot-head-hook',
+  'uppercut-hook',
+  'body-jab-head-cross',
+  'leg-kick-cross',
+];
+
+export function isCombination(a: StrikeAction): boolean {
+  return COMBINATION_ACTIONS.includes(a);
+}
 
 export function isKick(a: StrikeAction): boolean {
   return KICK_ACTIONS.includes(a);

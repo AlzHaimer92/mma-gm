@@ -341,6 +341,9 @@ export class FightNarrator {
       case 'rest-in-position':
         return this.rng.chance(0.7) ? null : `${actor} stalls out the position and catches a breath.`;
       case 'sweep':
+        if (e.result === 'reversed' && e.tags?.includes('leg-entry')) {
+          return `${actor} dives underneath and traps the legs in an entanglement.`;
+        }
         return e.result === 'reversed' ? `${actor} sweeps and comes up on top.` : this.rng.chance(0.6) ? null : `${actor} looks for the sweep and cannot get the angle.`;
       case 'reversal':
         return e.result === 'reversed' ? `${actor} reverses the position.` : null;

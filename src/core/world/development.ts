@@ -336,3 +336,42 @@ export function ratingSnapshotFor(fighter: Fighter, date: IsoDate, reason: strin
     reason,
   };
 }
+
+export const LEARNABLE_TECHNIQUES: { id: string; label: string; rating: RatingKey; minRating: number }[] = [
+  { id: 'jab-cross-hook', label: 'Jab-Cross-Hook', rating: 'striking', minRating: 52 },
+  { id: 'jab-low-kick', label: 'Jab to Low Kick', rating: 'striking', minRating: 50 },
+  { id: 'cross-lead-hook-rear-kick', label: 'Cross-Lead Hook-Rear Kick', rating: 'striking', minRating: 60 },
+  { id: 'jab-body-shot-head-hook', label: 'Jab-Body Shot-Head Hook', rating: 'striking', minRating: 58 },
+  { id: 'feint-overhand', label: 'Feint-Overhand', rating: 'striking', minRating: 56 },
+  { id: 'uppercut-hook', label: 'Uppercut-Hook', rating: 'striking', minRating: 55 },
+  { id: 'body-jab-head-cross', label: 'Body Jab-Head Cross', rating: 'striking', minRating: 53 },
+  { id: 'leg-kick-cross', label: 'Leg Kick-Cross', rating: 'striking', minRating: 54 },
+  { id: 'heel-hook', label: 'Heel Hook', rating: 'submissions', minRating: 62 },
+  { id: 'kneebar', label: 'Kneebar', rating: 'submissions', minRating: 60 },
+  { id: 'toe-hold', label: 'Toe Hold', rating: 'submissions', minRating: 60 },
+  { id: 'calf-slicer', label: 'Calf Slicer', rating: 'submissions', minRating: 66 },
+  { id: 'anaconda-choke', label: 'Anaconda Choke', rating: 'submissions', minRating: 58 },
+  { id: 'darce-choke', label: "D'Arce Choke", rating: 'submissions', minRating: 56 },
+  { id: 'north-south-choke', label: 'North-South Choke', rating: 'submissions', minRating: 58 },
+  { id: 'ezekiel-choke', label: 'Ezekiel Choke', rating: 'submissions', minRating: 62 },
+  { id: 'von-flue-choke', label: 'Von Flue Choke', rating: 'submissions', minRating: 64 },
+  { id: 'twister', label: 'Twister', rating: 'submissions', minRating: 72 },
+];
+
+/** Grants a new technique when skill, coaching, and RNG align. Returns the learned label or null. */
+export function tryLearnNewTechnique(
+  fighter: Fighter,
+  coachingQuality: number,
+  rng: Rng
+): string | null {
+  const known = new Set(fighter.learnedTechniques ?? []);
+  const eligible = LEARNABLE_TECHNIQUES.filter(
+    (t) => !known.has(t.id) && fighter.ratings[t.rating] >= t.minRating
+  );
+  if (eligible.length === 0) return null;
+  const chance = clamp(0.012 + (coachingQuality / 100) * 0.025, 0.008, 0.045);
+  if (!rng.chance(chance)) return null;
+  const picked = rng.pick(eligible);
+  fighter.learnedTechniques = [...(fighter.learnedTechniques ?? []), picked.id];
+  return picked.label;
+}

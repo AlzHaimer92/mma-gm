@@ -128,6 +128,14 @@ export interface PresserContext {
   isAmateur: boolean;
   /** The promotion putting on the card, for text that names it. */
   promotionName: string;
+  /** Session kind when available, separating pre-fight from post-fight questions. */
+  kind?: PresserSession['kind'];
+  /** True when the bout is already completed and the player won or lost. */
+  boutOutcome?: 'won' | 'lost' | 'draw' | null;
+  /** True when the fighter is on their final contracted fight or contract expired. */
+  contractExpiring?: boolean;
+  /** True when the fighter recently moved up to the UFC from a smaller promotion. */
+  recentUfcSigning?: boolean;
   rng: Rng;
 }
 
@@ -330,6 +338,78 @@ const QUESTIONS: QuestionTemplate[] = [
     applies: (c) => c.homeCrowd,
     text: () => 'Fighting close to home. Does the crowd help or does it add weight?',
     tones: ['emotional', 'confident', 'honest', 'promotional'],
+    weight: 2,
+  },
+  {
+    key: 'q-post-win-statement',
+    tags: ['win-streak'],
+    applies: (c) => (c.kind === 'post-fight-interview' || c.kind === 'post-fight-press') && c.boutOutcome === 'won',
+    text: () => 'Big win tonight. What do you want the division to take away from that performance?',
+    tones: ['humble', 'confident', 'aggressive', 'calm', 'promotional'],
+    weight: 4,
+  },
+  {
+    key: 'q-post-loss-reflection',
+    tags: ['coming-off-loss'],
+    applies: (c) => (c.kind === 'post-fight-interview' || c.kind === 'post-fight-press') && c.boutOutcome === 'lost',
+    text: () => 'Tough result tonight. Looking back, what changed the fight in there?',
+    tones: ['humble', 'honest', 'calm', 'emotional', 'diplomatic'],
+    weight: 4,
+  },
+  {
+    key: 'q-post-title-win',
+    tags: ['title-fight'],
+    applies: (c) => (c.kind === 'post-fight-interview' || c.kind === 'post-fight-press') && c.isTitle && c.boutOutcome === 'won',
+    text: (c) => `You just won the ${c.promotionName} belt. Who do you want for your first defense?`,
+    tones: ['humble', 'confident', 'aggressive', 'diplomatic', 'emotional'],
+    weight: 5,
+  },
+  {
+    key: 'q-contract-free-agency',
+    tags: ['contract-dispute'],
+    applies: (c) => Boolean(c.contractExpiring),
+    text: (c) => `This puts you right at the end of your ${c.promotionName} deal. Are you looking to re-sign or test free agency?`,
+    tones: ['diplomatic', 'confident', 'calm', 'evasive', 'honest'],
+    weight: 3,
+  },
+  {
+    key: 'q-ufc-step-up',
+    tags: ['debut'],
+    applies: (c) => Boolean(c.recentUfcSigning) && !c.isRegional && (c.kind === 'press-conference' || c.kind === 'media-day' || !c.kind),
+    text: () => 'You earned your way here from the regional scene. How big is the step up to the UFC stage?',
+    tones: ['humble', 'confident', 'calm', 'emotional', 'respectful'],
+    weight: 4,
+  },
+  {
+    key: 'q-regional-belt-run',
+    tags: ['title-fight'],
+    applies: (c) => c.isRegional && c.isTitle && (c.kind === 'press-conference' || c.kind === 'media-day' || !c.kind),
+    text: (c) => `Winning gold in ${c.promotionName} puts the UFC scouts on notice. Is that the goal after this fight?`,
+    tones: ['humble', 'confident', 'diplomatic', 'calm', 'promotional'],
+    weight: 3,
+  },
+  {
+    key: 'q-rough-stretch',
+    tags: ['coming-off-loss'],
+    applies: (c) => c.lossStreak >= 2,
+    text: () => 'This has been a difficult stretch on paper. Have you changed anything in how you prepare?',
+    tones: ['humble', 'calm', 'honest', 'technical', 'emotional'],
+    weight: 3,
+  },
+  {
+    key: 'q-opponent-provocation',
+    tags: ['trash-talk'],
+    applies: (c) => Boolean(c.opponent) && c.rivalry > 15 && (c.kind === 'press-conference' || c.kind === 'media-day' || !c.kind),
+    text: (c) => `${c.opponent?.name ?? 'Your opponent'} says you cannot handle the pace. How do you answer that?`,
+    tones: ['calm', 'aggressive', 'funny', 'diplomatic', 'technical'],
+    weight: 2,
+  },
+  {
+    key: 'q-personal-coach-chemistry',
+    tags: ['camp-change'],
+    applies: (c) => Boolean(c.me.personalCoach),
+    text: (c) => `You have been working closely with ${c.me.personalCoach!.name}. How much difference has that made to your game plan?`,
+    tones: ['humble', 'respectful', 'technical', 'calm'],
     weight: 2,
   },
   {
@@ -609,6 +689,21 @@ const ANSWER_BANK: Record<SocialTone, string[]> = {
     'The rankings are political and everyone at this table knows it.',
     'I said it, I meant it, and I will say it again after I win.',
   ],
+  humble: [
+    'I owe everything to my coaches, my training partners, and the people who believed early.',
+    'I am just grateful for the opportunity and focused on getting better every day.',
+    'There is always more work to do. I am never satisfied just showing up.',
+  ],
+  calm: [
+    'Noise does not win fights. Preparation and composure do.',
+    'I am relaxed, healthy, and ready to stick to the plan.',
+    'We will take it minute by minute and stay sharp.',
+  ],
+  diplomatic: [
+    'I respect the promotion and everyone in the division. My job is to keep winning.',
+    'There are a lot of talented fighters in line, and we will figure out the right next step with my team.',
+    'Everyone has their own path. I just want fair opportunities and big tests.',
+  ],
   silent: ['No comment.'],
 };
 
@@ -624,6 +719,9 @@ const CROWD_RESPONSE: Record<SocialTone, string[]> = {
   evasive: ['The reporter tries again from another angle.', 'It is noted and moved past.'],
   promotional: ['The promotion is visibly pleased.', 'The camera cuts to the poster.'],
   controversial: ['The room erupts. Somebody from the promotion shifts in their seat.', 'That is the clip that will run tonight.'],
+  humble: ['Warm applause from the room.', 'The reporters nod appreciating the perspective.'],
+  calm: ['A measured, composed silence settles over the podium.', 'The analysts respect the poise.'],
+  diplomatic: ['A smooth answer that keeps every door open.', 'The promotion rep smiles faintly.'],
   silent: ['The silence hangs there for a moment.', 'The moderator moves on quickly.'],
 };
 
@@ -639,6 +737,9 @@ const EFFECTS: Record<SocialTone, SocialEffects> = {
   evasive: { mediaReputation: -3, hype: -2 },
   promotional: { hype: 6, promotionRelationship: 6, followers: 250 },
   controversial: { hype: 11, controversy: 12, favorability: -5, fineRisk: 9, sponsorRisk: 8, rivalry: 9 },
+  humble: { favorability: 6, mediaReputation: 4, rivalry: -3, confidence: 1 },
+  calm: { mediaReputation: 4, confidence: 3, favorability: 2 },
+  diplomatic: { mediaReputation: 5, promotionRelationship: 5, favorability: 3, rivalry: -2 },
   silent: { hype: -3, mediaReputation: -3, favorability: -1 },
 };
 
@@ -687,6 +788,18 @@ export function buildPresserContext(save: SaveGame, boutId: BoutId, rng: Rng): P
     isRegional: Boolean(event?.promotionId),
     isAmateur: Boolean(bout.isAmateur),
     promotionName: promotionConfig(event?.promotionId)?.name ?? PROMOTION_NAME,
+    boutOutcome: (() => {
+      const res = save.history.results[boutId];
+      if (!res) return null;
+      if (res.winnerId === me.id) return 'won';
+      if (res.winnerId === null) return 'draw';
+      return 'lost';
+    })(),
+    contractExpiring: (() => {
+      const con = me.contractId ? save.contracts[me.contractId] : null;
+      return Boolean(!con || con.status !== 'active' || con.fightsRemaining <= 1);
+    })(),
+    recentUfcSigning: Boolean(save.regional?.callUp.calledUpOn && daysBetween(save.regional.callUp.calledUpOn, save.date) < 180),
     rng,
   };
 }
@@ -728,6 +841,7 @@ export function createSession(
   if (save.pressers[id]) return save.pressers[id];
   const c = buildPresserContext(save, boutId, rng);
   if (!c) return null;
+  c.kind = kind;
 
   // Career level history. A question archetype is blocked for ninety days or for the last
   // twenty questions asked, whichever is longer.

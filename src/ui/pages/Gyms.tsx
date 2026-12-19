@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { RATING_LONG_LABEL } from '@core/types/fighter';
-import { formatMoney } from '@core/types/common';
+import { daysBetween, formatMoney } from '@core/types/common';
 import { gymLocation, STAFF_ROLE_LABEL, switchGym, GYM_MOVE_REPUTATION_MARGIN, GYM_MOVE_UNHAPPY_BELOW, GYM_MOVE_COLD_COACH_BELOW } from '@core/world/gyms';
+import { availablePersonalCoaches, COACH_SPECIALTY_LABEL, firePersonalCoach, hirePersonalCoach } from '@core/world/personal-coach';
 import { estimateRatings } from '@core/world/scouting';
 import { useGame } from '../store';
 import { Bar, DataTable, EstimatedRating, KeyValues, Notice, Panel, Rating } from '../components';
@@ -69,6 +70,11 @@ export function GymPage() {
   const est = (id: string) => estimates.get(id)!;
   const staff = gym.staffIds.map((id) => save.staff[id]).filter(Boolean);
   const me = save.player.fighterId ? save.fighters[save.player.fighterId] : null;
+  const isFighterMode = save.player.mode === 'fighter' && Boolean(me) && !me!.retired;
+  const isMyGym = Boolean(me && me.gymId === gym.id);
+  const weeksAtGym = me?.gymJoinedOn ? Math.max(0, daysBetween(me.gymJoinedOn, save.date) / 7) : null;
+  const adaptingWeeksLeft = isMyGym && weeksAtGym !== null && weeksAtGym < 12 ? Math.ceil(12 - weeksAtGym) : 0;
+  const coachPool = isFighterMode && isMyGym ? availablePersonalCoaches(save) : [];
   // Whether leaving the current room for this one would be understood, stated before the click
   // rather than discovered after it.
   const wouldBeJustified =
@@ -87,6 +93,12 @@ export function GymPage() {
         </span>
         {gym.isPlayerControlled && <span className="tag player">your gym</span>}
       </div>
+
+      {adaptingWeeksLeft > 0 && (
+        <Notice>
+          Still adapting to {gym.name}: about {adaptingWeeksLeft} week{adaptingWeeksLeft === 1 ? '' : 's'} remaining before full home-gym chemistry and coaching benefit kick in.
+        </Notice>
+      )}
 
       {me && me.gymId !== gym.id && !me.retired && (
         <Panel title="Train here">
@@ -120,6 +132,101 @@ export function GymPage() {
               </button>
             </div>
           )}
+        </Panel>
+      )}
+
+      {isFighterMode && isMyGym && me && (
+        <Panel title="Personal head coach">
+          {me.personalCoach ? (
+            <div className="mb">
+              <KeyValues
+                rows={[
+                  ['Coach', me.personalCoach.name],
+                  ['Specialty', COACH_SPECIALTY_LABEL[me.personalCoach.specialty]],
+                  ['Level', <Rating key="lvl" value={me.personalCoach.level} />],
+                  ['Experience', `${me.personalCoach.experienceYears} years`],
+                  ['Monthly fee', formatMoney(me.personalCoach.monthlyFee)],
+                  ['Months together', me.personalCoach.monthsTogether],
+                  ['Chemistry', <Bar key="syn" value={me.personalCoach.synergy} />],
+                  [
+                    'Affiliated gym',
+                    me.personalCoach.affiliatedGymId
+                      ? (save.gyms[me.personalCoach.affiliatedGymId]?.name ?? 'Former gym')
+                      : 'Independent',
+                  ],
+                ]}
+              />
+              <div className="row mt">
+                <button
+                  className="small danger"
+                  onClick={() => {
+                    mutate((s) => {
+                      const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                      if (!f) return;
+                      const res = firePersonalCoach(f);
+                      showToast(res.message, res.ok ? 'info' : 'bad');
+                    });
+                  }}
+                >
+                  Part ways with coach
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="small dim mb">
+              No personal head coach hired. Hiring one boosts camp coaching quality, skill development, and game plan familiarity as chemistry builds over time.
+            </p>
+          )}
+          <h3>Available personal coaches</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Coach</th>
+                <th>Specialty</th>
+                <th className="num">Level</th>
+                <th className="num">Exp</th>
+                <th className="num">Monthly</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {coachPool.map((c) => {
+                const current = me.personalCoach?.id === c.id;
+                return (
+                  <tr key={c.id} className={current ? 'highlight' : undefined}>
+                    <td>
+                      {c.name}
+                      {c.affiliatedGymId && (
+                        <div className="small faint">
+                          {save.gyms[c.affiliatedGymId]?.name ?? 'Gym-affiliated'}
+                        </div>
+                      )}
+                    </td>
+                    <td className="small dim">{COACH_SPECIALTY_LABEL[c.specialty]}</td>
+                    <td className="num"><Rating value={c.level} /></td>
+                    <td className="num small dim">{c.experienceYears}y</td>
+                    <td className="num small">{formatMoney(c.monthlyFee)}</td>
+                    <td className="num">
+                      <button
+                        className="small"
+                        disabled={current}
+                        onClick={() => {
+                          mutate((s) => {
+                            const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                            if (!f) return;
+                            const res = hirePersonalCoach(s, f, c);
+                            showToast(res.message, res.ok ? 'good' : 'bad');
+                          });
+                        }}
+                      >
+                        {current ? 'Hired' : 'Hire'}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </Panel>
       )}
 

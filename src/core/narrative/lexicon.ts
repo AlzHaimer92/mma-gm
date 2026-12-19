@@ -31,6 +31,14 @@ export const STRIKE_NOUN: Record<StrikeAction, string[]> = {
   'clinch-strike': ['short strike', 'inside punch', 'close range shot'],
   'ground-strike': ['ground strike', 'punch from the top', 'hammer fist'],
   'ground-elbow': ['elbow on the ground', 'short elbow from the top'],
+  'jab-cross-hook': ['jab, cross, hook', 'three-punch jab cross hook', 'clean jab-cross-hook'],
+  'jab-low-kick': ['jab to low kick', 'jab finished with a leg kick', 'step-in jab and low kick'],
+  'cross-lead-hook-rear-kick': ['cross, lead hook, rear kick', 'three-part kickboxing combo'],
+  'jab-body-shot-head-hook': ['jab, body shot, head hook', 'high-low-high combination'],
+  'feint-overhand': ['feint into an overhand', 'level-change feint and overhand'],
+  'uppercut-hook': ['uppercut-hook', 'rising uppercut into a hook'],
+  'body-jab-head-cross': ['body jab to head cross', 'jab downstairs, cross upstairs'],
+  'leg-kick-cross': ['leg kick into a cross', 'low kick followed by a straight right'],
 };
 
 export const LAND_VERB = [

@@ -71,6 +71,8 @@ export interface Contract {
   id: ContractId;
   fighterId: FighterId;
   promotion: string;
+  /** Regional promotion id when signed outside the UFC; null or absent for UFC. */
+  promotionId?: string | null;
   startDate: IsoDate;
   endCondition: 'fights-exhausted' | 'date' | 'released';
   endDate: IsoDate | null;
@@ -118,6 +120,12 @@ export interface ContractOffer {
    * the call up: the fighter leaves the circuit and joins the main roster.
    */
   callUp?: boolean;
+  /** Promotion making the offer. Null or absent means UFC. */
+  promotionId?: string | null;
+  /** Display name of the offering promotion. */
+  promotionName?: string;
+  /** True when this offer is a renewal from the fighter's current promotion. */
+  isRenewal?: boolean;
 }
 
 // ---------------------------------------------------------------------------

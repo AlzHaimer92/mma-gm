@@ -524,6 +524,7 @@ export function NewGamePage() {
                   <select value={regionalPromotion?.id ?? ''} onChange={(e) => setRegionalId(e.target.value)}>
                     {regionalChoices.map((p) => (
                       <option key={p.id} value={p.id}>
+                        {p.featured ? '★ ' : ''}
                         {p.name} ({p.abbreviation}), {p.country}, {REGIONAL_LEVELS[p.level].label.toLowerCase()}
                       </option>
                     ))}

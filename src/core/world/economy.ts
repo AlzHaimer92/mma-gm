@@ -8,6 +8,7 @@ import type { Fighter } from '../types/fighter';
 import type { Contract, ContractOffer, ContractTerms, NegotiationRound } from '../types/world';
 import type { SaveGame } from '../types/save';
 import { managerFor, purseMultiplierFrom, record } from './finance';
+import { REGIONAL_LEVELS, type RegionalPromotionConfig } from '../config/regional';
 
 /**
  * Money, leverage and popularity.
@@ -39,7 +40,8 @@ export function computeLeverage(fighter: Fighter, save: SaveGame): LeverageProfi
   const pfpValue = fighter.pfpRanking !== null ? clamp(14 - fighter.pfpRanking * 0.8, 2, 14) : 0;
   if (pfpValue > 0) components.push({ label: 'Pound for pound standing', value: pfpValue });
 
-  const popValue = (fighter.popularity / 100) * 24;
+  const drawScore = fighter.fame ? clamp(fighter.popularity * 0.55 + fighter.fame.drawingPower * 0.45, 1, 100) : fighter.popularity;
+  const popValue = (drawScore / 100) * 24;
   components.push({ label: 'Drawing power', value: popValue });
 
   const totalUfc = fighter.ufcRecord.wins + fighter.ufcRecord.losses + fighter.ufcRecord.draws;
@@ -253,6 +255,69 @@ export function createContractOffer(fighter: Fighter, save: SaveGame, rng: Rng):
     roundsUsed: 0,
     status: 'open',
     leverageSummary: leverage.summary,
+    promotionId: null,
+    promotionName: PROMOTION_NAME,
+    isRenewal: Boolean(anchored),
+  };
+}
+
+/** True when the fighter currently holds an active contract with fights remaining. */
+export function hasActiveContract(save: SaveGame, fighter: Fighter): boolean {
+  const c = fighter.contractId ? save.contracts[fighter.contractId] : null;
+  return Boolean(c && c.status === 'active' && c.fightsRemaining > 0);
+}
+
+/** Builds a contract offer from a specific non-UFC promotion scaled by tier, reputation, fame, Pot, and streak. */
+export function createPromotionContractOffer(
+  fighter: Fighter,
+  save: SaveGame,
+  rng: Rng,
+  promotion: RegionalPromotionConfig,
+  isRenewal: boolean
+): ContractOffer {
+  const level = REGIONAL_LEVELS[promotion.level];
+  const repScale = promotion.reputation ? 0.8 + (promotion.reputation / 100) * 0.45 : 1;
+  const fameBoost = 1 + clamp((fighter.fame?.drawingPower ?? fighter.popularity) / 100, 0, 1) * 0.35;
+  const potBoost = 1 + clamp((fighter.pot - 60) / 100, 0, 0.28);
+  const streakBoost = 1 + clamp(fighter.winStreak * 0.06 - fighter.lossStreak * 0.05, -0.15, 0.35);
+  const champBoost = fighter.isChampion ? 1.4 : 1;
+  const diff = DIFFICULTY[save.settings.difficulty];
+  const baseShow = level.baseShowPay * repScale * fameBoost * potBoost * streakBoost * champBoost * diff.payScale;
+  const showPay = Math.max(750, Math.round(baseShow / 50) * 50);
+  const fights = rng.int(3, 4);
+  const terms: ContractTerms = {
+    fights,
+    showPay,
+    winBonus: showPay,
+    signingBonus: promotion.level >= 2 ? Math.round(showPay * 0.25) : 0,
+    ppvPoints: 0,
+    championEscalator: Math.round(showPay * 0.45),
+    mainEventBonus: Math.round(showPay * 0.2),
+    shortNoticeBonus: Math.round(showPay * 0.2),
+    guaranteedMinimum: 0,
+    performanceBonusEligible: promotion.level >= 2,
+    exclusive: true,
+  };
+  const suffix = Object.keys(save.contractOffers).length;
+  return {
+    id: `coffer-${promotion.id}-${fighter.id}-${save.date}-${suffix}`,
+    fighterId: fighter.id,
+    terms,
+    createdOn: save.date,
+    deadline: addDays(save.date, 21),
+    reservation: {
+      maxShowPay: Math.round(showPay * 1.35),
+      maxWinBonus: Math.round(showPay * 1.35),
+      maxSigningBonus: Math.round(showPay * 0.5),
+      maxPpvPoints: 0,
+      patience: 3,
+    },
+    roundsUsed: 0,
+    status: 'open',
+    leverageSummary: `${isRenewal ? 'Renewal offer' : 'Competing offer'} from ${promotion.name} (${level.label}).`,
+    promotionId: promotion.id,
+    promotionName: promotion.name,
+    isRenewal,
   };
 }
 
@@ -659,7 +724,8 @@ export function signContractOffer(save: SaveGame, fighter: Fighter, offer: Contr
   const next: Contract = {
     id: freeContractId(save, `contract-${fighter.id}-${save.date}`),
     fighterId: fighter.id,
-    promotion: PROMOTION_NAME,
+    promotion: offer.promotionName ?? PROMOTION_NAME,
+    promotionId: offer.promotionId ?? null,
     startDate: save.date,
     endCondition: 'fights-exhausted',
     endDate: null,
@@ -667,18 +733,21 @@ export function signContractOffer(save: SaveGame, fighter: Fighter, offer: Contr
     fightsRemaining: offer.terms.fights,
     status: 'active',
     isSimulated: true,
-    minimumTurnaroundDays: 42,
-    injuryExtension: true,
+    minimumTurnaroundDays: offer.promotionId ? 35 : 42,
+    injuryExtension: !offer.promotionId,
     championClause: fighter.isChampion,
     weightClassClause: fighter.divisionId,
     negotiationHistory: [...(current?.negotiationHistory ?? []), ...(round ? [round] : [])],
     signedOn: save.date,
     note: 'Simulated game contract agreed through negotiation. Real fighter contract terms are not public.',
   };
-  // The previous deal is closed rather than left sitting alongside the new one.
-  if (current && current.status !== 'expired') current.status = 'expired';
+  // Strictly guarantee at most one active contract across all promotions.
+  for (const c of Object.values(save.contracts)) {
+    if (c.fighterId === fighter.id && c.status === 'active') c.status = 'expired';
+  }
   save.contracts[next.id] = next;
   fighter.contractId = next.id;
+  if (offer.status === 'open') offer.status = 'accepted';
   // Signing again is what ends a release. Without this the contract was active while every
   // availability check still read the fighter as released, so they could not be matched.
   if (fighter.activityStatus === 'released') fighter.activityStatus = 'active';

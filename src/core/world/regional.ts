@@ -1,6 +1,7 @@
-import { contractedWeight, DIVISION_BY_ID, type DivisionId } from '../config/divisions';
+import { contractedWeight, DIVISION_BY_ID, DIVISIONS, type DivisionId } from '../config/divisions';
 import { DIFFICULTY } from '../config/calibration';
 import {
+  FEATURED_PROMOTION_IDS,
   MIN_REGIONAL_START_AGE,
   PRO_AGE,
   PROVING_GROUND_ID,
@@ -23,7 +24,7 @@ import { generateFame, generateSocial } from './identity';
 import { updatePot } from './pot';
 import { potConfidenceFor } from './development';
 import { createFightOffer } from './offers';
-import { createContractOffer, generateContract, signContractOffer } from './economy';
+import { createContractOffer, createPromotionContractOffer, generateContract, hasActiveContract, signContractOffer } from './economy';
 import { addInboxMessage, resolveMessagesForOffer } from './inbox';
 import { pushNews } from './history';
 import { moveFighterToGym } from './gyms';
@@ -193,7 +194,12 @@ export function generateRegionalFighter(
   opts: { amateur?: boolean; ovr?: number; age?: number } = {}
 ): Fighter {
   const level = REGIONAL_LEVELS[promotion.level];
-  const bank = rng.chance(0.65) ? bankForCountry(promotion.country) ?? pickNameBank(rng) : pickNameBank(rng);
+  let bank = rng.chance(0.65) ? bankForCountry(promotion.country) ?? pickNameBank(rng) : pickNameBank(rng);
+  if (promotion.nordicPipeline) {
+    const roll = rng.next();
+    if (roll < 0.55) bank = bankForCountry('Finland') ?? bank;
+    else if (roll < 0.88) bank = bankForCountry(rng.pick(['Sweden', 'Norway', 'Denmark', 'Iceland'])) ?? bank;
+  }
   const age = opts.age ?? (opts.amateur ? rng.int(MIN_REGIONAL_START_AGE, 21) : rng.int(19, 32));
   const targetOvr = opts.ovr ?? rng.normalClamped(level.rosterOvr, level.rosterOvrSd, level.rosterOvr - 12, level.rosterOvr + 11);
   const f = generateFighter(rng, {
@@ -277,6 +283,7 @@ export function regionalContract(save: SaveGame, fighter: Fighter, promotion: Re
     id: `contract-${fighter.id}-${save.date}-r${save.counters.regionalContract}`,
     fighterId: fighter.id,
     promotion: amateur ? `${promotion.name} amateur division` : promotion.name,
+    promotionId: promotion.id,
     startDate: save.date,
     endCondition: 'fights-exhausted',
     endDate: null,
@@ -291,7 +298,7 @@ export function regionalContract(save: SaveGame, fighter: Fighter, promotion: Re
       shortNoticeBonus: Math.round(show * 0.25),
       guaranteedMinimum: 0,
       performanceBonusEligible: false,
-      exclusive: false,
+      exclusive: !amateur,
     },
     fightsRemaining: fights,
     status: 'active',
@@ -304,7 +311,7 @@ export function regionalContract(save: SaveGame, fighter: Fighter, promotion: Re
     signedOn: save.date,
     note: amateur
       ? 'Amateur registration. Amateurs are not paid and the bouts count toward the amateur record only. Simulated.'
-      : `Simulated ${REGIONAL_LEVELS[promotion.level].label.toLowerCase()} deal. Non exclusive: a call up from the main promotion ends it.`,
+      : `Simulated ${REGIONAL_LEVELS[promotion.level].label.toLowerCase()} exclusive deal. Other promotions may only send official offers once this contract expires.`,
   };
 }
 
@@ -1230,20 +1237,22 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
         linkedFighterId: me.id,
       });
     }
-    // The regional deal renews itself while the player is still on the circuit.
+    // Contract expiry opens free agency: renewal plus eligible offers from other promotions.
+    // Outside promotions never send official offers during an active exclusive deal.
     const contract = me.contractId ? save.contracts[me.contractId] : null;
-    if (!contract || contract.status !== 'active' || contract.fightsRemaining <= 0) {
-      signRegionalDeal(save, me, myPromotion, isAmateurFighter(me));
-      addInboxMessage(save, {
-        sender: 'contract-rep',
-        senderName: myPromotion.name,
-        subject: `New ${myPromotion.abbreviation} deal`,
-        body: `${myPromotion.name} has renewed the deal on the strength of the record. The main promotion can still sign ${me.name} at any time.`,
-        category: 'career',
-        requiresAction: false,
-        choices: [{ key: 'ack', label: 'Acknowledge' }],
-        linkedFighterId: me.id,
-      });
+    const contractExpired = !contract || contract.status !== 'active' || contract.fightsRemaining <= 0;
+    if (contractExpired) {
+      if (isAmateurFighter(me)) {
+        signRegionalDeal(save, me, myPromotion, true);
+      } else {
+        const hasOpenContractOffer = Object.values(save.contractOffers).some((o) => o.fighterId === me.id && o.status === 'open');
+        if (!hasOpenContractOffer) {
+          const opened = openFreeAgencyOffers(save, me, myPromotion, rng);
+          if (opened.length > 0) {
+            headlines.push(`${me.name}'s contract expired. ${opened.length} promotion offer(s) are now open.`);
+          }
+        }
+      }
     }
     // The circuit follows the player to a new division.
     const circuit = state.circuits[myPromotion.id];
@@ -1257,8 +1266,7 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
     if (circuit) ensureRegionalRoster(save, rng, myPromotion.id, me.divisionId);
   }
 
-  // The call up review runs before the cards are booked, so a free window can go to a tryout
-  // rather than always being filled by the next regional bout.
+  // The call up review runs only when the fighter is NOT locked into an active exclusive contract.
   if (me && myPromotion && !me.retired) {
     const readiness = callUpReadiness(save, me);
     state.callUp.readiness = readiness.score;
@@ -1270,7 +1278,8 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
     }
     const busy = Boolean(hasLiveBooking(save, me)) || hasOpenOffer(save, me.id);
     const openCallUp = Object.values(save.contractOffers).some((o) => o.fighterId === me.id && o.callUp && o.status === 'open');
-    if (readiness.blockers.length === 0 && !busy && !openCallUp) {
+    const lockedInContract = !isAmateurFighter(me) && hasActiveContract(save, me);
+    if (readiness.blockers.length === 0 && !busy && !openCallUp && !lockedInContract) {
       const sinceOffer = state.callUp.offeredOn ? daysBetween(state.callUp.offeredOn, save.date) : 9999;
       const sinceTryout = state.callUp.tryoutInvitedOn ? daysBetween(state.callUp.tryoutInvitedOn, save.date) : 9999;
       if (readiness.score >= CALL_UP_THRESHOLD && sinceOffer >= CALL_UP_REOFFER_DAYS) {
@@ -1340,4 +1349,176 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
       }
     }
   }
+}
+
+/**
+ * Opens free agency offers once a fighter's regional contract has expired:
+ * renewal from the current promotion, competing offers from eligible featured promotions,
+ * and a UFC call-up offer when the fighter meets the readiness threshold.
+ */
+export function openFreeAgencyOffers(
+  save: SaveGame,
+  f: Fighter,
+  currentPromotion: RegionalPromotionConfig,
+  rng: Rng
+): ContractOffer[] {
+  const offers: ContractOffer[] = [];
+  const renewal = createPromotionContractOffer(f, save, rng, currentPromotion, true);
+  save.contractOffers[renewal.id] = renewal;
+  offers.push(renewal);
+
+  const readiness = callUpReadiness(save, f);
+  const score =
+    f.record.wins * 4 +
+    f.winStreak * 7 +
+    (isRegionalChampion(save, f) ? 20 : 0) +
+    (f.fame?.drawingPower ?? f.popularity) * 0.3 +
+    Math.max(0, f.pot - 60) * 0.5;
+
+  const candidates = FEATURED_PROMOTION_IDS.map((id) => REGIONAL_PROMOTION_BY_ID[id])
+    .filter((p): p is RegionalPromotionConfig => Boolean(p && p.id !== currentPromotion.id))
+    .filter((p) => {
+      if (p.level <= currentPromotion.level) return rng.chance(0.4);
+      if (p.level === 2) return score >= 24 || f.winStreak >= 2;
+      return score >= 36 || isRegionalChampion(save, f) || f.record.wins >= 6;
+    });
+
+  for (const promo of rng.shuffle(candidates).slice(0, 2)) {
+    const offer = createPromotionContractOffer(f, save, rng, promo, false);
+    save.contractOffers[offer.id] = offer;
+    offers.push(offer);
+  }
+
+  if (readiness.blockers.length === 0 && readiness.score >= CALL_UP_THRESHOLD) {
+    offers.push(offerCallUp(save, f, rng, `With the ${currentPromotion.abbreviation} contract expired, ${PROMOTION_NAME} wants to sign ${f.name}.`));
+  }
+
+  const promoNames = offers.map((o) => o.promotionName ?? PROMOTION_NAME).join(', ');
+  addInboxMessage(save, {
+    sender: 'contract-rep',
+    senderName: 'Your manager',
+    subject: `Free agency: ${offers.length} contract offer${offers.length === 1 ? '' : 's'} received`,
+    body: `Your contract with ${currentPromotion.name} has expired. Official offers are now on the table from: ${promoNames}. Review and negotiate in the Contract screen before the deadlines pass.`,
+    category: 'contract',
+    requiresAction: true,
+    deadline: offers[0].deadline,
+    choices: [{ key: 'open-negotiation', label: 'Open negotiation' }],
+    linkedFighterId: f.id,
+    linkedOfferId: offers[0].id,
+  });
+
+  return offers;
+}
+
+/** Signs an offer from another regional/featured promotion, cleanly vacating any old title and moving circuits. */
+export function signPromotionOffer(save: SaveGame, f: Fighter, offer: ContractOffer, round: NegotiationRound | null): Contract {
+  if (!offer.promotionId || offer.callUp) return signCallUpOffer(save, f, offer, round);
+  const state = regionalStateOf(save);
+  const target = promotionConfig(offer.promotionId);
+  const oldPromoId = f.circuit?.replace(AMATEUR, '') ?? null;
+  if (target && oldPromoId && oldPromoId !== target.id) {
+    if (isRegionalChampion(save, f)) vacateRegionalTitle(save, oldPromoId, f.divisionId, 'vacated');
+    const live = hasLiveBooking(save, f);
+    if (live && save.events[live.eventId]?.promotionId === oldPromoId) {
+      const oppId = live.fighterAId === f.id ? live.fighterBId : live.fighterAId;
+      live.status = 'canceled';
+      live.cancelReason = `${f.name} signed with ${target.name}.`;
+      releaseBooking(save, f.id, live.id);
+      releaseBooking(save, oppId, live.id);
+    }
+    f.circuit = target.id;
+    state.playerPromotionId = target.id;
+    if (!state.circuits[target.id]) {
+      state.circuits[target.id] = { divisions: [f.divisionId], eventNumber: 1 };
+    } else if (!state.circuits[target.id].divisions.includes(f.divisionId)) {
+      state.circuits[target.id].divisions.push(f.divisionId);
+    }
+    state.points[f.id] = clamp((state.points[f.id] ?? 0) * 0.65, 5, 45);
+    pushNews(save, {
+      date: save.date,
+      headline: `${f.name} signs with ${target.name}`,
+      body: `${f.name} has moved from ${promotionConfig(oldPromoId)?.name ?? 'the previous promotion'} to ${target.name}.`,
+      tags: ['regional', 'roster'],
+      fighterIds: [f.id],
+      importance: 3,
+    });
+  }
+  const contract = signContractOffer(save, f, offer, round);
+  // Close competing open offers once signed.
+  for (const o of Object.values(save.contractOffers)) {
+    if (o.fighterId === f.id && o.id !== offer.id && o.status === 'open') o.status = 'withdrawn';
+  }
+  return contract;
+}
+
+/**
+ * Generates a fresh annual class of young prospects (mostly ages 18 to 23),
+ * placing the majority into smaller featured promotions (ICE CAGE, CFFC, Ares FC,
+ * Cage Warriors, LFA, KSW, UAE Warriors) with rare generational superstars.
+ */
+export function runAnnualProspectIntake(save: SaveGame, rng: Rng, headlines: string[]): number {
+  const count = rng.int(10, 14);
+  const featured = FEATURED_PROMOTION_IDS.map((id) => REGIONAL_PROMOTION_BY_ID[id]).filter(
+    (p): p is RegionalPromotionConfig => Boolean(p)
+  );
+  if (featured.length === 0) return 0;
+
+  let created = 0;
+  let superstars = 0;
+  const playerDiv = save.player.fighterId ? save.fighters[save.player.fighterId]?.divisionId ?? null : null;
+
+  for (let i = 0; i < count; i++) {
+    // Most enter smaller promotions; slightly weight ICE CAGE & level 1-2 organizations.
+    const promo = rng.weighted(featured, (p) => (p.level === 1 ? 3 : p.level === 2 ? 2.2 : 1.5));
+    const divId = playerDiv && rng.chance(0.45) ? playerDiv : rng.pick(DIVISIONS).id;
+    const isYoung = rng.chance(0.85);
+    const age = isYoung ? rng.int(18, 23) : rng.int(24, 25);
+    const isSuperstar = rng.chance(0.045);
+    const baseLevel = REGIONAL_LEVELS[promo.level];
+    const targetOvr = isSuperstar
+      ? clamp(baseLevel.rosterOvr + rng.normal(7, 2.5), 52, 69)
+      : clamp(baseLevel.rosterOvr + rng.normal(-2, 4.5), 40, 62);
+
+    const prospect = generateRegionalFighter(save, rng, promo, divId, { age, ovr: targetOvr });
+    if (isSuperstar) {
+      prospect.development.hiddenCeiling = clamp(rng.normal(92, 3), 87, 98);
+      prospect.development.growthRate = clamp(rng.normal(1.32, 0.12), 1.15, 1.6);
+      prospect.development.coachability = clamp(rng.normal(1.22, 0.1), 1.05, 1.4);
+      updatePot(save, prospect);
+      superstars++;
+      pushNews(save, {
+        date: save.date,
+        headline: `Generational prospect ${prospect.name} debuts in ${promo.name}`,
+        body: `Scouts are already tracking ${age}-year-old ${prospect.name} (${prospect.country}), entering ${promo.name} in the ${DIVISION_BY_ID[divId].name} division.`,
+        tags: ['regional', 'roster', divId],
+        fighterIds: [prospect.id],
+        importance: 3,
+      });
+    }
+    created++;
+  }
+
+  // Keep background regional pools compact so long saves stay fast.
+  if (save.regional) {
+    for (const promo of featured) {
+      for (const d of DIVISIONS) {
+        if (save.regional.circuits[promo.id]?.divisions.includes(d.id)) continue;
+        const pool = circuitRoster(save, promo.id, d.id);
+        if (pool.length <= 6) continue;
+        const excess = pool
+          .filter((f) => f.id !== save.player.fighterId && !hasLiveBooking(save, f))
+          .sort((a, b) => a.pot - b.pot || (ageOn(b.birthDate, save.date) ?? 25) - (ageOn(a.birthDate, save.date) ?? 25));
+        for (const f of excess.slice(0, pool.length - 6)) {
+          f.retired = true;
+          f.activityStatus = 'retired';
+          f.retirementDate = save.date;
+        }
+      }
+    }
+  }
+
+  if (created > 0) {
+    headlines.push(`${created} new young prospects entered the global circuit${superstars > 0 ? ` (${superstars} standout talent${superstars === 1 ? '' : 's'})` : ''}.`);
+  }
+  return created;
 }

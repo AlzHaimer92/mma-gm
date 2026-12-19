@@ -5,11 +5,12 @@ import { addDays, daysBetween, type IsoDate } from '../types/common';
 import { RATING_KEYS, type Fighter, type RatingKey } from '../types/fighter';
 import type { CampFocus, CampOutcome, GamePlanKey, Gym, TrainingCamp } from '../types/world';
 import type { SaveGame } from '../types/save';
-import { applyDeltas, developWeek, evenFocus, notePeakOvr, type DevelopmentInput } from './development';
+import { applyDeltas, developWeek, evenFocus, notePeakOvr, tryLearnNewTechnique, type DevelopmentInput } from './development';
 import { applyWear, rollTrainingInjury, trainingCapacityOf } from './health';
 import { planCoherence } from '../sim/plan';
 import { record } from './finance';
 import { noteCampStored } from './indexes';
+import { personalCoachModifiers } from './personal-coach';
 
 /**
  * Training camps.
@@ -478,9 +479,16 @@ function gymQualityFor(save: SaveGame, camp: TrainingCamp): { coaching: number; 
   // so it takes only a small disruption penalty. Treating it like any other away camp meant a 15
   // percent cut to partners and coaching, which was more than the early arrival could ever be
   // worth, so the option cost 1.8 times a home camp and was strictly worse than staying home.
+  const fighter = save.fighters[camp.fighterId];
+  // Switching home gyms introduces a realistic adaptation ramp (no instant spike).
+  let homeFamiliarity = 1;
+  if (camp.campType === 'home' && isMember && fighter?.gymJoinedOn) {
+    const weeksAtGym = Math.max(0, daysBetween(fighter.gymJoinedOn, save.date) / 7);
+    if (weeksAtGym < 12) homeFamiliarity = clamp(0.76 + (weeksAtGym / 12) * 0.24, 0.76, 1);
+  }
   const familiarity =
     camp.campType === 'home' && isMember
-      ? 1
+      ? homeFamiliarity
       : camp.campType === 'near-event'
         ? 0.95
         : camp.campType === 'visiting'
@@ -489,9 +497,10 @@ function gymQualityFor(save: SaveGame, camp: TrainingCamp): { coaching: number; 
             ? 0.8
             : 0.85;
   for (const k of RATING_KEYS) partners[k] = partners[k] * familiarity;
+  const coachMods = fighter ? personalCoachModifiers(fighter) : { coachingBonus: 0, developmentMult: 1, planFamiliarityBonus: 0 };
 
   return {
-    coaching: coachQuality * familiarity,
+    coaching: clamp((coachQuality + coachMods.coachingBonus) * familiarity, 10, 100),
     partners,
     safety: gym.safety,
     hardSparring: gym.hardSparringTendency,
@@ -564,6 +573,24 @@ export function runCampWeek(save: SaveGame, camp: TrainingCamp, rng: Rng): CampW
   };
 
   const deltas = developWeek(fighter, save.date, input, rng);
+  const coachMods = personalCoachModifiers(fighter);
+  if (coachMods.developmentMult !== 1) {
+    for (const k of RATING_KEYS) {
+      if (deltas[k] && deltas[k]! > 0) deltas[k] = deltas[k]! * coachMods.developmentMult;
+    }
+  }
+  if (isPlayer) {
+    const learned = tryLearnNewTechnique(fighter, input.coaching, rng);
+    if (learned) {
+      camp.outcomes.push({
+        week: camp.weeksCompleted + 1,
+        key: `learned-${learned.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        headline: `New technique: ${learned}`,
+        detail: `Added ${learned} to ${fighter.name}'s repertoire during camp.`,
+        severity: 'good',
+      });
+    }
+  }
 
   // Camp wear. Hard weeks cost Longevity even when nothing goes wrong.
   applyWear(
@@ -744,7 +771,8 @@ export function finalizeCamp(save: SaveGame, camp: TrainingCamp, rng: Rng): { sh
     1
   );
   if (camp.campType === 'solo') familiarity *= 0.4;
-  familiarity = clamp(familiarity + rng.normal(0, 0.05), 0, 1);
+  const finalCoachMods = fighter ? personalCoachModifiers(fighter) : { coachingBonus: 0, developmentMult: 1, planFamiliarityBonus: 0 };
+  familiarity = clamp(familiarity + finalCoachMods.planFamiliarityBonus + rng.normal(0, 0.05), 0, 1);
 
   camp.status = 'complete';
   camp.resultingSharpness = sharpness;

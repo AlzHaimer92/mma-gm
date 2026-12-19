@@ -466,12 +466,19 @@ export function switchGym(
   }
 
   moveFighterToGym(save, fighter.id, targetGymId);
+  fighter.gymJoinedOn = save.date;
+  let coachNote = '';
+  if (fighter.personalCoach?.affiliatedGymId && fighter.personalCoach.affiliatedGymId !== targetGymId) {
+    fighter.personalCoach.synergy = clamp(fighter.personalCoach.synergy - 18, 0, 100);
+    fighter.relationships.coach = clamp(fighter.relationships.coach - 16, 0, 100);
+    coachNote = ` ${fighter.personalCoach.name} is tied to the previous gym, so chemistry took a hit.`;
+  }
   return {
     ok: true,
     justified,
     message: justified
-      ? `${fighter.name} has moved to ${target.name}. ${old ? `${old.name} understood the decision.` : 'A room at last.'}`
-      : `${fighter.name} has moved to ${target.name}. ${old!.name} did not take it well, and the sport remembers who walks out.`,
+      ? `${fighter.name} has moved to ${target.name}. Adaptation will take a few weeks.${coachNote} ${old ? `${old.name} understood the decision.` : 'A room at last.'}`
+      : `${fighter.name} has moved to ${target.name}. Adaptation will take a few weeks.${coachNote} ${old!.name} did not take it well, and the sport remembers who walks out.`,
   };
 }
 

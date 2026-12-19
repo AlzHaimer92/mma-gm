@@ -253,15 +253,18 @@ export function fameFromResult(fighter: Fighter, result: FightResult, isMainEven
   return change;
 }
 
-export function applyFameChange(fighter: Fighter, change: FameChange): void {
+export function applyFameChange(fighter: Fighter, change: FameChange, scale = 1): void {
   const f = fighter.fame;
   if (!f) return;
-  // Attention is easier to gain than approval, and approval is easier to lose.
-  f.recognition = clamp(f.recognition + change.recognition * (1 - f.recognition / 140), 1, 100);
-  f.favorability = clamp(f.favorability + change.favorability, 1, 100);
-  f.controversy = clamp(f.controversy + change.controversy, 0, 100);
-  f.hardcoreRespect = clamp(f.hardcoreRespect + change.hardcore, 1, 100);
-  f.casualInterest = clamp(f.casualInterest + change.casual, 1, 100);
+  const s = clamp(scale, 0.1, 1.5);
+  // Global superstardom is deliberately steep past 70 recognition.
+  const topDrag = f.recognition >= 70 ? 0.55 : f.recognition >= 45 ? 0.8 : 1;
+  const recGain = change.recognition > 0 ? change.recognition * s * topDrag * (1 - f.recognition / 118) : change.recognition * s;
+  f.recognition = clamp(f.recognition + recGain, 1, 100);
+  f.favorability = clamp(f.favorability + change.favorability * (change.favorability > 0 ? s : 1), 1, 100);
+  f.controversy = clamp(f.controversy + change.controversy * s, 0, 100);
+  f.hardcoreRespect = clamp(f.hardcoreRespect + change.hardcore * s, 1, 100);
+  f.casualInterest = clamp(f.casualInterest + change.casual * s * topDrag, 1, 100);
   f.drawingPower = computeDrawingPower(fighter);
 }
 

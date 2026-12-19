@@ -20,6 +20,7 @@ import {
   regionalChampionId,
   regionalStandings,
   signCallUpOffer,
+  signPromotionOffer,
 } from './world/regional';
 import type { SaveGame } from './types/save';
 import type { Bout, FightResult } from './types/fight';
@@ -86,7 +87,13 @@ function play(save: SaveGame, until: string, rng: Rng): number {
         respondToOffer(save, m.linkedOfferId, { kind: 'accept' }, rng);
         continue;
       }
-      if (m.linkedOfferId && save.contractOffers[m.linkedOfferId]) continue;
+      if (m.linkedOfferId && save.contractOffers[m.linkedOfferId]) {
+        const co = save.contractOffers[m.linkedOfferId];
+        if (co.status === 'open' && !co.callUp && co.isRenewal) {
+          signPromotionOffer(save, me, co, null);
+        }
+        continue;
+      }
       if (m.requiresAction && m.choices[0]) resolveMessage(save, m.id, m.choices[0].key, 'test');
     }
     const status = careerStatus(save);

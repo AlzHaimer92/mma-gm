@@ -84,9 +84,10 @@ import { ROSTER_TARGET_SCALE } from '../config/matchmaking';
 import { featureEnabled } from '../types/save';
 import { MATCHMAKING } from '../config/matchmaking';
 import { mainRosterFighters, popularityScaleFor } from './circuit';
-import { applyRegionalResult, promotionConfig, runRegionalWeek } from './regional';
+import { applyRegionalResult, promotionConfig, runAnnualProspectIntake, runRegionalWeek } from './regional';
 import { REGIONAL_LEVELS } from '../config/regional';
-import { applyBonusAward } from './finance';
+import { applyBonusAward, record } from './finance';
+import { advancePersonalCoachMonth } from './personal-coach';
 
 /**
  * The world clock.
@@ -551,7 +552,7 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
       for (const k of Object.keys(change.regional)) change.regional[k] *= scale;
     }
     applyPopularity(fighter, change);
-    applyFameChange(fighter, fameFromResult(fighter, result, bout.isMainEvent));
+    applyFameChange(fighter, fameFromResult(fighter, result, bout.isMainEvent), scale);
     applyFollowerChange(fighter, socialFromResult(fighter, result, bout.isMainEvent));
     fighter.publicLabels = derivePublicLabels(save, fighter);
 
@@ -638,12 +639,12 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
     if (headlined.has(note)) continue;
     pushNews(save, { date: result.date, headline: note, body: result.narrativeSummary, tags: ['title'], fighterIds: [a.id, b.id], importance: 5 });
   }
-  if (result.isTitleFight && result.winnerId && result.winnerId !== championBefore) {
-    // Counted once, when a fighter first takes a belt. It used to be counted on every title bout
-    // won, so a champion with five defences added six to their gym's total on their own and the
-    // figure stopped meaning the number of champions the gym had produced.
+  const championAfter = save.rankings[bout.divisionId]?.championId ?? null;
+  if (result.isTitleFight && result.winnerId && result.winnerId === championAfter && result.winnerId !== championBefore) {
+    // Counted once, when a fighter first takes an undisputed belt. Interim wins leave
+    // titleReigns at 0, so checking <= 1 double counted a fighter who won interim then undisputed.
     const winner = save.fighters[result.winnerId];
-    if (winner.gymId && winner.titleReigns <= 1) {
+    if (winner.gymId && winner.titleReigns === 1) {
       const gym = save.gyms[winner.gymId];
       if (gym) gym.championsProduced++;
     }
@@ -1666,7 +1667,24 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
   pruneHistory(save);
   // Once a month, on the same week the gym's books are run. Nothing here draws from the rng or
   // removes anything a later pass reads.
-  if (Number(save.date.slice(8, 10)) <= 7) compactSave(save);
+  if (Number(save.date.slice(8, 10)) <= 7) {
+    compactSave(save);
+    if (save.player.mode === 'fighter' && playerFighterId) {
+      const me = save.fighters[playerFighterId];
+      const coach = me?.personalCoach;
+      if (me && !me.retired && coach && coach.hiredOn !== save.date) {
+        const cash = save.finance?.cash ?? save.player.balance;
+        if (coach.monthlyFee <= 0 || cash >= coach.monthlyFee) {
+          if (coach.monthlyFee > 0) {
+            record(save, me.id, 'out', 'coaching', coach.monthlyFee, `Monthly personal coach retainer: ${coach.name}`);
+          }
+          advancePersonalCoachMonth(me, false);
+        } else {
+          headlines.push(`Missed monthly retainer for personal coach ${coach.name}. Chemistry did not improve this month.`);
+        }
+      }
+    }
+  }
 
   fightWeekHealthCheck(save, rng, headlines);
 
@@ -2450,6 +2468,9 @@ export function* advanceSteps(save: SaveGame, opts: AdvanceOptions, shouldCancel
       prunePotCache(save);
       for (const f of Object.values(save.fighters)) {
         if (!f.retired) f.potConfidence = potConfidenceFor(f, save.date);
+      }
+      if (save.player.mode === 'fighter') {
+        runAnnualProspectIntake(save, rng, headlines);
       }
     }
 

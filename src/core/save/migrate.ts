@@ -634,6 +634,33 @@ const MIGRATION_22: Migration = {
 };
 MIGRATIONS.push(MIGRATION_22);
 
+const LEGACY_UWFS_EVENT_NAME = /^UWFS\s+(\d+)$|^UWFS\s+Fight\s+Night\s+(\d+)$/;
+
+const MIGRATION_23: Migration = {
+  to: 23,
+  describe: 'Updates the primary promotion branding from UWFS to UFC and initializes optional Create a Fighter overhaul fields safely.',
+  apply: (save) => {
+    for (const ev of Object.values(save.events ?? {})) {
+      if (ev.date < save.date && ev.status === 'completed') continue;
+      const match = LEGACY_UWFS_EVENT_NAME.exec(ev.name);
+      if (!match) continue;
+      if (match[1]) ev.name = numberedEventName(Number(match[1]));
+      else if (match[2]) ev.name = fightNightName(Number(match[2]));
+    }
+    for (const contract of Object.values(save.contracts ?? {})) {
+      if (contract.promotion === 'Unified World Fight Series' || contract.promotion === 'UWFS') {
+        contract.promotion = PROMOTION_NAME;
+      }
+    }
+    for (const m of save.inbox ?? []) {
+      if (m.senderName === 'UWFS matchmaking') m.senderName = PROMOTION_MATCHMAKING;
+      else if (m.senderName === 'UWFS contracts') m.senderName = PROMOTION_CONTRACTS;
+      else if (m.senderName === 'UWFS marketing') m.senderName = PROMOTION_MARKETING;
+    }
+  },
+};
+MIGRATIONS.push(MIGRATION_23);
+
 /**
  * Repairs to values a save copied from the real roster snapshot or its builder. Every step is
  * idempotent, so it runs on every load without a schema bump.

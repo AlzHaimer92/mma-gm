@@ -74,7 +74,15 @@ export type StrikeAction =
   | 'spinning-elbow'
   | 'clinch-strike'
   | 'ground-strike'
-  | 'ground-elbow';
+  | 'ground-elbow'
+  | 'jab-cross-hook'
+  | 'jab-low-kick'
+  | 'cross-lead-hook-rear-kick'
+  | 'jab-body-shot-head-hook'
+  | 'feint-overhand'
+  | 'uppercut-hook'
+  | 'body-jab-head-cross'
+  | 'leg-kick-cross';
 
 export type DefensiveAction =
   | 'shell'
@@ -139,7 +147,9 @@ export type SubmissionName =
   | 'peruvian-necktie'
   | 'twister'
   | 'north-south-choke'
-  | 'omoplata';
+  | 'omoplata'
+  | 'toe-hold'
+  | 'ezekiel-choke';
 
 export type SubmissionStage = 'entry' | 'secured' | 'defense' | 'adjustment' | 'resolution';
 

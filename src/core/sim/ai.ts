@@ -129,9 +129,32 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
 // Action menus
 // ---------------------------------------------------------------------------
 
-const PUNCHES_LONG: StrikeAction[] = ['jab', 'cross'];
-const PUNCHES_BOXING: StrikeAction[] = ['jab', 'cross', 'hook', 'overhand', 'body-punch', 'combination'];
-const PUNCHES_POCKET: StrikeAction[] = ['hook', 'uppercut', 'overhand', 'combination', 'body-punch'];
+const PUNCHES_LONG: StrikeAction[] = ['jab', 'cross', 'body-jab-head-cross'];
+const PUNCHES_BOXING: StrikeAction[] = [
+  'jab',
+  'cross',
+  'hook',
+  'overhand',
+  'body-punch',
+  'combination',
+  'jab-cross-hook',
+  'jab-low-kick',
+  'cross-lead-hook-rear-kick',
+  'jab-body-shot-head-hook',
+  'feint-overhand',
+  'body-jab-head-cross',
+  'leg-kick-cross',
+];
+const PUNCHES_POCKET: StrikeAction[] = [
+  'hook',
+  'uppercut',
+  'overhand',
+  'combination',
+  'body-punch',
+  'jab-cross-hook',
+  'jab-body-shot-head-hook',
+  'uppercut-hook',
+];
 
 function kickOptions(side: SideState, st: FightState): Weighted<StrikeAction>[] {
   const legDamage = totalLegDamage(side.damage);
@@ -159,25 +182,65 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   const opts: Weighted<StrikeAction>[] = [];
   const pocketBias = 1 - side.plan.distance;
 
+  const learned = new Set(side.fighter.learnedTechniques ?? []);
+  const learnedMult = (a: string) => (learned.has(a) ? 1.65 : 1);
+
   if (range === 'long') {
-    for (const p of PUNCHES_LONG) opts.push({ item: p, weight: p === 'jab' ? 1.5 : 0.7 });
+    for (const p of PUNCHES_LONG) {
+      const base = p === 'jab' ? 1.5 : p === 'body-jab-head-cross' ? 0.14 : 0.56;
+      opts.push({ item: p, weight: base * learnedMult(p) });
+    }
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.35 })));
   } else if (range === 'kick') {
-    for (const p of PUNCHES_LONG) opts.push({ item: p, weight: p === 'jab' ? 1.2 : 0.9 });
-    opts.push({ item: 'hook', weight: 0.35 });
+    for (const p of PUNCHES_LONG) {
+      const base = p === 'jab' ? 1.2 : p === 'body-jab-head-cross' ? 0.14 : 0.76;
+      opts.push({ item: p, weight: base * learnedMult(p) });
+    }
+    opts.push({ item: 'hook', weight: 0.22 });
+    opts.push({ item: 'jab-low-kick', weight: 0.05 * learnedMult('jab-low-kick') });
+    opts.push({ item: 'leg-kick-cross', weight: 0.05 * learnedMult('leg-kick-cross') });
+    opts.push({ item: 'cross-lead-hook-rear-kick', weight: 0.03 * learnedMult('cross-lead-hook-rear-kick') });
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.15 })));
   } else if (range === 'boxing') {
+    const comboBudget = 0.75 + side.plan.pace * 0.6;
     for (const p of PUNCHES_BOXING) {
-      const base = p === 'jab' ? 1.25 : p === 'combination' ? 0.75 + side.plan.pace * 0.6 : 0.85;
-      opts.push({ item: p, weight: base * (p === 'body-punch' ? 0.6 + side.plan.bodyAttack : 1) });
+      const base =
+        p === 'jab'
+          ? 1.25
+          : p === 'overhand'
+            ? 0.72
+            : p === 'feint-overhand'
+              ? 0.13
+              : p === 'combination'
+                ? comboBudget * 0.4
+                : p === 'jab-cross-hook' ||
+                    p === 'jab-low-kick' ||
+                    p === 'cross-lead-hook-rear-kick' ||
+                    p === 'jab-body-shot-head-hook' ||
+                    p === 'body-jab-head-cross' ||
+                    p === 'leg-kick-cross'
+                  ? comboBudget * 0.1
+                  : 0.85;
+      opts.push({ item: p, weight: base * (p === 'body-punch' ? 0.6 + side.plan.bodyAttack : 1) * learnedMult(p) });
     }
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 0.55 })));
     opts.push({ item: 'knee', weight: 0.18 * side.tendencies.clinch });
   } else {
+    const pocketComboBudget = 0.9 + side.plan.pace * 0.7;
     for (const p of PUNCHES_POCKET) {
+      const base =
+        p === 'combination'
+          ? pocketComboBudget * 0.4
+          : p === 'jab-cross-hook' || p === 'jab-body-shot-head-hook' || p === 'uppercut-hook'
+            ? pocketComboBudget * 0.2
+            : 1;
       opts.push({
         item: p,
-        weight: (p === 'combination' ? 0.9 + side.plan.pace * 0.7 : 1) * (p === 'body-punch' ? 0.7 + side.plan.bodyAttack : 1) * pocketBias,
+        weight:
+          base *
+          (p === 'body-punch' ? 0.7 + side.plan.bodyAttack : 1) *
+          pocketBias *
+          learnedMult(p),
       });
     }
     opts.push({ item: 'elbow', weight: 0.34 * side.tendencies.clinch });
@@ -192,16 +255,25 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
 
   let target: 'head' | 'body' | 'leg' = 'head';
   if (name === 'low-kick' || name === 'calf-kick') target = 'leg';
+  else if (name === 'jab-low-kick' || name === 'leg-kick-cross') target = rng.chance(0.55) ? 'leg' : 'head';
   else if (name === 'body-kick' || name === 'body-punch') target = 'body';
+  else if (name === 'jab-body-shot-head-hook' || name === 'body-jab-head-cross') target = rng.chance(0.45) ? 'body' : 'head';
   else if (name === 'front-kick') target = rng.chance(0.55) ? 'body' : 'head';
   else if (rng.chance(clamp(side.plan.bodyAttack * 0.3, 0.03, 0.3))) target = 'body';
 
   const power =
     name === 'jab'
       ? clamp(commit * 0.5, 0.05, 0.55)
-      : name === 'combination'
+      : name === 'combination' ||
+          name === 'jab-cross-hook' ||
+          name === 'jab-low-kick' ||
+          name === 'cross-lead-hook-rear-kick' ||
+          name === 'jab-body-shot-head-hook' ||
+          name === 'uppercut-hook' ||
+          name === 'body-jab-head-cross' ||
+          name === 'leg-kick-cross'
         ? clamp(commit * 0.75, 0.1, 0.85)
-        : name === 'spinning-kick' || name === 'spinning-elbow' || name === 'head-kick' || name === 'overhand'
+        : name === 'spinning-kick' || name === 'spinning-elbow' || name === 'head-kick' || name === 'overhand' || name === 'feint-overhand'
           ? clamp(0.6 + commit * 0.4, 0.4, 1)
           : clamp(commit, 0.08, 1);
 
@@ -363,11 +435,11 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
   return pickWeighted(rng, opts);
 }
 
-const GUARD_SUBMISSIONS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'guillotine', 'kimura'];
+const GUARD_SUBMISSIONS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'guillotine', 'kimura', 'ezekiel-choke'];
 const TOP_SUBMISSIONS: SubmissionName[] = ['arm-triangle', 'darce-choke', 'anaconda-choke', 'kimura', 'americana', 'north-south-choke'];
 const BACK_SUBMISSIONS: SubmissionName[] = ['rear-naked-choke', 'armbar', 'twister'];
-const MOUNT_SUBMISSIONS: SubmissionName[] = ['armbar', 'arm-triangle', 'americana', 'triangle-choke'];
-const LEG_SUBMISSIONS: SubmissionName[] = ['heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer'];
+const MOUNT_SUBMISSIONS: SubmissionName[] = ['armbar', 'arm-triangle', 'americana', 'triangle-choke', 'ezekiel-choke'];
+const LEG_SUBMISSIONS: SubmissionName[] = ['heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer', 'toe-hold'];
 const TURTLE_SUBMISSIONS: SubmissionName[] = ['rear-naked-choke', 'peruvian-necktie', 'darce-choke', 'anaconda-choke'];
 
 /**
@@ -389,6 +461,8 @@ const SUBMISSION_COMMONNESS: Record<SubmissionName, number> = {
   americana: 0.08,
   kneebar: 0.06,
   'ankle-lock': 0.06,
+  'toe-hold': 0.05,
+  'ezekiel-choke': 0.04,
   'neck-crank': 0.04,
   omoplata: 0.04,
   'peruvian-necktie': 0.04,

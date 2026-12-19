@@ -35,6 +35,9 @@ export type SocialTone =
   | 'evasive'
   | 'promotional'
   | 'controversial'
+  | 'humble'
+  | 'calm'
+  | 'diplomatic'
   | 'silent';
 
 export const TONE_LABEL: Record<SocialTone, string> = {
@@ -49,6 +52,9 @@ export const TONE_LABEL: Record<SocialTone, string> = {
   evasive: 'Evasive',
   promotional: 'Promotional',
   controversial: 'Controversial',
+  humble: 'Humble',
+  calm: 'Calm',
+  diplomatic: 'Diplomatic',
   silent: 'Say nothing',
 };
 
@@ -138,6 +144,9 @@ const OPENERS: Record<SocialTone, string[]> = {
   evasive: ['We will see on the night.', 'I do not want to get into that.', 'The fight is the answer.'],
   promotional: ['{event}. You do not want to miss this one.', 'Tell a friend. This is the one to watch.', 'Two fighters who came to finish. {date}.'],
   controversial: ['Half this division is protected and everyone knows it.', 'I said what I said. Somebody had to.', 'They gave {him} the ranking. I am taking it back.'],
+  humble: ['I still have a lot to prove in this sport.', 'Every camp teaches me something new.', 'Credit to my team for keeping me grounded.'],
+  calm: ['I am focused on what I can control.', 'No noise changes the game plan.', 'Stay steady and execute when the cage door shuts.'],
+  diplomatic: ['Both sides have a job to do here.', 'I understand the business side and respect everyone involved.', 'We will handle it professionally.'],
   silent: [],
 };
 
@@ -153,6 +162,9 @@ const CLOSERS: Record<SocialTone, string[]> = {
   evasive: ['That is all I will say.', '', 'We will talk after.'],
   promotional: ['Do not miss it.', 'Tickets are moving.', 'Tune in.'],
   controversial: ['Quote me.', 'Somebody had to say it.', 'I am not apologizing.'],
+  humble: ['Back to work on Monday.', 'Grateful for the chance.', 'Nothing is given.'],
+  calm: ['We are ready.', 'One round at a time.', 'Keep it simple.'],
+  diplomatic: ['Happy to let things play out.', 'Everyone earns their spot.', 'Looking forward to the next step.'],
   silent: [],
 };
 
@@ -520,6 +532,9 @@ const EFFECT_BY_TONE: Record<SocialTone, SocialEffects> = {
   evasive: { mediaReputation: -2, hype: -1 },
   promotional: { hype: 5, promotionRelationship: 4, followers: 200 },
   controversial: { hype: 8, controversy: 9, favorability: -4, fineRisk: 6, sponsorRisk: 5, rivalry: 6 },
+  humble: { favorability: 5, mediaReputation: 3, rivalry: -2 },
+  calm: { mediaReputation: 3, confidence: 2, favorability: 2 },
+  diplomatic: { mediaReputation: 4, promotionRelationship: 3, favorability: 2, rivalry: -2 },
   silent: { hype: -2, mediaReputation: -1, followers: -50 },
 };
 

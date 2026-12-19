@@ -25,6 +25,16 @@ export interface RegionalPromotionConfig {
   /** A descriptive venue string per card. Never the trademarked name of a real building. */
   venueLabel: string;
   blurb: string;
+  /** Featured real-world MMA promotion surfaced prominently in Create a Fighter. */
+  featured?: boolean;
+  /** Reputation rating 1 to 100 influencing prestige and fame scaling. */
+  reputation?: number;
+  /** Marks a Nordic/Finnish entry pipeline promotion. */
+  nordicPipeline?: boolean;
+  /** True when only MMA bouts count toward career progression. */
+  mmaOnly?: boolean;
+  /** Accent hex color for promotion cards and belts. */
+  accentColor?: string;
 }
 
 export interface RegionalLevelConfig {
@@ -81,7 +91,132 @@ export const REGIONAL_LEVELS: Record<RegionalLevel, RegionalLevelConfig> = {
   },
 };
 
+export const FEATURED_PROMOTION_IDS = [
+  'rp-lfa',
+  'rp-cage-warriors',
+  'rp-cffc',
+  'rp-ksw',
+  'rp-ares-fc',
+  'rp-uae-warriors',
+  'rp-ice-cage',
+] as const;
+
+export const NORDIC_COUNTRIES = new Set(['Finland', 'Sweden', 'Norway', 'Denmark', 'Iceland']);
+
 export const REGIONAL_PROMOTIONS: RegionalPromotionConfig[] = [
+  {
+    id: 'rp-lfa',
+    name: 'LFA',
+    abbreviation: 'LFA',
+    level: 3,
+    country: 'United States',
+    countryCode: 'US',
+    region: 'north-america',
+    cities: ['Las Vegas', 'Los Angeles', 'Dallas', 'Phoenix', 'Sioux Falls'],
+    venueLabel: 'Event Center',
+    blurb: 'Legacy Fighting Alliance. North America\'s premier feeder promotion to the UFC.',
+    featured: true,
+    reputation: 72,
+    mmaOnly: true,
+    accentColor: '#d92b2b',
+  },
+  {
+    id: 'rp-cage-warriors',
+    name: 'Cage Warriors',
+    abbreviation: 'CW',
+    level: 3,
+    country: 'England',
+    countryCode: 'GB',
+    region: 'europe',
+    cities: ['London', 'Manchester', 'Dublin', 'Liverpool', 'Rome'],
+    venueLabel: 'Arena',
+    blurb: 'Europe\'s proven proving ground with decades of champions reaching the UFC.',
+    featured: true,
+    reputation: 74,
+    mmaOnly: true,
+    accentColor: '#e5b80b',
+  },
+  {
+    id: 'rp-cffc',
+    name: 'CFFC',
+    abbreviation: 'CFFC',
+    level: 2,
+    country: 'United States',
+    countryCode: 'US',
+    region: 'north-america',
+    cities: ['Atlantic City', 'Philadelphia', 'Tampa', 'Bensalem', 'Tunica'],
+    venueLabel: 'Ballroom Arena',
+    blurb: 'Cage Fury Fighting Championships. East Coast talent factory watched closely by scouts.',
+    featured: true,
+    reputation: 60,
+    mmaOnly: true,
+    accentColor: '#2563eb',
+  },
+  {
+    id: 'rp-ksw',
+    name: 'KSW',
+    abbreviation: 'KSW',
+    level: 3,
+    country: 'Poland',
+    countryCode: 'PL',
+    region: 'europe',
+    cities: ['Warsaw', 'Gliwice', 'Gdansk', 'Krakow', 'Paris'],
+    venueLabel: 'Arena',
+    blurb: 'Konfrontacja Sztuk Walki. Massive European arena events and high-level title bouts.',
+    featured: true,
+    reputation: 78,
+    mmaOnly: true,
+    accentColor: '#dc2626',
+  },
+  {
+    id: 'rp-ares-fc',
+    name: 'Ares FC',
+    abbreviation: 'ARES',
+    level: 2,
+    country: 'France',
+    countryCode: 'FR',
+    region: 'europe',
+    cities: ['Paris', 'Lyon', 'Marseille', 'Brussels', 'Dakar'],
+    venueLabel: 'Dome Arena',
+    blurb: 'France\'s leading MMA stage drawing elite European and African prospects.',
+    featured: true,
+    reputation: 62,
+    mmaOnly: true,
+    accentColor: '#9333ea',
+  },
+  {
+    id: 'rp-uae-warriors',
+    name: 'UAE Warriors',
+    abbreviation: 'UAEW',
+    level: 3,
+    country: 'United Arab Emirates',
+    countryCode: 'AE',
+    region: 'asia',
+    cities: ['Abu Dhabi', 'Dubai', 'Al Ain', 'Manama', 'Riyadh'],
+    venueLabel: 'Arena',
+    blurb: 'Major Middle Eastern international promotion matching top global free agents.',
+    featured: true,
+    reputation: 70,
+    mmaOnly: true,
+    accentColor: '#0f766e',
+  },
+  {
+    id: 'rp-ice-cage',
+    name: 'ICE CAGE',
+    abbreviation: 'IC',
+    level: 1,
+    country: 'Finland',
+    countryCode: 'FI',
+    region: 'europe',
+    cities: ['Helsinki', 'Tampere', 'Turku', 'Oulu', 'Espoo'],
+    venueLabel: 'Ice Hall',
+    blurb: 'Finland\'s flagship MMA stage where Finnish and Nordic fighters launch their careers. Only MMA bouts count.',
+    featured: true,
+    reputation: 44,
+    nordicPipeline: true,
+    mmaOnly: true,
+    accentColor: '#0284c7',
+  },
   {
     id: 'rp-rust-belt',
     name: 'Rust Belt Combat League',
@@ -331,6 +466,14 @@ export const PRO_AGE = 18;
  * then everything else, each tier ordered by level so the bigger stage is visible.
  */
 export function promotionsForCountry(country: string, region: string | null): RegionalPromotionConfig[] {
-  const score = (p: RegionalPromotionConfig) => (p.country === country ? 0 : p.region === region ? 1 : 2);
+  const isNordic = NORDIC_COUNTRIES.has(country);
+  const score = (p: RegionalPromotionConfig) => {
+    if (p.country === country) return 0;
+    if (isNordic && p.nordicPipeline) return 0;
+    if (p.region === region && p.featured) return 1;
+    if (p.featured) return 2;
+    if (p.region === region) return 3;
+    return 4;
+  };
   return [...REGIONAL_PROMOTIONS].sort((a, b) => score(a) - score(b) || a.level - b.level || a.name.localeCompare(b.name));
 }

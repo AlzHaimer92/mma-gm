@@ -46,7 +46,7 @@ import type {
   TrainingCamp,
 } from './world';
 
-export const SAVE_SCHEMA_VERSION = 22;
+export const SAVE_SCHEMA_VERSION = 23;
 
 export interface SaveSettings {
   difficulty: Difficulty;

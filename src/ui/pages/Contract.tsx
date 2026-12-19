@@ -14,7 +14,7 @@ import {
   SIGNING_BONUS_MIN_LEVERAGE,
   type NegotiationResponse,
 } from '@core/world/economy';
-import { signCallUpOffer } from '@core/world/regional';
+import { signCallUpOffer, signPromotionOffer } from '@core/world/regional';
 import { PROMOTION_ABBREVIATION, PROMOTION_NAME } from '@core/config/branding';
 import { useGame } from '../store';
 import { Bar, KeyValues, Notice, Panel } from '../components';
@@ -51,7 +51,9 @@ export function ContractPage() {
   }
 
   const contract = fighter.contractId ? save.contracts[fighter.contractId] : null;
-  const offer = Object.values(save.contractOffers).find((o) => o.fighterId === fighter.id && o.status === 'open') ?? null;
+  const openOffers = Object.values(save.contractOffers).filter((o) => o.fighterId === fighter.id && o.status === 'open');
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  const offer = openOffers.find((o) => o.id === selectedOfferId) ?? openOffers[0] ?? null;
   const leverage = computeLeverage(fighter, save);
 
   const act = (kind: 'accept' | 'reject' | 'counter') => {
@@ -67,9 +69,10 @@ export function ContractPage() {
         const r = respondToCounter(live, kind === 'counter' ? { kind: 'counter', terms: ask } : { kind }, s, rng);
         s.rng = rng.getState();
         if (r.outcome === 'accepted') {
-          // One core transaction owns signing, so the screen and the simulation agree. A call up also
-          // moves the fighter off the regional circuit and onto the main roster.
+          // One core transaction owns signing, so the screen and the simulation agree. A call up moves
+          // the fighter onto the main roster; a competing promotion offer moves circuits cleanly.
           if (live.callUp) signCallUpOffer(s, s.fighters[fighter.id], live, r.round);
+          else if (live.promotionId) signPromotionOffer(s, s.fighters[fighter.id], live, r.round);
           else signContractOffer(s, s.fighters[fighter.id], live, r.round);
         }
         return r;
@@ -79,8 +82,9 @@ export function ContractPage() {
       // that panel, which unmounts as soon as the offer is accepted or turned down, so signing a
       // deal or a call up gave no confirmation at all.
       const tone = response.outcome === 'accepted' ? 'good' : response.outcome === 'withdrawn' ? 'bad' : 'info';
+      const targetName = offer.callUp ? PROMOTION_ABBREVIATION : (offer.promotionName ?? PROMOTION_ABBREVIATION);
       const text =
-        response.outcome === 'accepted' ? (offer.callUp ? `Signed with ${PROMOTION_ABBREVIATION}.` : 'Terms agreed.') : response.message;
+        response.outcome === 'accepted' ? `Signed with ${targetName}.` : response.message;
       setLog((l) => [{ text, tone }, ...l]);
       // Every counter field is cleared so the new figures show, rather than the last ask.
       setAsk({});
@@ -125,6 +129,7 @@ export function ContractPage() {
             <>
               <KeyValues
                 rows={[
+                  ['Promotion', contract.promotion],
                   ['Status', contract.status],
                   ['Signed', formatDate(contract.signedOn)],
                   ['Fights', `${contract.fightsRemaining} of ${contract.terms.fights} remaining`],
@@ -144,6 +149,11 @@ export function ContractPage() {
                 ]}
               />
               <p className="provenance">{contract.note}</p>
+              {contract.status === 'active' && contract.terms.exclusive && contract.fightsRemaining > 0 && (
+                <p className="small dim mt">
+                  Exclusive contract active: {fighter.name} is locked to {contract.promotion} until all remaining fights are completed.
+                </p>
+              )}
             </>
           ) : (
             <p className="dim">No active contract.</p>
@@ -177,12 +187,56 @@ export function ContractPage() {
         </Panel>
       </div>
 
+      {openOffers.length > 1 && (
+        <Panel title={`Free agency offers (${openOffers.length})`}>
+          <p className="small dim mb">
+            Multiple promotions have put deals on the table. Accepting one withdraws the others.
+          </p>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+            {openOffers.map((o) => {
+              const label = o.callUp
+                ? `${PROMOTION_NAME} (Call up)`
+                : o.isRenewal
+                  ? `${o.promotionName ?? contract?.promotion ?? PROMOTION_ABBREVIATION} (Renewal)`
+                  : (o.promotionName ?? PROMOTION_ABBREVIATION);
+              return (
+                <button
+                  key={o.id}
+                  className={o.id === offer?.id ? 'primary small' : 'small'}
+                  onClick={() => {
+                    setSelectedOfferId(o.id);
+                    setAsk({});
+                  }}
+                >
+                  {label} · {formatMoney(o.terms.showPay)}/{formatMoney(o.terms.winBonus)}
+                </button>
+              );
+            })}
+          </div>
+        </Panel>
+      )}
+
       {offer && (
-        <Panel title={offer.callUp ? `The call up: ${PROMOTION_NAME}` : 'Offer on the table'}>
+        <Panel
+          title={
+            offer.callUp
+              ? `The call up: ${PROMOTION_NAME}`
+              : offer.isRenewal
+                ? `Renewal offer: ${offer.promotionName ?? contract?.promotion ?? PROMOTION_NAME}`
+                : offer.promotionName
+                  ? `Offer from ${offer.promotionName}`
+                  : 'Offer on the table'
+          }
+        >
           {offer.callUp && (
             <Notice kind="good">
               This is the call up. Signing ends the regional deal, vacates any regional title, and moves {fighter.name} to the{' '}
               {PROMOTION_NAME} roster, where the debut is against another newcomer.
+            </Notice>
+          )}
+          {!offer.callUp && !offer.isRenewal && offer.promotionId && fighter.circuit && (
+            <Notice>
+              Signing with {offer.promotionName ?? offer.promotionId} moves {fighter.name} to that promotion and vacates any title held at the previous promotion.
             </Notice>
           )}
           <div className="grid c2">

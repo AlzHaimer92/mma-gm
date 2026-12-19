@@ -600,58 +600,57 @@ describe('save migration and repair', () => {
 
 void COOLDOWNS;
 
-describe('branding and the fictional promotion', () => {
-  it('names generated events after the fictional promotion', () => {
+describe('branding and the primary UFC promotion', () => {
+  it('names generated events after UFC', () => {
     const f = newCareer(9100, { light: true });
     const events = Object.values(f.save.events);
     expect(events.length).toBeGreaterThan(0);
     for (const ev of events) {
-      expect(ev.name.startsWith('UWFS ')).toBe(true);
-      expect(ev.name).not.toMatch(/^UFC/);
+      expect(ev.name.startsWith('UFC ')).toBe(true);
+      expect(ev.name).not.toMatch(/^UWFS/);
     }
-    expect(events.some((e) => /^UWFS \d+$/.test(e.name))).toBe(true);
-    expect(events.some((e) => /^UWFS Fight Night \d+$/.test(e.name))).toBe(true);
+    expect(events.some((e) => /^UFC \d+$/.test(e.name))).toBe(true);
+    expect(events.some((e) => /^UFC Fight Night \d+$/.test(e.name))).toBe(true);
   });
 
-  it('keeps generating fictional event names across a simulated year', () => {
+  it('keeps generating UFC event names across a simulated year', () => {
     const f = newCareer(9101, { light: true });
     for (let w = 0; w < 30; w++) advanceUntil(f.save, { kind: 'duration', days: 14 });
     for (const ev of Object.values(f.save.events)) {
-      expect(ev.name).not.toMatch(/UFC/);
+      expect(ev.name).not.toMatch(/^UWFS/);
     }
   });
 
-  it('gives contracts the fictional promotion', () => {
+  it('gives contracts the UFC promotion name', () => {
     const f = newCareer(9102, { light: true });
     for (const contract of Object.values(f.save.contracts)) {
-      expect(contract.promotion).not.toBe('UFC');
-      expect(contract.promotion).toBe('Unified World Fight Series');
+      expect(contract.promotion).toBe('Ultimate Fighting Championship');
     }
   });
 
-  it('migrates an old save away from the real promotion without touching history', () => {
+  it('migrates a legacy UWFS save to UFC without touching completed history', () => {
     const f = newCareer(9103, { light: true });
     const raw = JSON.parse(JSON.stringify(f.save)) as SaveGame;
-    raw.schemaVersion = 10;
+    raw.schemaVersion = 22;
     const ids = Object.keys(raw.events);
-    // A completed past event is part of this save's history and keeps its recorded name.
     const past = raw.events[ids[0]];
-    past.name = 'UFC 200';
+    past.name = 'UWFS 200';
     past.date = addDays(raw.date, -30);
     past.status = 'completed';
-    // Future generated events carry the real promotion and must be renamed.
     const future = raw.events[ids[1]];
-    future.name = 'UFC 305';
+    future.name = 'UWFS 305';
     future.date = addDays(raw.date, 60);
+    future.status = 'announced';
     const futureNight = raw.events[ids[2]];
-    futureNight.name = 'UFC Fight Night: Las Vegas';
+    futureNight.name = 'UWFS Fight Night 99';
     futureNight.date = addDays(raw.date, 90);
-    for (const c of Object.values(raw.contracts)) c.promotion = 'UFC';
+    futureNight.status = 'announced';
+    for (const c of Object.values(raw.contracts)) c.promotion = 'Unified World Fight Series';
     raw.inbox.push({
       id: 'legacy-msg',
       date: raw.date,
       sender: 'matchmaker',
-      senderName: 'UFC matchmaking',
+      senderName: 'UWFS matchmaking',
       subject: 'Legacy',
       body: '',
       requiresAction: false,
@@ -669,14 +668,11 @@ describe('branding and the fictional promotion', () => {
 
     const migrated = migrateSave(raw);
     expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
-    // The historical record is preserved exactly.
-    expect(migrated.events[ids[0]].name).toBe('UFC 200');
-    // Future generated events are renamed and keep their number.
-    expect(migrated.events[ids[1]].name).toBe('UWFS 305');
-    expect(migrated.events[ids[2]].name).toMatch(/^UWFS Fight Night \d+$/);
-    for (const c of Object.values(migrated.contracts)) expect(c.promotion).toBe('Unified World Fight Series');
-    expect(migrated.inbox.find((m) => m.id === 'legacy-msg')!.senderName).toBe('UWFS matchmaking');
-    // The career itself is intact.
+    expect(migrated.events[ids[0]].name).toBe('UWFS 200');
+    expect(migrated.events[ids[1]].name).toBe('UFC 305');
+    expect(migrated.events[ids[2]].name).toBe('UFC Fight Night 99');
+    for (const c of Object.values(migrated.contracts)) expect(c.promotion).toBe('Ultimate Fighting Championship');
+    expect(migrated.inbox.find((m) => m.id === 'legacy-msg')!.senderName).toBe('UFC matchmaking');
     expect(Object.keys(migrated.fighters).length).toBe(Object.keys(f.save.fighters).length);
   });
 

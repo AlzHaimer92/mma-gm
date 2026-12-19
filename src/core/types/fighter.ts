@@ -418,6 +418,12 @@ export interface Fighter {
   originPromotionId?: string;
   /** Official career statistics for a real fighter, as published. */
   officialStats?: OfficialStats | null;
+  /** Techniques and combinations specifically added to the fighter's repertoire over a career. */
+  learnedTechniques?: string[];
+  /** Date the fighter joined their current home gym, used for the post-switch adaptation period. */
+  gymJoinedOn?: IsoDate | null;
+  /** Personal head coach hired independently of gym management (Create a Fighter only). */
+  personalCoach?: import('../world/personal-coach').PersonalCoach | null;
 }
 
 export interface FighterRatingEstimate {
