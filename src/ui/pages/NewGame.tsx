@@ -1,24 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BUILDS, BUILD_LIST } from '@core/config/builds';
 import { DIVISIONS, DIVISION_BY_ID, type DivisionId } from '@core/config/divisions';
 import { NAME_BANKS } from '@core/data/names';
 import { loadSnapshot, loadSnapshotIndex, type SnapshotFile, type SnapshotIndexEntry } from '@core/data/snapshot';
-import { ovrDisplayed, RATING_KEYS, RATING_LONG_LABEL, type Ratings } from '@core/types/fighter';
-import { formatHeight } from '@core/types/common';
-import { GAME_NAME, PROMOTION_NAME } from '@core/config/branding';
-import { MAIN_START_NEWCOMER_FLOOR } from '@core/world/debut';
-import { MIN_REGIONAL_START_AGE, PRO_AGE, promotionsForCountry, REGIONAL_LEVELS, REGIONAL_PROMOTION_BY_ID } from '@core/config/regional';
-import { bankForCountry } from '@core/data/names';
+import { ovrDisplayed } from '@core/types/fighter';
+import { GAME_NAME } from '@core/config/branding';
 import type { Difficulty, GameMode } from '@core/types/common';
-import { CREATION_PRESETS } from '@core/world/generator';
-import { buildCreatedFighter, createNewGame, presetAgeBounds, validateAllocation } from '@core/world/newgame';
+import { buildCreatedFighter, createNewGame } from '@core/world/newgame';
 import { addSecondPlayerFighter } from '@core/world/player-roster';
 import { saveGame } from '@core/save/store';
-import { cleanNickname } from '@core/data/real-fighter';
 import { useGame } from '../store';
 import { nameMatches } from '../search';
 import { DataTable, Notice, Panel, Rating, RealTag, OctagonMark } from '../components';
+import {
+  CreateFighterForm,
+  createDefaultFighterDraft,
+  toCreateFighterInput,
+  validateCreatedFighterDraft,
+} from '../CreateFighterForm';
 
 /** Gyms with fewer roster fighters than this are listed only on request. */
 const MIN_LISTED_GYM_FIGHTERS = 2;
@@ -67,58 +66,37 @@ export function NewGamePage() {
   const [divisionFilter, setDivisionFilter] = useState<DivisionId | 'all'>('all');
   const [nameFilter, setNameFilter] = useState('');
 
-  // Created fighter fields.
-  const [presetKey, setPresetKey] = useState('balanced-prospect');
-  const preset = CREATION_PRESETS.find((p) => p.key === presetKey)!;
-  const [firstName, setFirstName] = useState('Alex');
-  const [lastName, setLastName] = useState('Vance');
-  const [nickname, setNickname] = useState('');
-  const [country, setCountry] = useState('United States');
-  const [hometown, setHometown] = useState('');
-  const [age, setAge] = useState(24);
-  const [divisionId, setDivisionId] = useState<DivisionId>('lightweight');
-  const [build, setBuild] = useState<keyof typeof BUILDS>('balanced');
-  const [heightIn, setHeightIn] = useState(70);
-  const [reachIn, setReachIn] = useState(72);
-  const [walkingWeightLb, setWalkingWeightLb] = useState(176);
-  const [stance, setStance] = useState<'orthodox' | 'southpaw' | 'switch'>('orthodox');
-  // Where a created career begins: signed to the main promotion, or on a regional promotion
-  // working toward the call up. Players asked to be able to start young and earn their way in.
-  const [careerStart, setCareerStart] = useState<'main' | 'regional'>('main');
-  const regionalChoices = useMemo(() => promotionsForCountry(country, bankForCountry(country)?.region ?? null), [country]);
-  const [regionalId, setRegionalId] = useState<string>('');
-  const regionalPromotion = REGIONAL_PROMOTION_BY_ID[regionalId] ?? regionalChoices[0];
-  // The preset decides the age range as well as the budget, from the same bounds the core clamps to,
-  // so the form refuses an age rather than the career quietly starting at a different one.
-  const [presetMinAge, presetMaxAge] = presetAgeBounds(preset);
-  const startMinAge = careerStart === 'regional' ? MIN_REGIONAL_START_AGE : PRO_AGE;
-  const minAge = Math.max(startMinAge, presetMinAge);
-  const maxAge = presetMaxAge;
-  const ageValid = Number.isFinite(age) && age >= minAge && age <= maxAge;
-  const physicalsValid = [heightIn, reachIn, walkingWeightLb].every((v) => Number.isFinite(v) && v > 0);
-  // The same walking weight bounds the core clamps to. Clamping silently turned a typed 300 lb
-  // flyweight into 170 with no word to the player.
-  const weightDivision = DIVISION_BY_ID[divisionId];
-  const minWalkLb = weightDivision.floorLb;
-  const maxWalkLb = weightDivision.limitLb + 45;
-  const walkingWeightValid = !Number.isFinite(walkingWeightLb) || (walkingWeightLb >= minWalkLb && walkingWeightLb <= maxWalkLb);
-  const [allocation, setAllocation] = useState<Ratings>({
-    striking: 57,
-    grappling: 57,
-    wrestling: 57,
-    submissions: 57,
-    cardio: 57,
-    durability: 57,
-  });
+  // Created fighter fields (Player Fighter 1).
+  const [fighter1Draft, setFighter1Draft] = useState(() =>
+    createDefaultFighterDraft({
+      presetKey: 'balanced-prospect',
+      firstName: 'Alex',
+      lastName: 'Vance',
+      country: 'United States',
+      age: 24,
+      divisionId: 'lightweight',
+      build: 'balanced',
+      stance: 'orthodox',
+      careerStart: 'main',
+    })
+  );
 
-  // Optional second player fighter (max 2 per save).
+  // Optional second player fighter (max 2 per save), using the exact same full draft schema.
   const [addSecond, setAddSecond] = useState(false);
-  const [secondFirstName, setSecondFirstName] = useState('Jordan');
-  const [secondLastName, setSecondLastName] = useState('Reyes');
-  const [secondDivisionId, setSecondDivisionId] = useState<DivisionId>('welterweight');
-  const [secondAge, setSecondAge] = useState(23);
-  const [secondPresetKey, setSecondPresetKey] = useState('balanced-prospect');
-  const [secondCountry, setSecondCountry] = useState('United States');
+  const [secondShareGym, setSecondShareGym] = useState(false);
+  const [fighter2Draft, setFighter2Draft] = useState(() =>
+    createDefaultFighterDraft({
+      presetKey: 'balanced-prospect',
+      firstName: 'Jordan',
+      lastName: 'Reyes',
+      country: 'United States',
+      age: 23,
+      divisionId: 'welterweight',
+      build: 'balanced',
+      stance: 'orthodox',
+      careerStart: 'main',
+    })
+  );
 
   const [coachName, setCoachName] = useState('Coach Reyes');
   const [gymName, setGymName] = useState('Vanguard Fight Team');
@@ -143,30 +121,8 @@ export function NewGamePage() {
     })();
   }, []);
 
-  // Keep the created fighter's physicals consistent with division and build.
-  useEffect(() => {
-    const d = DIVISION_BY_ID[divisionId];
-    const b = BUILDS[build];
-    setHeightIn(Math.round(d.priors.heightIn.mean + b.heightOffset));
-    setReachIn(Math.round(d.priors.heightIn.mean + b.heightOffset + b.reachOverHeight));
-    setWalkingWeightLb(Math.round(d.limitLb + d.typicalWalkAroundOverLb + b.walkAroundOffset));
-  }, [divisionId, build]);
-
-  useEffect(() => {
-    const even = Math.floor(preset.points / 6);
-    setAllocation({
-      striking: even,
-      grappling: even,
-      wrestling: even,
-      submissions: even,
-      cardio: even,
-      durability: even,
-    });
-    setAge(Math.round((preset.ageRange[0] + preset.ageRange[1]) / 2));
-  }, [presetKey, preset.points, preset.ageRange]);
-
-  const validation = validateAllocation(allocation, preset.points);
-  const createdOvr = ovrDisplayed(allocation);
+  const fighter1State = useMemo(() => validateCreatedFighterDraft(fighter1Draft), [fighter1Draft]);
+  const fighter2State = useMemo(() => validateCreatedFighterDraft(fighter2Draft), [fighter2Draft]);
 
   const realFighters = useMemo(() => {
     if (!snapshot) return [];
@@ -176,15 +132,15 @@ export function NewGamePage() {
       .sort((a, b) => ovrDisplayed(b.ratings) - ovrDisplayed(a.ratings));
   }, [snapshot, divisionFilter, nameFilter]);
 
+  const firstOk = fighterSource === 'real' ? Boolean(selectedFighterId) : fighter1State.ok;
+  const secondOk = !addSecond || fighter2State.ok;
+
   const canStart =
     Boolean(snapshot) &&
     !busy &&
     (mode === 'spectator' ||
       (mode === 'coach' && (coachStart === 'new' ? gymName.trim().length > 1 : existingGymId !== '')) ||
-      (mode === 'fighter' &&
-        (fighterSource === 'real'
-          ? Boolean(selectedFighterId)
-          : validation.ok && ageValid && physicalsValid && walkingWeightValid && firstName.trim() !== '' && lastName.trim() !== '')));
+      (mode === 'fighter' && firstOk && secondOk));
 
   const start = async () => {
     if (!snapshot) return;
@@ -199,29 +155,7 @@ export function NewGamePage() {
     try {
       const created =
         mode === 'fighter' && fighterSource === 'created'
-          ? buildCreatedFighter(
-              {
-                firstName: firstName.trim(),
-                lastName: lastName.trim(),
-                // Players tend to type the quotes themselves, and the interface adds its own.
-                nickname: cleanNickname(nickname.trim()),
-                country,
-                hometown: hometown.trim() || null,
-                age,
-                heightIn,
-                walkingWeightLb,
-                divisionId,
-                build,
-                reachIn,
-                stance,
-                gymId: null,
-                presetKey,
-                allocation,
-                startingRecord: preset.startingRecord,
-              },
-              seed,
-              snapshot.meta.snapshotDate
-            )
+          ? buildCreatedFighter(toCreateFighterInput(fighter1Draft, null), seed, snapshot.meta.snapshotDate)
           : undefined;
 
       // A blank coach name keeps the head coach's generated name; spaces alone count as blank.
@@ -233,7 +167,7 @@ export function NewGamePage() {
         settings: { difficulty, fillRosterWithGenerated: fillRoster },
         playerFighterId: mode === 'fighter' && fighterSource === 'real' ? selectedFighterId ?? undefined : undefined,
         createdFighter: created,
-        regionalPromotionId: created && careerStart === 'regional' ? regionalPromotion?.id : undefined,
+        regionalPromotionId: created && fighter1Draft.careerStart === 'regional' ? fighter1State.regionalPromotion?.id : undefined,
         coach:
           mode === 'coach'
             ? coachStart === 'new'
@@ -241,34 +175,20 @@ export function NewGamePage() {
               : { name: coachNameTrimmed, gymId: existingGymId }
             : undefined,
       });
-      if (mode === 'fighter' && addSecond && secondFirstName.trim() && secondLastName.trim()) {
-        const p2 = CREATION_PRESETS.find((p) => p.key === secondPresetKey) ?? preset;
-        const even2 = Math.floor(p2.points / 6);
-        const alloc2: Ratings = { striking: even2, grappling: even2, wrestling: even2, submissions: even2, cardio: even2, durability: even2 };
-        const div2 = DIVISION_BY_ID[secondDivisionId];
+      if (mode === 'fighter' && addSecond) {
+        const firstId = save.player.fighterId;
+        const sharedGymId = secondShareGym && firstId ? save.fighters[firstId]?.gymId ?? null : null;
         const secondFighter = buildCreatedFighter(
-          {
-            firstName: secondFirstName.trim(),
-            lastName: secondLastName.trim(),
-            nickname: null,
-            country: secondCountry,
-            hometown: null,
-            age: secondAge,
-            heightIn: Math.round(div2.priors.heightIn.mean),
-            walkingWeightLb: Math.round(div2.limitLb + div2.typicalWalkAroundOverLb),
-            divisionId: secondDivisionId,
-            build: 'balanced',
-            reachIn: Math.round(div2.priors.heightIn.mean + 2),
-            stance: 'orthodox',
-            gymId: null,
-            presetKey: p2.key,
-            allocation: alloc2,
-            startingRecord: p2.startingRecord,
-          },
+          toCreateFighterInput(fighter2Draft, sharedGymId),
           (seed ^ 0x9e3779b9) >>> 0,
           snapshot.meta.snapshotDate
         );
-        addSecondPlayerFighter(save, secondFighter, { makeActive: false });
+        const added = addSecondPlayerFighter(save, secondFighter, {
+          gymId: sharedGymId,
+          regionalPromotionId: fighter2Draft.careerStart === 'regional' ? fighter2State.regionalPromotion?.id ?? null : null,
+          makeActive: false,
+        });
+        if (!added.ok) throw new Error(added.reason ?? 'Could not add second fighter.');
       }
       await saveGame(save);
       setSave(save);
@@ -432,249 +352,43 @@ export function NewGamePage() {
               />
             </>
           ) : (
-            <div style={{ padding: 9 }}>
-              <div className="grid c2">
-                <div>
-                  <div className="field">
-                    <label>Preset</label>
-                    <select value={presetKey} onChange={(e) => setPresetKey(e.target.value)}>
-                      {CREATION_PRESETS.map((p) => (
-                        <option key={p.key} value={p.key}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="small dim">{preset.description}</span>
-                  </div>
-                  <div className="row">
-                    <div className="field" style={{ flex: 1 }}>
-                      <label>First name</label>
-                      <input type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-                    </div>
-                    <div className="field" style={{ flex: 1 }}>
-                      <label>Last name</label>
-                      <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} />
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label>Nickname, optional</label>
-                    <input type="text" value={nickname} onChange={(e) => setNickname(e.target.value)} />
-                  </div>
-                  <div className="row">
-                    <div className="field" style={{ flex: 1 }}>
-                      <label>Country</label>
-                      <select value={country} onChange={(e) => setCountry(e.target.value)}>
-                        {NAME_BANKS.map((b) => (
-                          <option key={b.code} value={b.country}>
-                            {b.country}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field" style={{ flex: 1 }}>
-                      <label>Hometown, optional</label>
-                      <input type="text" value={hometown} onChange={(e) => setHometown(e.target.value)} />
-                    </div>
-                  </div>
-                  <p className="small faint">
-                    Country never grants a skill or physical bonus. It affects naming, home market popularity, travel
-                    distance and which regional gyms are nearby.
-                  </p>
-                </div>
-
-                <div>
-                  <div className="row">
-                    <div className="field" style={{ flex: 1 }}>
-                      <label>Division</label>
-                      <select value={divisionId} onChange={(e) => setDivisionId(e.target.value as DivisionId)}>
-                        {DIVISIONS.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.name} ({d.limitLb} lb)
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field" style={{ width: 90 }}>
-                      <label>Age</label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={Number.isFinite(age) ? age : ''}
-                        min={minAge}
-                        max={maxAge}
-                        onChange={(e) => setAge(e.target.value === '' ? NaN : Number(e.target.value))}
-                      />
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label>Build</label>
-                    <select value={build} onChange={(e) => setBuild(e.target.value as keyof typeof BUILDS)}>
-                      {BUILD_LIST.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.label}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="small dim">{BUILDS[build].description}</span>
-                  </div>
-                  <div className="row">
-                    <div className="field" style={{ flex: 1 }}>
-                      <label>Height ({formatHeight(heightIn)})</label>
-                      <input type="number" value={Number.isFinite(heightIn) ? heightIn : ''} min={58} max={84} onChange={(e) => setHeightIn(e.target.value === '' ? NaN : Number(e.target.value))} />
-                    </div>
-                    <div className="field" style={{ flex: 1 }}>
-                      <label>Reach in inches</label>
-                      <input type="number" value={Number.isFinite(reachIn) ? reachIn : ''} min={58} max={90} onChange={(e) => setReachIn(e.target.value === '' ? NaN : Number(e.target.value))} />
-                    </div>
-                    <div className="field" style={{ flex: 1 }}>
-                      <label>Walking weight</label>
-                      <input
-                        type="number"
-                        value={Number.isFinite(walkingWeightLb) ? walkingWeightLb : ''}
-                        min={minWalkLb}
-                        max={maxWalkLb}
-                        onChange={(e) => setWalkingWeightLb(e.target.value === '' ? NaN : Number(e.target.value))}
-                      />
-                    </div>
-                  </div>
-                  <div className="field">
-                    <label>Stance</label>
-                    <select value={stance} onChange={(e) => setStance(e.target.value as typeof stance)}>
-                      <option value="orthodox">Orthodox</option>
-                      <option value="southpaw">Southpaw</option>
-                      <option value="switch">Switch</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <h3 className="mt">Career start</h3>
-              <div className="row tight mb">
-                <button className={careerStart === 'main' ? 'primary small' : 'small'} onClick={() => setCareerStart('main')}>
-                  Signed to {PROMOTION_NAME}
-                </button>
-                <button className={careerStart === 'regional' ? 'primary small' : 'small'} onClick={() => setCareerStart('regional')}>
-                  Regional circuit
-                </button>
-              </div>
-              {careerStart === 'regional' ? (
-                <div className="field">
-                  <label>Regional promotion</label>
-                  <select value={regionalPromotion?.id ?? ''} onChange={(e) => setRegionalId(e.target.value)}>
-                    {regionalChoices.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.featured ? '★ ' : ''}
-                        {p.name} ({p.abbreviation}), {p.country}, {REGIONAL_LEVELS[p.level].label.toLowerCase()}
-                      </option>
-                    ))}
-                  </select>
-                  {regionalPromotion && <span className="small dim">{regionalPromotion.blurb}</span>}
-                  <p className="small faint">
-                    Fight on regional cards, climb the {regionalPromotion?.abbreviation} rankings and win the belt. {PROMOTION_NAME}{' '}
-                    calls up fighters on their record, their regional standing and their ability, and sometimes invites them to a
-                    Proving Ground tryout first. Start as young as {MIN_REGIONAL_START_AGE}: bouts before {PRO_AGE} are amateur, and the
-                    starting record becomes the amateur record.
-                  </p>
-                </div>
-              ) : (
-                <p className="small faint">The career starts on the {PROMOTION_NAME} roster with a four fight deal, from {PRO_AGE}.</p>
-              )}
-              {careerStart === 'main' && fighterSource === 'created' && createdOvr < MAIN_START_NEWCOMER_FLOOR && (
-                <p className="small warn">
-                  At Ovr {createdOvr} this fighter is below even the newest names on the {PROMOTION_NAME} roster, who start
-                  at about Ovr {MAIN_START_NEWCOMER_FLOOR}. The regional circuit is the better start: it builds the fighter up
-                  against their own level before the call up.
-                </p>
-              )}
-              {!ageValid && (
-                <p className="small bad">
-                  Age must be {minAge} to {maxAge} for a {preset.label.toLowerCase()}
-                  {careerStart === 'main' && presetMinAge < PRO_AGE ? '. Start on the regional circuit to begin younger' : ''}.
-                </p>
-              )}
-              {!physicalsValid && <p className="small bad">Height, reach and walking weight all need a value.</p>}
-              {!walkingWeightValid && (
-                <p className="small bad">
-                  Walking weight must be {minWalkLb} to {maxWalkLb} lb for {weightDivision.name}.
-                </p>
-              )}
-
-              <h3 className="mt">Rating allocation</h3>
-              <p className="small dim">
-                Budget {preset.points} points across the six ratings. Ovr is the plain mean of the six and is never
-                weighted. {validation.message}
-              </p>
-              {RATING_KEYS.map((k) => (
-                <div className="allocation-row" key={k}>
-                  <label>{RATING_LONG_LABEL[k]}</label>
-                  <input
-                    type="range"
-                    min={15}
-                    max={90}
-                    value={allocation[k]}
-                    onChange={(e) => setAllocation({ ...allocation, [k]: Number(e.target.value) })}
-                  />
-                  <span className="num mono">{allocation[k]}</span>
-                  <Rating value={allocation[k]} />
-                </div>
-              ))}
-              <div className="row mt">
-                <strong>Ovr {createdOvr}</strong>
-                <span className={validation.ok ? 'dim' : 'bad'}>
-                  {validation.used} of {preset.points} points used
-                </span>
-              </div>
-            </div>
+            <CreateFighterForm
+              draft={fighter1Draft}
+              onChange={setFighter1Draft}
+              headingLabel="Player fighter 1 creation form"
+            />
           )}
-          <div className="mt" style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+          <div className="mt" style={{ borderTop: '1px solid var(--border)', padding: '12px 9px 9px' }}>
             <label className="row tight">
               <input type="checkbox" checked={addSecond} onChange={(e) => setAddSecond(e.target.checked)} />
-              <span className="small"><strong>Add a second fighter</strong> to this same career world (max 2)</span>
+              <span className="small">
+                <strong>Add a second fighter</strong> to this same career world (max 2)
+              </span>
             </label>
             {addSecond && (
-              <div className="grid c3 mt">
-                <div className="field">
-                  <label>2nd fighter first name</label>
-                  <input type="text" value={secondFirstName} onChange={(e) => setSecondFirstName(e.target.value)} />
+              <div className="mt" style={{ border: '1px solid var(--border)', borderRadius: 4 }}>
+                <div style={{ padding: '8px 9px 0' }}>
+                  <h3 style={{ margin: 0 }}>Second fighter</h3>
+                  <p className="small dim" style={{ marginTop: 2 }}>
+                    Uses the exact same full Create a Fighter editor. Both fighters have independent records, contracts,
+                    and career paths.
+                  </p>
                 </div>
-                <div className="field">
-                  <label>2nd fighter last name</label>
-                  <input type="text" value={secondLastName} onChange={(e) => setSecondLastName(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label>Division</label>
-                  <select value={secondDivisionId} onChange={(e) => setSecondDivisionId(e.target.value as DivisionId)}>
-                    {DIVISIONS.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Country</label>
-                  <select value={secondCountry} onChange={(e) => setSecondCountry(e.target.value)}>
-                    {NAME_BANKS.map((b) => (
-                      <option key={b.code} value={b.country}>
-                        {b.country}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Age</label>
-                  <input type="number" min={18} max={38} value={secondAge} onChange={(e) => setSecondAge(Number(e.target.value))} />
-                </div>
-                <div className="field">
-                  <label>Starting tier</label>
-                  <select value={secondPresetKey} onChange={(e) => setSecondPresetKey(e.target.value)}>
-                    {CREATION_PRESETS.map((p) => (
-                      <option key={p.key} value={p.key}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <CreateFighterForm
+                  draft={fighter2Draft}
+                  onChange={setFighter2Draft}
+                  headingLabel="Player fighter 2 creation form"
+                  extraOptions={
+                    <label className="row tight mt">
+                      <input
+                        type="checkbox"
+                        checked={secondShareGym}
+                        onChange={(e) => setSecondShareGym(e.target.checked)}
+                      />
+                      <span className="small">Start at the same gym as Fighter 1</span>
+                    </label>
+                  }
+                />
               </div>
             )}
           </div>

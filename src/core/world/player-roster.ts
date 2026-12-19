@@ -1,11 +1,27 @@
 import type { FighterId, GymId } from '../types/common';
-import type { Fighter } from '../types/fighter';
+import { addDays, ageOn } from '../types/common';
+import { historyRatings, ovrDisplayed, type FightRecord, type Fighter } from '../types/fighter';
 import type { SaveGame } from '../types/save';
 import { PROMOTION_NAME } from '../config/branding';
-import { REGIONAL_PROMOTION_BY_ID } from '../config/regional';
-import { Rng } from '../rng';
+import { PRO_AGE, REGIONAL_LEVELS, REGIONAL_PROMOTION_BY_ID } from '../config/regional';
+import { clamp, Rng } from '../rng';
+import { potConfidenceFor } from './development';
 import { generateContract } from './economy';
+import { moveFighterToGym } from './gyms';
 import { addInboxMessage } from './inbox';
+import { updatePot } from './pot';
+import {
+  AMATEUR,
+  championKey,
+  circuitRoster,
+  ensureRegionalRoster,
+  promotionConfig,
+  regionalContract,
+  regionalStateOf,
+  scheduleRegionalCards,
+} from './regional';
+
+const emptyRecord = (): FightRecord => ({ wins: 0, losses: 0, draws: 0, noContests: 0 });
 
 /** Maximum number of player-controlled fighters allowed inside one career save. */
 export const MAX_PLAYER_FIGHTERS = 2;
@@ -83,7 +99,7 @@ export function switchActivePlayerFighter(
 }
 
 export interface AddSecondFighterOptions {
-  /** Optional shared or chosen gym id. */
+  /** Optional shared or chosen gym id. When omitted, an open local gym is assigned just like Fighter 1. */
   gymId?: GymId | null;
   /** Optional regional promotion id. When omitted, fighter signs a main UFC contract. */
   regionalPromotionId?: string | null;
@@ -93,7 +109,8 @@ export interface AddSecondFighterOptions {
 
 /**
  * Adds a second independent player-controlled fighter to an existing Create a Fighter save.
- * Refuses a third fighter and guarantees independent contracts, records, and unique IDs.
+ * Refuses a third fighter and guarantees independent contracts, records, gym membership, Pot,
+ * rating history, and unique IDs without modifying Player Fighter 1.
  */
 export function addSecondPlayerFighter(
   save: SaveGame,
@@ -117,54 +134,131 @@ export function addSecondPlayerFighter(
     id = `player-f${seq}`;
   }
 
+  const chosenGymId = opts.gymId ?? fighter.gymId ?? null;
   const copy: Fighter = {
     ...fighter,
     id,
     createdBy: fighter.createdBy ?? 'user',
     nextBoutId: null,
     contractId: null,
-    gymId: opts.gymId ?? fighter.gymId ?? null,
-    gymJoinedOn: (opts.gymId ?? fighter.gymId) ? save.date : null,
+    gymId: chosenGymId && save.gyms[chosenGymId] ? chosenGymId : null,
+    gymJoinedOn: chosenGymId && save.gyms[chosenGymId] ? save.date : null,
     personalCoach: fighter.personalCoach ?? null,
+    record: { ...fighter.record },
+    ufcRecord: { ...fighter.ufcRecord },
+    methods: { ...fighter.methods },
+    ratings: { ...fighter.ratings },
+    eligibleDivisions: [...fighter.eligibleDivisions],
+    wear: { ...fighter.wear },
+    development: { ...fighter.development },
+    amateurRecord: fighter.amateurRecord ? { ...fighter.amateurRecord } : undefined,
   };
-
-  // Validate regional promotion if supplied.
-  const regionalId = opts.regionalPromotionId && REGIONAL_PROMOTION_BY_ID[opts.regionalPromotionId] ? opts.regionalPromotionId : null;
-  if (regionalId) {
-    copy.circuit = regionalId;
-  } else {
-    copy.circuit = null;
-  }
 
   save.fighters[id] = copy;
 
-  // Create an independent contract so the two fighters never share contract state.
   const rng = new Rng(save.rng);
-  const contract = generateContract(copy, save, rng, {
-    isPlayerFighter: true,
-    note: regionalId
-      ? `Independent regional contract with ${REGIONAL_PROMOTION_BY_ID[regionalId].name}.`
-      : `Independent ${PROMOTION_NAME} contract.`,
-  });
-  save.rng = rng.getState();
-  if (regionalId) {
-    contract.promotion = REGIONAL_PROMOTION_BY_ID[regionalId].name;
-  } else {
-    contract.promotion = PROMOTION_NAME;
-  }
-  save.contracts[contract.id] = contract;
-  copy.contractId = contract.id;
 
-  // Add to gym roster if assigned (both fighters are allowed to share a gym).
+  // Validate regional promotion if supplied.
+  const regionalId = opts.regionalPromotionId && REGIONAL_PROMOTION_BY_ID[opts.regionalPromotionId] ? opts.regionalPromotionId : null;
+  const promotion = regionalId ? promotionConfig(regionalId) : null;
+
+  if (regionalId && promotion) {
+    const state = regionalStateOf(save);
+    const age = ageOn(copy.birthDate, save.date) ?? copy.ageAtSnapshot ?? 20;
+    const amateur = age < PRO_AGE;
+
+    if (!state.playerPromotionId) state.playerPromotionId = promotion.id;
+    if (!state.circuits[promotion.id]) {
+      state.circuits[promotion.id] = { divisions: [copy.divisionId], eventNumber: rng.int(18, 140) };
+    } else if (!state.circuits[promotion.id].divisions.includes(copy.divisionId)) {
+      state.circuits[promotion.id].divisions.push(copy.divisionId);
+    }
+
+    copy.ufcRecord = emptyRecord();
+    copy.octagonDebut = null;
+    if (amateur) {
+      copy.amateurRecord = { ...copy.record };
+      copy.record = emptyRecord();
+      copy.methods = { koWins: 0, subWins: 0, decWins: 0, koLosses: 0, subLosses: 0, decLosses: 0 };
+      copy.winStreak = 0;
+      copy.lossStreak = 0;
+      copy.circuit = `${promotion.id}${AMATEUR}`;
+    } else {
+      copy.amateurRecord = copy.amateurRecord ?? { wins: rng.int(3, 8), losses: rng.int(0, 2), draws: 0, noContests: 0 };
+      copy.circuit = promotion.id;
+    }
+
+    copy.popularity = clamp(Math.round(copy.popularity * 0.4), 1, 20);
+    const level = REGIONAL_LEVELS[promotion.level];
+    copy.careerEarnings = amateur ? 0 : Math.round(copy.record.wins * level.baseShowPay * 1.6 + copy.record.losses * level.baseShowPay);
+
+    const contract = regionalContract(save, copy, promotion, amateur);
+    save.contracts[contract.id] = contract;
+    copy.contractId = contract.id;
+
+    ensureRegionalRoster(save, rng, promotion.id, copy.divisionId);
+    state.points[id] = clamp(copy.record.wins * 3 - copy.record.losses * 2, 0, 30);
+
+    // Ensure the promotion's division has a champion if vacant without disturbing existing reigns.
+    const key = championKey(promotion.id, copy.divisionId);
+    if (!state.champions[key]) {
+      const roster = circuitRoster(save, promotion.id, copy.divisionId).filter((f) => f.id !== id);
+      const best = [...roster].sort((a, b) => (state.points[b.id] ?? 0) - (state.points[a.id] ?? 0))[0];
+      if (best) {
+        state.champions[key] = best.id;
+        state.reigns.push({
+          promotionId: promotion.id,
+          divisionId: copy.divisionId,
+          fighterId: best.id,
+          wonOn: addDays(save.date, -rng.int(40, 300)),
+          wonBoutId: null,
+          lostOn: null,
+          defenses: rng.int(0, 2),
+        });
+      }
+    }
+    scheduleRegionalCards(save, rng);
+  } else {
+    copy.circuit = null;
+    // Create an independent contract so the two fighters never share contract state.
+    const contract = generateContract(copy, save, rng, {
+      isPlayerFighter: true,
+      fights: 4,
+      note: `Independent ${PROMOTION_NAME} contract.`,
+    });
+    contract.promotion = PROMOTION_NAME;
+    save.contracts[contract.id] = contract;
+    copy.contractId = contract.id;
+  }
+
+  // Assign an open local gym if none was explicitly provided, matching Fighter 1's creation flow.
   if (copy.gymId && save.gyms[copy.gymId]) {
     const g = save.gyms[copy.gymId];
     if (!g.fighterIds.includes(id)) g.fighterIds.push(id);
+  } else {
+    const open = Object.values(save.gyms).filter((g) => g.fighterIds.length < g.capacity);
+    if (open.length > 0) {
+      const local = open.filter((g) => g.country === copy.country);
+      const gym = rng.weighted(local.length > 0 ? local : open, (g) => g.reputation);
+      moveFighterToGym(save, id, gym.id);
+    }
   }
 
-  // If placed on a regional promotion and the save has a regional block, ensure points entry exists.
-  if (regionalId && save.regional?.circuits?.[regionalId]) {
-    save.regional.points[id] = save.regional.points[id] ?? 0;
-  }
+  save.rng = rng.getState();
+
+  // Compute Pot, confidence, and initial rating history identically to Fighter 1.
+  updatePot(save, copy);
+  copy.potConfidence = potConfidenceFor(copy, save.date);
+  copy.ratingHistory = [
+    {
+      date: save.date,
+      ratings: historyRatings(copy.ratings),
+      ovr: ovrDisplayed(historyRatings(copy.ratings)),
+      pot: copy.pot,
+      longevity: copy.longevity,
+      reason: 'career created',
+    },
+  ];
 
   save.player.fighterIds = [...existingIds, id];
   if (opts.makeActive !== false) {

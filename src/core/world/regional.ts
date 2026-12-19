@@ -89,7 +89,7 @@ export const CALL_UP_THRESHOLD = 78;
 export const TRYOUT_THRESHOLD = 58;
 const TRYOUT_COOLDOWN_DAYS = 300;
 const CALL_UP_REOFFER_DAYS = 120;
-const AMATEUR = ':am';
+export const AMATEUR = ':am';
 const CHAMPION_IDLE_DAYS = 84;
 const REGIONAL_TURNAROUND_DAYS = 42;
 
@@ -127,7 +127,7 @@ export function isAmateurFighter(f: Fighter | null | undefined): boolean {
   return Boolean(f?.circuit?.endsWith(AMATEUR));
 }
 
-function championKey(promotionId: string, divisionId: DivisionId): string {
+export function championKey(promotionId: string, divisionId: DivisionId): string {
   return `${promotionId}|${divisionId}`;
 }
 
