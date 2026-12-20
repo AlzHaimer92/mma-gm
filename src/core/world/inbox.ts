@@ -17,6 +17,8 @@ export interface NewMessage {
   choices: InboxChoice[];
   deadline?: IsoDate | null;
   linkedFighterId?: string | null;
+  recipientFighterId?: string | null;
+  conversationTopic?: string;
   linkedEventId?: string | null;
   linkedBoutId?: string | null;
   linkedContractId?: string | null;
@@ -35,6 +37,8 @@ export function addInboxMessage(save: SaveGame, msg: NewMessage): InboxMessage {
     deadline: msg.deadline ?? null,
     choices: msg.choices,
     linkedFighterId: msg.linkedFighterId ?? null,
+    ...(msg.recipientFighterId !== undefined ? { recipientFighterId: msg.recipientFighterId } : {}),
+    ...(msg.conversationTopic ? { conversationTopic: msg.conversationTopic } : {}),
     linkedEventId: msg.linkedEventId ?? null,
     linkedBoutId: msg.linkedBoutId ?? null,
     linkedContractId: msg.linkedContractId ?? null,
@@ -142,7 +146,8 @@ export function messageNeedsAction(save: SaveGame, m: InboxMessage): boolean {
     return false;
   }
   if (m.linkedInjuryId) {
-    const me = save.player.fighterId ? save.fighters[save.player.fighterId] : null;
+    const recId = messageRecipientId(save, m);
+    const me = recId ? save.fighters[recId] : null;
     const injury = me?.injuries.find((i) => i.id === m.linkedInjuryId);
     // A healed injury, or one whose treatment is already chosen, needs nothing.
     if (!injury || injury.actualReturn !== null) return false;
@@ -226,6 +231,46 @@ export function unreadCount(save: SaveGame): number {
 
 export function actionableMessages(save: SaveGame): InboxMessage[] {
   return save.inbox.filter((m) => messageNeedsAction(save, m));
+}
+
+/**
+ * Resolves which player-controlled fighter owns an inbox message.
+ * Safe for legacy messages written before `recipientFighterId` existed.
+ */
+export function messageRecipientId(save: SaveGame, m: InboxMessage): string | null {
+  const playerIds = save.player.fighterIds && save.player.fighterIds.length > 0
+    ? save.player.fighterIds
+    : save.player.fighterId
+      ? [save.player.fighterId]
+      : [];
+  if (m.recipientFighterId && playerIds.includes(m.recipientFighterId)) {
+    return m.recipientFighterId;
+  }
+  if (m.linkedOfferId) {
+    const fo = save.fightOffers[m.linkedOfferId];
+    if (fo && playerIds.includes(fo.fighterId)) return fo.fighterId;
+    const co = save.contractOffers[m.linkedOfferId];
+    if (co && playerIds.includes(co.fighterId)) return co.fighterId;
+  }
+  if (m.linkedSocialId) {
+    const item = save.socialFeed?.[m.linkedSocialId];
+    if (item && playerIds.includes(item.targetFighterId)) return item.targetFighterId;
+  }
+  if (m.linkedCalloutId) {
+    const callout = save.callouts?.[m.linkedCalloutId];
+    if (callout) {
+      if (playerIds.includes(callout.toId)) return callout.toId;
+      if (playerIds.includes(callout.fromId)) return callout.fromId;
+    }
+  }
+  if (m.linkedContractId) {
+    const c = save.contracts[m.linkedContractId];
+    if (c && playerIds.includes(c.fighterId)) return c.fighterId;
+  }
+  if (m.linkedFighterId && playerIds.includes(m.linkedFighterId)) {
+    return m.linkedFighterId;
+  }
+  return save.player.activeFighterId ?? save.player.fighterId ?? null;
 }
 
 export const SENDER_LABEL: Record<MessageSender, string> = {

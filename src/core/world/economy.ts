@@ -9,6 +9,7 @@ import type { Contract, ContractOffer, ContractTerms, NegotiationRound } from '.
 import type { SaveGame } from '../types/save';
 import { managerFor, purseMultiplierFrom, record } from './finance';
 import { REGIONAL_LEVELS, type RegionalPromotionConfig } from '../config/regional';
+import { isPlayerFighter } from './player-roster';
 
 /**
  * Money, leverage and popularity.
@@ -753,7 +754,7 @@ export function signContractOffer(save: SaveGame, fighter: Fighter, offer: Contr
   if (fighter.activityStatus === 'released') fighter.activityStatus = 'active';
   if (offer.terms.signingBonus > 0) {
     fighter.careerEarnings += offer.terms.signingBonus;
-    if (save.player.fighterId === fighter.id) {
+    if (isPlayerFighter(save, fighter.id)) {
       record(save, fighter.id, 'in', 'signing-bonus', offer.terms.signingBonus, 'Signing bonus');
     }
   }

@@ -6,6 +6,9 @@ import type { SaveGame } from '../types/save';
 import { applyRelationship, getRelationship } from './relationships';
 import { applyPopularity } from './economy';
 import { pushNews } from './history';
+import { canCompete } from './health';
+import { makeCallout, type CalloutTone } from './relationships';
+import { Rng } from '../rng';
 
 function relKey(a: FighterId, b: FighterId): string {
   return [a, b].sort().join('|');
@@ -112,18 +115,9 @@ export function buildPostFightInterview(
   const kdsScored = (result.events ?? []).filter((e) => e.actorId === fighterId && e.tags.includes('knockdown')).length;
   const traits = new Set(me.personality?.traits ?? []);
 
-  // Choose realistic callout target (champion or higher-ranked active fighter in the same division).
-  const divTable = save.rankings[me.divisionId];
-  let calloutTargetId: FighterId | null = null;
-  if (isWinner) {
-    if (divTable?.championId && divTable.championId !== fighterId && !me.isChampion) {
-      calloutTargetId = divTable.championId;
-    } else {
-      const next = divTable?.entries.find((e) => e.fighterId !== fighterId && e.fighterId !== oppId);
-      calloutTargetId = next?.fighterId ?? null;
-    }
-  }
-  const calloutName = calloutTargetId ? save.fighters[calloutTargetId]?.name ?? 'the top contender' : 'the division';
+  // Choose a realistic callout target strictly respecting organization, ranking, form, rivalry, and availability.
+  const calloutTargetId = isWinner ? selectRealisticCalloutTarget(save, me, oppId) : null;
+  const calloutName = calloutTargetId ? save.fighters[calloutTargetId]?.name ?? 'a worthy contender' : 'the division';
 
   const contextParts: string[] = [];
   if (result.isTitleFight) contextParts.push('Championship bout');
@@ -346,6 +340,15 @@ export function answerPostFightInterview(
       );
     }
   }
+  if (prompt.calloutTargetId && prompt.calloutTargetId !== prompt.opponentId && (tone === 'confident' || tone === 'provocative' || tone === 'showman')) {
+    const alreadyOpen = Object.values(save.callouts ?? {}).some(
+      (c) => c.status === 'open' && c.fromId === fighterId && c.toId === prompt.calloutTargetId
+    );
+    if (!alreadyOpen) {
+      const calloutTone: CalloutTone = tone === 'provocative' ? 'aggressive' : tone === 'showman' ? 'promotional' : 'confident';
+      makeCallout(save, fighterId, prompt.calloutTargetId, calloutTone, new Rng(hashString(`pfcall:${boutId}:${fighterId}`)));
+    }
+  }
   applyPersonaNudge(me, tone);
 
   const record: PostFightInterviewRecord = {
@@ -376,3 +379,135 @@ export function answerPostFightInterview(
 
   return record;
 }
+
+/** Normalized organization key for a fighter (`ufc` for main roster, promotion id for regional/amateur). */
+export function organizationKeyOf(fighter: Fighter): string {
+  if (!fighter.circuit) return 'ufc';
+  return fighter.circuit.replace(':amateur', '');
+}
+
+/**
+ * Selects a realistic post-fight octagon callout target.
+ * - Strictly prefers fighters in the same organization and division.
+ * - Unranked newcomers are steered toward other unranked fighters (never casually the champion).
+ * - Ranked #11-#15 target nearby or slightly higher opponents; top 5 can target elites & champion.
+ * - Excludes retired, inactive, medically unavailable, booked fighters, and duplicate open callouts.
+ * - Never books a fight directly; callers only create a challenge that can be accepted or rejected.
+ */
+export function selectRealisticCalloutTarget(
+  save: SaveGame,
+  me: Fighter,
+  excludeOpponentId: FighterId | null
+): FighterId | null {
+  const myOrg = organizationKeyOf(me);
+  const myRank = me.isChampion ? 0 : me.ranking;
+  const divTable = save.rankings[me.divisionId];
+  const openTo = new Set(
+    Object.values(save.callouts ?? {})
+      .filter((c) => c.status === 'open' && c.fromId === me.id && c.expiresOn >= save.date)
+      .map((c) => c.toId)
+  );
+
+  const candidates = Object.values(save.fighters).filter((f) => {
+    if (f.id === me.id || f.id === excludeOpponentId) return false;
+    if (f.retired || f.activityStatus !== 'active') return false;
+    if (f.divisionId !== me.divisionId) return false;
+    if (organizationKeyOf(f) !== myOrg) return false;
+    if (f.nextBoutId) return false;
+    if (!canCompete(f, save.date).ok) return false;
+    if (openTo.has(f.id)) return false;
+    return true;
+  });
+
+  if (candidates.length === 0) return null;
+
+  // Regional fighters do not target UFC rankings; match on proximity of wins/popularity/rivalry.
+  if (myOrg !== 'ufc') {
+    const scored = candidates.map((f) => {
+      const rel = getRelationship(save, me.id, f.id);
+      const recordGap = Math.abs((f.record.wins - f.record.losses) - (me.record.wins - me.record.losses));
+      const score =
+        40 -
+        recordGap * 4 +
+        (f.winStreak >= 2 ? 8 : 0) +
+        ((rel?.rivalry ?? 0) >= 25 ? 24 : 0) +
+        clamp(f.popularity * 0.25, 0, 12);
+      return { f, score };
+    });
+    scored.sort((a, b) => b.score - a.score);
+    return scored[0]?.f.id ?? null;
+  }
+
+  // Main roster UFC merit rules.
+  const isChamp = divTable?.championId === me.id || me.isChampion;
+  const isNewcomerUnranked = myRank === null && me.winStreak < 3 && me.ufcRecord.wins < 3;
+  const scored: { f: Fighter; score: number }[] = [];
+
+  for (const f of candidates) {
+    const fIsChamp = divTable?.championId === f.id || f.isChampion;
+    const fRank = fIsChamp ? 0 : f.ranking;
+    const rel = getRelationship(save, me.id, f.id);
+    const hotRivalry = (rel?.rivalry ?? 0) >= 40;
+    const hasHistory = (rel?.fights.length ?? 0) > 0;
+
+    // Hard merit walls so newcomers never casually call out the champion or top 5.
+    if (fIsChamp && !isChamp) {
+      const champEligible =
+        (myRank !== null && myRank <= 5 && me.lossStreak === 0) ||
+        (myRank !== null && myRank <= 8 && me.winStreak >= 4) ||
+        (hotRivalry && myRank !== null && myRank <= 10);
+      if (!champEligible) continue;
+    }
+    if (myRank === null) {
+      if (fIsChamp) continue;
+      if (fRank !== null && fRank <= 5) continue;
+      if (isNewcomerUnranked && fRank !== null && !hotRivalry) continue;
+      if (!isNewcomerUnranked && fRank !== null && fRank < 10 && !hotRivalry) continue;
+    } else if (!isChamp) {
+      // Ranked fighters gradually climb rather than jumping 14 spots on an ordinary win.
+      if (fRank !== null && myRank - fRank > (hotRivalry ? 7 : 5)) continue;
+      if (fRank === null && myRank <= 10 && !hotRivalry && !hasHistory) continue;
+    }
+
+    let score = 20;
+    if (myRank === null) {
+      if (fRank === null) {
+        score += 35 - Math.abs(f.ufcRecord.wins - me.ufcRecord.wins) * 3;
+      } else {
+        score += 26 - Math.abs(14 - fRank) * 2;
+      }
+    } else if (isChamp) {
+      if (fRank !== null && fRank <= 5) score += 45 - fRank * 4;
+      else if (fRank !== null && fRank <= 10) score += 18;
+      else continue;
+    } else if (fRank !== null) {
+      const stepUp = myRank - fRank; // positive means calling up
+      if (stepUp >= 1 && stepUp <= 4) score += 42 - stepUp * 2;
+      else if (stepUp === 0) score += 30;
+      else if (stepUp < 0 && stepUp >= -3) score += 16 + stepUp * 3;
+      else score += 8;
+      if (fIsChamp) score += me.winStreak >= 2 ? 20 : 8;
+    } else {
+      score += 6;
+    }
+
+    if (f.winStreak >= 2) score += 6;
+    if (f.lossStreak >= 2) score -= 8;
+    if (hotRivalry) score += 26;
+    if (hasHistory) score += 10;
+    score += clamp(f.popularity * 0.15, 0, 14);
+    scored.push({ f, score });
+  }
+
+  if (scored.length === 0) {
+    // Fallback strictly to same-org unranked or closest-ranked available fighter (never champion for unranked).
+    const safe = candidates
+      .filter((f) => !(divTable?.championId === f.id && (myRank === null || myRank > 5)))
+      .sort((a, b) => Math.abs((a.ranking ?? 20) - (myRank ?? 20)) - Math.abs((b.ranking ?? 20) - (myRank ?? 20)));
+    return safe[0]?.id ?? null;
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0]?.f.id ?? null;
+}
+

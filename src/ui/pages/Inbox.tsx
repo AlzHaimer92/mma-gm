@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Rng } from '@core/rng';
 import { formatDate } from '@core/types/common';
 import type { InboxMessage } from '@core/types/world';
-import { actionableMessages, markRead, messageNeedsAction, SENDER_LABEL } from '@core/world/inbox';
+import { actionableMessages, markRead, messageNeedsAction, messageRecipientId, SENDER_LABEL } from '@core/world/inbox';
+import { getPlayerFighterIds, switchActivePlayerFighter } from '@core/world/player-roster';
 import { resolvePlayerDecision } from '@core/world/decisions';
 import '@core/world/decision-handlers';
 import { useGame } from '../store';
@@ -34,9 +35,23 @@ export function InboxPage() {
   // a message that still needs a decision unread (writing anyway would loop).
   const selectedId = selected?.id;
   const markable = Boolean(selected && selected.status === 'unread' && !selected.requiresAction);
+  const playerIds = getPlayerFighterIds(save);
+  const hasMultipleFighters = playerIds.length > 1;
+  const selectedRecipientId = selected ? messageRecipientId(save, selected) : null;
+  const needsSwitch = Boolean(
+    hasMultipleFighters &&
+      selectedRecipientId &&
+      playerIds.includes(selectedRecipientId) &&
+      selectedRecipientId !== (save.player.activeFighterId ?? save.player.fighterId)
+  );
   useEffect(() => {
-    if (selectedId && markable) mutate((s) => markRead(s, selectedId));
-  }, [selectedId, markable, mutate]);
+    if (selectedId && (markable || needsSwitch)) {
+      mutate((s) => {
+        if (markable) markRead(s, selectedId);
+        if (needsSwitch && selectedRecipientId) switchActivePlayerFighter(s, selectedRecipientId);
+      });
+    }
+  }, [selectedId, markable, needsSwitch, selectedRecipientId, mutate]);
 
   const list = save.inbox.filter((m) => {
     if (filter === 'action') return messageNeedsAction(save, m);
@@ -54,10 +69,18 @@ export function InboxPage() {
   const applyChoice = async (message: InboxMessage, choiceKey: string) => {
     // Messages that only open another screen navigate rather than resolving.
     if (choiceKey === 'open-offer' && message.linkedOfferId) {
+      const rec = messageRecipientId(save, message);
+      if (rec && playerIds.includes(rec) && rec !== (save.player.activeFighterId ?? save.player.fighterId)) {
+        mutate((s) => switchActivePlayerFighter(s, rec));
+      }
       navigate(`/offer/${message.linkedOfferId}`);
       return;
     }
     if (choiceKey === 'open-negotiation' && message.linkedOfferId) {
+      const rec = messageRecipientId(save, message);
+      if (rec && playerIds.includes(rec) && rec !== (save.player.activeFighterId ?? save.player.fighterId)) {
+        mutate((s) => switchActivePlayerFighter(s, rec));
+      }
       navigate('/contract');
       return;
     }
@@ -137,6 +160,11 @@ export function InboxPage() {
               >
                 <div className="subject">{m.subject}</div>
                 <div className="meta">
+                  {hasMultipleFighters && (() => {
+                    const rec = messageRecipientId(save, m);
+                    const rf = rec ? save.fighters[rec] : null;
+                    return rf ? <span className="tag">For {rf.lastName}</span> : null;
+                  })()}
                   <span>{SENDER_LABEL[m.sender]}</span>
                   <span>{formatDate(m.date)}</span>
                   {showDeadline(m) && <span className="warn">reply by {formatDate(m.deadline!)}</span>}
@@ -156,6 +184,9 @@ export function InboxPage() {
                 Back to inbox
               </button>
               <p className="small dim">
+                {hasMultipleFighters && selectedRecipientId && save.fighters[selectedRecipientId]
+                  ? `For ${save.fighters[selectedRecipientId].name} · `
+                  : ''}
                 {SENDER_LABEL[selected.sender]} · {selected.senderName} · {formatDate(selected.date)}
                 {showDeadline(selected) ? ` · reply by ${formatDate(selected.deadline!)}` : ''}
               </p>

@@ -4,7 +4,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useNa
 import { DIVISIONS } from '@core/config/divisions';
 import { formatDate } from '@core/types/common';
 import { lastPlayedSaveId, loadGame } from '@core/save/store';
-import { actionableMessages } from '@core/world/inbox';
+import { actionableMessages, messageRecipientId } from '@core/world/inbox';
 import { canAddSecondPlayerFighter, getPlayerFighterIds, switchActivePlayerFighter } from '@core/world/player-roster';
 import { ErrorBoundary, OctagonMark } from './components';
 import { foldName, nameMatches } from './search';
@@ -194,10 +194,11 @@ function MessageAutoNavigate() {
 
     if (!targetMsg) return;
 
+    const recipientId = messageRecipientId(save, targetMsg);
+    const recipientName = recipientId ? save.fighters[recipientId]?.name : null;
     const hasBlockingDecision = Boolean(save.pendingDecision && save.pendingDecision.messageId && save.pendingDecision.messageId !== targetMsg.id);
     if (busyScreen || hasBlockingDecision) {
       deferredIdRef.current = targetMsg.id;
-      const recipientName = targetMsg.linkedFighterId ? save.fighters[targetMsg.linkedFighterId]?.name : null;
       showToast(
         recipientName ? `New message for ${recipientName}: ${targetMsg.subject}` : `New message: ${targetMsg.subject}`,
         'info'
@@ -208,14 +209,17 @@ function MessageAutoNavigate() {
     // Switch active player fighter cleanly when the message belongs to the other controlled fighter.
     const playerIds = getPlayerFighterIds(save);
     if (
-      targetMsg.linkedFighterId &&
-      playerIds.includes(targetMsg.linkedFighterId) &&
-      targetMsg.linkedFighterId !== (save.player.activeFighterId ?? save.player.fighterId)
+      recipientId &&
+      playerIds.includes(recipientId) &&
+      recipientId !== (save.player.activeFighterId ?? save.player.fighterId)
     ) {
-      const recipientId = targetMsg.linkedFighterId;
       mutate((s) => {
         switchActivePlayerFighter(s, recipientId);
       });
+      showToast(
+        recipientName ? `Switched to ${recipientName}: ${targetMsg.subject}` : `New message: ${targetMsg.subject}`,
+        'info'
+      );
     }
 
     if (!p.startsWith('/inbox')) {

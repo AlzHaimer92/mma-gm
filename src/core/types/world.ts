@@ -412,6 +412,10 @@ export interface InboxMessage {
   deadline: IsoDate | null;
   choices: InboxChoice[];
   linkedFighterId: FighterId | null;
+  /** Which player-controlled fighter received this message (disambiguates two-fighter saves). */
+  recipientFighterId?: FighterId | null;
+  /** Optional topic tag so follow-up messages stay consistent with earlier replies. */
+  conversationTopic?: string;
   linkedEventId: EventId | null;
   linkedBoutId: BoutId | null;
   linkedContractId: ContractId | null;

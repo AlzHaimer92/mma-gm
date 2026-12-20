@@ -15,6 +15,7 @@ import { checkPlayerInjuries } from './injury-flow';
 import { currentContender, fulfilContenderStatus, grantContenderStatus } from './contender';
 import { PROMOTION_ABBREVIATION, PROMOTION_MATCHMAKING } from '../config/branding';
 import { bookBout, findExistingOffer, offerBlockReason, offerKey, OFFER_COOLDOWN_DAYS, recentlyDeclined, type OfferIdentity } from './availability';
+import { isPlayerFighter } from './player-roster';
 
 /**
  * Fight offers.
@@ -188,6 +189,7 @@ export function createFightOffer(
       { key: 'open-offer', label: 'Review the offer' },
     ],
     linkedFighterId: opponent.id,
+    recipientFighterId: fighter.id,
     linkedEventId: event.id,
     linkedOfferId: offer.id,
   });
@@ -295,7 +297,7 @@ export function respondToOffer(save: SaveGame, offerId: string, response: OfferR
     if (offer.noticeDays < 24) fighter.acceptedShortNotice++;
     // An injury the player is carrying is judged against this booking now, not next Monday, so a
     // fight it cannot clear in time is a decision before the career status is next read.
-    if (fighter.id === save.player.fighterId) checkPlayerInjuries(save);
+    if (isPlayerFighter(save, fighter.id)) checkPlayerInjuries(save);
     return {
       accepted: true,
       boutId: bout.id,

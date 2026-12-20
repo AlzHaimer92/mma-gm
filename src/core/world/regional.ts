@@ -30,6 +30,7 @@ import { pushNews } from './history';
 import { moveFighterToGym } from './gyms';
 import { offerPlayerDebut } from './debut';
 import type { NegotiationRound } from '../types/world';
+import { getPlayerFighterIds, isPlayerFighter } from './player-roster';
 
 /**
  * The regional circuit and the call up.
@@ -274,7 +275,7 @@ export function ensureRegionalRoster(save: SaveGame, rng: Rng, promotionId: stri
 export function regionalContract(save: SaveGame, fighter: Fighter, promotion: RegionalPromotionConfig, amateur: boolean): Contract {
   const level = REGIONAL_LEVELS[promotion.level];
   const champion = isRegionalChampion(save, fighter);
-  const payScale = save.player.fighterId === fighter.id ? DIFFICULTY[save.settings.difficulty].payScale : 1;
+  const payScale = isPlayerFighter(save, fighter.id) ? DIFFICULTY[save.settings.difficulty].payScale : 1;
   const raw = level.baseShowPay * (1 + clamp(fighter.record.wins, 0, 15) * 0.06) * (champion ? 1.6 : 1) * payScale;
   const show = amateur ? 0 : Math.max(500, Math.round(raw / 50) * 50);
   const fights = amateur ? 99 : 4;
@@ -500,7 +501,7 @@ function hasOpenOffer(save: SaveGame, fighterId: FighterId): boolean {
 /** Whether a regional NPC can take a bout on this card. */
 function npcFree(save: SaveGame, f: Fighter, eventDate: IsoDate): boolean {
   if (f.retired || f.activityStatus !== 'active') return false;
-  if (f.id === save.player.fighterId) return false;
+  if (isPlayerFighter(save, f.id)) return false;
   if (hasLiveBooking(save, f)) return false;
   if (hasOpenOffer(save, f.id)) return false;
   if (!canCompete(f, eventDate).ok || !canCompete(f, save.date).ok) return false;
@@ -655,12 +656,15 @@ function bookRegionalCard(save: SaveGame, rng: Rng, event: FightCardEvent): void
   if (!promotion || event.promotionId === PROVING_GROUND_ID) return;
   const circuit = state.circuits[promotion.id];
   if (!circuit) return;
-  const me = save.player.fighterId ? save.fighters[save.player.fighterId] : null;
+  const controlledIds = getPlayerFighterIds(save);
 
   for (const divisionId of circuit.divisions) {
     const key = championKey(promotion.id, divisionId);
     const standings = regionalStandings(save, promotion.id, divisionId);
-    const playerHere = me && !me.retired && me.circuit?.replace(AMATEUR, '') === promotion.id && me.divisionId === divisionId ? me : null;
+    const playerHere =
+      controlledIds
+        .map((id) => save.fighters[id])
+        .find((f): f is Fighter => Boolean(f && !f.retired && f.circuit?.replace(AMATEUR, '') === promotion.id && f.divisionId === divisionId)) ?? null;
     const playerAmateur = isAmateurFighter(playerHere);
     const playerFree = playerHere ? playerCanBeOffered(save, playerHere, event) : false;
 
@@ -761,7 +765,7 @@ function bookRegionalCard(save: SaveGame, rng: Rng, event: FightCardEvent): void
     const target = promotion.level === 3 ? 4 : 3;
     const booked = event.boutIds.filter((id) => {
       const b = save.bouts[id];
-      return b && b.status === 'scheduled' && b.divisionId === divisionId && !b.regionalTitle && b.fighterAId !== me?.id && b.fighterBId !== me?.id;
+      return b && b.status === 'scheduled' && b.divisionId === divisionId && !b.regionalTitle && !isPlayerFighter(save, b.fighterAId) && !isPlayerFighter(save, b.fighterBId);
     }).length;
     let needed = target - booked;
     if (needed <= 0) continue;
@@ -801,7 +805,7 @@ export function vacateRegionalTitle(save: SaveGame, promotionId: string, divisio
   if (reign) reign.lostOn = save.date;
   const f = save.fighters[holder];
   const promotion = promotionConfig(promotionId);
-  if (f && promotion && (f.id === save.player.fighterId || state.playerPromotionId === promotionId)) {
+  if (f && promotion && (isPlayerFighter(save, f.id) || state.playerPromotionId === promotionId)) {
     pushNews(save, {
       date: save.date,
       headline: `The ${promotion.abbreviation} ${DIVISION_BY_ID[divisionId].name.toLowerCase()} title is vacant`,
@@ -824,10 +828,9 @@ export function applyRegionalResult(save: SaveGame, bout: Bout, result: FightRes
   if (!state || !event?.promotionId) return notes;
   const promotion = promotionConfig(event.promotionId);
   if (!promotion) return notes;
-  const playerId = save.player.fighterId;
   const winner = result.winnerId ? save.fighters[result.winnerId] : null;
   const loser = result.loserId ? save.fighters[result.loserId] : null;
-  const involvesPlayer = bout.fighterAId === playerId || bout.fighterBId === playerId;
+  const involvesPlayer = isPlayerFighter(save, bout.fighterAId) || isPlayerFighter(save, bout.fighterBId);
 
   if (event.promotionId === PROVING_GROUND_ID) {
     return applyTryoutResult(save, bout, result, rng);
@@ -938,7 +941,7 @@ export function callUpReadiness(save: SaveGame, f: Fighter): CallUpReadiness {
   // with an imported 15-3 record was offered a contract, or a tryout, on the first day of a career
   // that had promised a climb through the regional rankings first. NPCs are not held to it: their
   // records were made on the circuit before the save began.
-  if (promotion && f.id === save.player.fighterId && !amateur && !hasCircuitBout(save, f, promotion.id)) {
+  if (promotion && isPlayerFighter(save, f.id) && !amateur && !hasCircuitBout(save, f, promotion.id)) {
     blockers.push(`At least one bout on the ${promotion.abbreviation} circuit first.`);
   }
 
@@ -983,6 +986,7 @@ export function offerCallUp(save: SaveGame, f: Fighter, rng: Rng, why: string): 
     deadline: offer.deadline,
     choices: [{ key: 'open-negotiation', label: 'Open negotiation' }],
     linkedFighterId: f.id,
+    recipientFighterId: f.id,
     linkedOfferId: offer.id,
   });
   pushNews(save, {
@@ -1151,13 +1155,12 @@ export function inviteToTryout(save: SaveGame, rng: Rng, me: Fighter): boolean {
 
 function applyTryoutResult(save: SaveGame, bout: Bout, result: FightResult, rng: Rng): string[] {
   const state = regionalStateOf(save);
-  const playerId = save.player.fighterId;
   const notes: string[] = [];
   for (const id of [bout.fighterAId, bout.fighterBId]) {
     const f = save.fighters[id];
     if (!f) continue;
     const won = result.winnerId === id;
-    if (id === playerId) {
+    if (isPlayerFighter(save, id)) {
       const finish = isFinish(result.method);
       const clear = result.method === 'decision-unanimous';
       const signed = won && (finish || (clear && rng.chance(0.75)) || rng.chance(0.3));
@@ -1177,6 +1180,7 @@ function applyTryoutResult(save: SaveGame, bout: Bout, result: FightResult, rng:
           requiresAction: false,
           choices: [{ key: 'ack', label: 'Acknowledge' }],
           linkedFighterId: f.id,
+          recipientFighterId: f.id,
         });
       }
     } else if (won && f.circuit === PROVING_GROUND_ID) {
@@ -1206,22 +1210,22 @@ function applyTryoutResult(save: SaveGame, bout: Bout, result: FightResult, rng:
 export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): void {
   const state = save.regional;
   if (!state) return;
-  const me = save.player.fighterId ? save.fighters[save.player.fighterId] : null;
-  const myPromotion = me?.circuit ? promotionConfig(me.circuit) : null;
-  // The circuit runs for the player. A career that retired on it, or left it some other way, leaves
-  // nobody to run it for, and it used to keep scheduling cards for ever.
-  if ((!me || me.retired || !me.circuit) && Object.keys(state.circuits).length > 0) {
+  const regionalPlayers = getPlayerFighterIds(save)
+    .map((id) => save.fighters[id])
+    .filter((f): f is Fighter => Boolean(f && !f.retired && f.circuit));
+  // The circuit runs as long as at least one player fighter is on it.
+  if (regionalPlayers.length === 0 && Object.keys(state.circuits).length > 0) {
     state.circuits = {};
-    state.playerPromotionId = me?.circuit ? state.playerPromotionId : null;
+    state.playerPromotionId = null;
   }
 
-  if (me && myPromotion && !me.retired) {
+  for (const me of regionalPlayers) {
+    const myPromotion = me.circuit ? promotionConfig(me.circuit) : null;
+    if (!myPromotion) continue;
     // Turning professional.
     if (isAmateurFighter(me) && state.turnsProOn && save.date >= state.turnsProOn && !hasLiveBooking(save, me)) {
       me.circuit = myPromotion.id;
       state.turnsProOn = null;
-      // Streaks start again with the professional record. An amateur run used to carry over, so a
-      // 0-0 professional read as four straight losses, or arrived already on the title streak.
       me.winStreak = 0;
       me.lossStreak = 0;
       signRegionalDeal(save, me, myPromotion, false);
@@ -1237,10 +1241,11 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
         requiresAction: false,
         choices: [{ key: 'ack', label: 'Acknowledge' }],
         linkedFighterId: me.id,
+        recipientFighterId: me.id,
       });
     }
     // Contract expiry opens free agency: renewal plus eligible offers from other promotions.
-    // Outside promotions never send official offers during an active exclusive deal.
+    // Never silently renew a player fighter's pro contract.
     const contract = me.contractId ? save.contracts[me.contractId] : null;
     const contractExpired = !contract || contract.status !== 'active' || contract.fightsRemaining <= 0;
     if (contractExpired) {
@@ -1259,24 +1264,23 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
     // The circuit follows the player to a new division.
     const circuit = state.circuits[myPromotion.id];
     if (circuit && !circuit.divisions.includes(me.divisionId)) {
-      // A champion who changes division leaves the belt behind, as in the main promotion.
       for (const d of circuit.divisions) {
         if (state.champions[championKey(myPromotion.id, d)] === me.id) vacateRegionalTitle(save, myPromotion.id, d, 'vacated');
       }
-      circuit.divisions = [me.divisionId];
+      circuit.divisions.push(me.divisionId);
     }
     if (circuit) ensureRegionalRoster(save, rng, myPromotion.id, me.divisionId);
-  }
 
-  // The call up review runs only when the fighter is NOT locked into an active exclusive contract.
-  if (me && myPromotion && !me.retired) {
+    // Call up review for each regional player fighter independently.
     const readiness = callUpReadiness(save, me);
-    state.callUp.readiness = readiness.score;
-    const month = save.date.slice(0, 7);
-    const lastEntry = state.callUp.history[state.callUp.history.length - 1];
-    if (!lastEntry || lastEntry.date.slice(0, 7) !== month) {
-      state.callUp.history.push({ date: save.date, readiness: readiness.score });
-      if (state.callUp.history.length > 120) state.callUp.history.shift();
+    if (me.id === save.player.fighterId) {
+      state.callUp.readiness = readiness.score;
+      const month = save.date.slice(0, 7);
+      const lastEntry = state.callUp.history[state.callUp.history.length - 1];
+      if (!lastEntry || lastEntry.date.slice(0, 7) !== month) {
+        state.callUp.history.push({ date: save.date, readiness: readiness.score });
+        if (state.callUp.history.length > 120) state.callUp.history.shift();
+      }
     }
     const busy = Boolean(hasLiveBooking(save, me)) || hasOpenOffer(save, me.id);
     const openCallUp = Object.values(save.contractOffers).some((o) => o.fighterId === me.id && o.callUp && o.status === 'open');
@@ -1286,9 +1290,9 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
       const sinceTryout = state.callUp.tryoutInvitedOn ? daysBetween(state.callUp.tryoutInvitedOn, save.date) : 9999;
       if (readiness.score >= CALL_UP_THRESHOLD && sinceOffer >= CALL_UP_REOFFER_DAYS) {
         offerCallUp(save, me, rng, `The record, the ${myPromotion.abbreviation} standing and the ability all say ${me.name} is ready.`);
-        headlines.push(`${PROMOTION_ABBREVIATION} has made a contract offer.`);
+        headlines.push(`${PROMOTION_ABBREVIATION} has made a contract offer to ${me.name}.`);
       } else if (readiness.score >= TRYOUT_THRESHOLD && sinceTryout >= TRYOUT_COOLDOWN_DAYS && state.callUp.tryoutsLost < 3) {
-        if (inviteToTryout(save, rng, me)) headlines.push('An invitation to the Proving Ground has arrived.');
+        if (inviteToTryout(save, rng, me)) headlines.push(`An invitation to the Proving Ground has arrived for ${me.name}.`);
       }
     }
   }
@@ -1315,7 +1319,7 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
     // One off amateur opponents and tryout opponents exist for a single bout. Once it is behind
     // them, or the offer was never taken, they leave the world rather than being processed weekly.
     for (const f of Object.values(save.fighters)) {
-      if (f.retired || f.id === save.player.fighterId || !f.circuit) continue;
+      if (f.retired || isPlayerFighter(save, f.id) || !f.circuit) continue;
       if (!f.circuit.endsWith(AMATEUR) && f.circuit !== PROVING_GROUND_ID && f.activityStatus === 'active') continue;
       if (hasLiveBooking(save, f) || hasOpenOffer(save, f.id)) continue;
       f.retired = true;
@@ -1332,7 +1336,7 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
           vacateRegionalTitle(save, promotionId, divisionId, 'stripped');
         }
         for (const f of circuitRoster(save, promotionId, divisionId)) {
-          if (f.id === save.player.fighterId || hasLiveBooking(save, f) || hasOpenOffer(save, f.id)) continue;
+          if (isPlayerFighter(save, f.id) || hasLiveBooking(save, f) || hasOpenOffer(save, f.id)) continue;
           const age = ageOn(f.birthDate, save.date) ?? 28;
           // The best of the rest get called up too, which is how a regional rival turns up later.
           if (callUpReadiness(save, f).score >= CALL_UP_THRESHOLD + 4 && rng.chance(0.2)) {
@@ -1406,6 +1410,7 @@ export function openFreeAgencyOffers(
     deadline: offers[0].deadline,
     choices: [{ key: 'open-negotiation', label: 'Open negotiation' }],
     linkedFighterId: f.id,
+    recipientFighterId: f.id,
     linkedOfferId: offers[0].id,
   });
 
@@ -1508,7 +1513,7 @@ export function runAnnualProspectIntake(save: SaveGame, rng: Rng, headlines: str
         const pool = circuitRoster(save, promo.id, d.id);
         if (pool.length <= 6) continue;
         const excess = pool
-          .filter((f) => f.id !== save.player.fighterId && !hasLiveBooking(save, f))
+          .filter((f) => !isPlayerFighter(save, f.id) && !hasLiveBooking(save, f))
           .sort((a, b) => a.pot - b.pot || (ageOn(b.birthDate, save.date) ?? 25) - (ageOn(a.birthDate, save.date) ?? 25));
         for (const f of excess.slice(0, pool.length - 6)) {
           f.retired = true;

@@ -2,7 +2,7 @@ import { clamp, hashString, Rng } from '../rng';
 import { addDays, daysBetween, type IsoDate } from '../types/common';
 import type { Fighter } from '../types/fighter';
 import type { SaveGame } from '../types/save';
-import { addInboxMessage } from './inbox';
+import { addInboxMessage, messageRecipientId } from './inbox';
 import { hasLiveBooking } from './availability';
 import { applyRelationship, ensureRelationship, relationshipState } from './relationships';
 import { sponsorsFor } from './finance';
@@ -507,6 +507,7 @@ export function generateCampLife(save: SaveGame, me: Fighter, rng: Rng): string[
   const lastSeen = new Map<string, number>();
   for (const m of save.inbox) {
     if (!m.decisionKey?.startsWith('camp-life-')) continue;
+    if (messageRecipientId(save, m) !== me.id) continue;
     const kind = m.decisionKey.split('|')[1];
     const days = daysBetween(m.date, save.date);
     if (!lastSeen.has(kind) || days < lastSeen.get(kind)!) lastSeen.set(kind, days);
@@ -522,13 +523,14 @@ export function generateCampLife(save: SaveGame, me: Fighter, rng: Rng): string[
       m.mandatory !== false &&
       m.status !== 'resolved' &&
       m.status !== 'expired' &&
-      m.decisionKey?.startsWith('camp-life-')
+      m.decisionKey?.startsWith('camp-life-') &&
+      messageRecipientId(save, m) === me.id
   ).length;
   if (openMandatory >= 2) return [];
   // One optional item with a reply a week, across the social feed and career life together. Each
   // is small on its own, and at one or two a week for a whole career they buried the inbox.
   let optionalLeft = save.inbox.some(
-    (m) => m.mandatory === false && m.requiresAction && daysBetween(m.date, save.date) < 7
+    (m) => m.mandatory === false && m.requiresAction && daysBetween(m.date, save.date) < 7 && messageRecipientId(save, m) === me.id
   )
     ? 0
     : OPTIONAL_ITEMS_PER_WEEK;
@@ -550,7 +552,7 @@ export function generateCampLife(save: SaveGame, me: Fighter, rng: Rng): string[
     if (pool.length === 0) break;
     const chosen = rng.weighted(pool, (e) => e.weight);
     used.add(chosen.kind);
-    const key = `camp-life-${save.date}|${chosen.kind}`;
+    const key = `camp-life-${me.id}-${save.date}|${chosen.kind}`;
     if (save.inbox.some((m) => m.decisionKey === key)) continue;
     const built = chosen.build(c);
     const optional = !chosen.mandatory && built.choices.length > 0;
@@ -566,6 +568,7 @@ export function generateCampLife(save: SaveGame, me: Fighter, rng: Rng): string[
       deadline: addDays(save.date, chosen.mandatory ? 14 : 21),
       choices: built.choices,
       linkedFighterId: built.linkedFighterId ?? null,
+      recipientFighterId: me.id,
     });
     message.decisionKey = built.signature ?? key;
     message.notificationSignature = built.signature ?? key;
@@ -593,7 +596,8 @@ export function applyCampChoice(save: SaveGame, messageId: string, choiceKey: st
   const message = save.inbox.find((m) => m.id === messageId);
   if (!message) return 'That message no longer exists.';
   if (message.selectedChoiceKey) return message.resolution ?? 'Already handled.';
-  const me = save.player.fighterId ? save.fighters[save.player.fighterId] : null;
+  const recId = messageRecipientId(save, message);
+  const me = recId ? save.fighters[recId] : null;
   if (!me) return 'No fighter is being managed.';
   const other = message.linkedFighterId ? save.fighters[message.linkedFighterId] : null;
   message.selectedChoiceKey = choiceKey;

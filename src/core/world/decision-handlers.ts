@@ -10,6 +10,8 @@ import { replyToSocialItem } from './social';
 import { acceptSanction, appealSanction } from './antidoping';
 import { applyCalloutResponse, type CalloutResponse } from './relationships';
 import { applyForcedMoveChoice } from './weightclass';
+import { messageRecipientId } from './inbox';
+import { applyConversationReply, isConversationChoice } from './inbox-conversations';
 
 /**
  * Consequence handlers, one per inbox category.
@@ -33,12 +35,13 @@ const INJURY_CHOICES = new Set<string>([
   'choose-surgery',
 ]);
 
-function player(save: SaveGame) {
-  return save.player.fighterId ? save.fighters[save.player.fighterId] : null;
+function playerFor(save: SaveGame, message: InboxMessage) {
+  const id = messageRecipientId(save, message);
+  return id ? save.fighters[id] : null;
 }
 
 registerDecisionHandler('injury', (save, message, choiceKey, rng) => {
-  const me = player(save);
+  const me = playerFor(save, message);
   if (!me) return 'Noted.';
   if (!INJURY_CHOICES.has(choiceKey)) return applyCampChoice(save, message.id, choiceKey, rng);
   const injuryId = message.linkedInjuryId;
@@ -49,7 +52,7 @@ registerDecisionHandler('injury', (save, message, choiceKey, rng) => {
 });
 
 registerDecisionHandler('medical', (save, message, choiceKey, rng) => {
-  const me = player(save);
+  const me = playerFor(save, message);
   if (!me) return 'Noted.';
   if (choiceKey === 'doping-appeal') return appealSanction(save, me, rng).message;
   if (choiceKey === 'doping-accept') return acceptSanction(save, me);
@@ -57,6 +60,7 @@ registerDecisionHandler('medical', (save, message, choiceKey, rng) => {
 });
 
 registerDecisionHandler('gym', (save, message, choiceKey, rng) => {
+  if (isConversationChoice(choiceKey)) return applyConversationReply(save, message, choiceKey) ?? 'Noted.';
   // Room management first. These are the decisions a coach answers, and they have to run before
   // the camp life fallback, which returns immediately when the player manages no fighter of their
   // own, which in Coach Mode is always.
@@ -66,13 +70,14 @@ registerDecisionHandler('gym', (save, message, choiceKey, rng) => {
 });
 
 registerDecisionHandler('career', (save, message, choiceKey, rng) => {
+  if (isConversationChoice(choiceKey)) return applyConversationReply(save, message, choiceKey) ?? 'Noted.';
   if (message.linkedSponsorId) return sponsorChoice(save, message, choiceKey);
   if (message.linkedSocialId) {
     const reaction = replyToSocialItem(save, message.linkedSocialId, choiceKey, rng);
     return reaction ?? 'Posted.';
   }
   if (message.linkedCalloutId) return calloutChoice(save, message, choiceKey, rng);
-  const me = player(save);
+  const me = playerFor(save, message);
   const move = me ? applyForcedMoveChoice(save, me, choiceKey, rng) : null;
   if (move !== null) return move;
   const room = applyRoomChoice(save, message, choiceKey, rng);
@@ -81,6 +86,7 @@ registerDecisionHandler('career', (save, message, choiceKey, rng) => {
 });
 
 registerDecisionHandler('news', (save, message, choiceKey, rng) => {
+  if (isConversationChoice(choiceKey)) return applyConversationReply(save, message, choiceKey) ?? 'Noted.';
   if (message.linkedSocialId) {
     const reaction = replyToSocialItem(save, message.linkedSocialId, choiceKey, rng);
     return reaction ?? 'Posted.';
@@ -109,8 +115,9 @@ function sponsorChoice(save: SaveGame, message: InboxMessage, choiceKey: string)
 function calloutChoice(save: SaveGame, message: InboxMessage, choiceKey: string, rng: Rng): string {
   const callout = save.callouts?.[message.linkedCalloutId!];
   if (!callout) return 'That callout has passed.';
-  const other = save.fighters[callout.fromId === save.player.fighterId ? callout.toId : callout.fromId];
-  const me = save.player.fighterId ? save.fighters[save.player.fighterId] : null;
+  const recId = messageRecipientId(save, message);
+  const other = save.fighters[callout.fromId === recId ? callout.toId : callout.fromId];
+  const me = recId ? save.fighters[recId] : null;
   const name = other?.name ?? 'They';
 
   // The answer the player gives, and the sentence they are shown for giving it. The consequences
@@ -161,6 +168,7 @@ function calloutChoice(save: SaveGame, message: InboxMessage, choiceKey: string,
 // replacement came to do the same thing.
 for (const category of ['offer', 'contract', 'ranking'] as const) {
   registerDecisionHandler(category, (save, message, choiceKey, rng) => {
+    if (isConversationChoice(choiceKey)) return applyConversationReply(save, message, choiceKey) ?? 'Noted.';
     const room = applyRoomChoice(save, message, choiceKey, rng);
     if (room !== null) return room;
     return message.choices.find((c) => c.key === choiceKey)?.label ?? 'Noted.';

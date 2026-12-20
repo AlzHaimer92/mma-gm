@@ -5,6 +5,8 @@ import type { SaveGame } from '../types/save';
 import { liveInterestBetween, recordMatchupInterest, unearnedBlocker } from './matchup-interest';
 import { escalateRivalry } from './hype';
 import { dial } from './identity';
+import { canCompete } from './health';
+import { hasLiveBooking } from './availability';
 import { managerFor } from './finance';
 import { fillPronouns, pronouns } from './pronouns';
 
@@ -397,9 +399,33 @@ export function assessCallout(save: SaveGame, fromId: FighterId, toId: FighterId
     acceptance -= 0.5;
     warnings.push('You are close. They are unlikely to take this and it will cost you the relationship.');
   }
+  const fromOrg = from.circuit ? from.circuit.replace(':amateur', '') : 'ufc';
+  const toOrg = to.circuit ? to.circuit.replace(':amateur', '') : 'ufc';
+  const sameOrg = fromOrg === toOrg;
+  const relHeat = rel?.rivalry ?? 0;
+
+  if (!sameOrg) {
+    if (relHeat >= 50) {
+      acceptance -= 0.25;
+      warnings.push(`${to.name} fights in a different organization. Only the existing rivalry makes this conversation believable.`);
+    } else {
+      acceptance -= 0.55;
+      warnings.push(`${to.name} fights in a different organization. Cross-promotion callouts rarely go anywhere without serious bad blood.`);
+    }
+  }
   if (to.divisionId !== from.divisionId) {
     acceptance -= 0.25;
     warnings.push('A different division. Somebody would have to move.');
+  }
+  if (to.retired || to.activityStatus !== 'active') {
+    acceptance -= 0.6;
+    warnings.push(`${to.name} is not active on the roster.`);
+  } else if (!canCompete(to, save.date).ok) {
+    acceptance -= 0.35;
+    warnings.push(`${to.name} is not medically cleared right now.`);
+  } else if (hasLiveBooking(save, to)) {
+    acceptance -= 0.2;
+    warnings.push(`${to.name} is already booked for a fight.`);
   }
   if (blockReason) {
     acceptance -= 0.3;
@@ -425,7 +451,13 @@ export function assessCallout(save: SaveGame, fromId: FighterId, toId: FighterId
   const influence = manager ? manager.matchmakingInfluence * 0.12 : 0;
   if (influence >= 6) reasons.push(`${manager!.name} has the matchmaker's ear.`);
   const promotionInterest = clamp(
-    hype * 0.6 + (to.divisionId === from.divisionId ? 20 : 0) + (toRank < 6 && fromRank < 6 ? 20 : 0) - Math.abs(gap) * 1.5 + influence,
+    hype * 0.6 +
+      (to.divisionId === from.divisionId ? 20 : 0) +
+      (sameOrg ? 10 : relHeat >= 50 ? -15 : -45) +
+      (toRank < 6 && fromRank < 6 ? 20 : 0) +
+      (from.winStreak >= 3 ? 6 : from.lossStreak >= 2 ? -8 : 0) -
+      Math.abs(gap) * 1.5 +
+      influence,
     0,
     100
   );
@@ -474,7 +506,16 @@ export function makeCallout(save: SaveGame, fromId: FighterId, toId: FighterId, 
   const from = save.fighters[fromId];
   const to = save.fighters[toId];
   if (!from || !to || fromId === toId) return null;
+  if (to.retired || to.activityStatus !== 'active') return null;
   const s = calloutStore(save);
+  // Prevent duplicate open callouts between the same pair (or repeated spam inside 14 days).
+  const existing = Object.values(s).find(
+    (c) =>
+      c.fromId === fromId &&
+      c.toId === toId &&
+      (c.status === 'open' || daysBetween(c.madeOn, save.date) < 14)
+  );
+  if (existing) return existing;
   const id = `callout-${fromId}-${toId}-${save.date}`;
   if (s[id]) return s[id];
 

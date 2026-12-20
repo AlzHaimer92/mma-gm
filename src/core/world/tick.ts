@@ -99,6 +99,7 @@ import { applyRegionalResult, promotionConfig, runAnnualProspectIntake, runRegio
 import { REGIONAL_LEVELS } from '../config/regional';
 import { applyBonusAward, record } from './finance';
 import { advancePersonalCoachMonth } from './personal-coach';
+import { generateContextualCareerMessage } from './inbox-conversations';
 
 /**
  * The world clock.
@@ -937,10 +938,9 @@ export function pruneHistory(save: SaveGame): { prunedEvents: number; prunedRoun
   let prunedEvents = 0;
   let prunedRounds = 0;
   let archived = 0;
-  const playerId = save.player.fighterId;
 
   results.forEach((r, index) => {
-    const playerFight = playerId !== null && (r.fighterAId === playerId || r.fighterBId === playerId);
+    const playerFight = isPlayerFighter(save, r.fighterAId) || isPlayerFighter(save, r.fighterBId);
     if (playerFight) return;
     if (index < KEEP_FULL_EVENTS_FIGHTS) return;
     // The closing sequence is kept so a finish can still be described accurately, then
@@ -1164,7 +1164,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
     const previousDivision = fighter.divisionId;
     // A regional fighter other than the player keeps to the division the circuit runs. Their walking
     // weight is still managed; the division move, with its main promotion news, is not theirs to make.
-    const isPlayer = fighter.id === playerFighterId;
+    const isPlayer = isPlayerFighter(save, fighter.id);
     // Nobody changes division under a booked bout, which was cancelled later the same week for it,
     // and the player is never moved at all: their team asks them instead.
     const weight =
@@ -1261,7 +1261,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
     for (const c of update.changes) {
       const f = save.fighters[c.fighterId];
       if (!f) continue;
-      if (save.player.fighterId === c.fighterId && c.from !== c.to) {
+      if (isPlayerFighter(save, c.fighterId) && c.from !== c.to) {
         addInboxMessage(save, {
           sender: 'system',
           senderName: 'Rankings update',
@@ -1274,6 +1274,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
           requiresAction: false,
           choices: [{ key: 'ack', label: 'Acknowledge' }],
           linkedFighterId: f.id,
+          recipientFighterId: f.id,
         });
       }
     }
@@ -1486,9 +1487,10 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
     // again while the career screen promised a new offer. This applies to the player alone: for
     // an NPC the branch below decides between re-signing and releasing, and letting a released
     // NPC back in re-released them every week and re-published the same news item for ever.
-    const released = contract?.status === 'released' && fighter.id === playerFighterId;
+    const controlled = isPlayerFighter(save, fighter.id);
+    const released = contract?.status === 'released' && controlled;
     if (!contract || (contract.status !== 'expired' && !released)) continue;
-    if (fighter.id === playerFighterId) {
+    if (controlled) {
       // One offer at a time. A fresh one is issued only after the previous one has been
       // off the table for a while, so ignoring a deal does not flood the inbox.
       const existing = Object.values(save.contractOffers).filter((o) => o.fighterId === fighter.id);
@@ -1515,6 +1517,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
           requiresAction: false,
           choices: [{ key: 'ack', label: 'Acknowledge' }],
           linkedFighterId: fighter.id,
+          recipientFighterId: fighter.id,
         });
         pushNews(save, {
           date: save.date,
@@ -1546,6 +1549,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
           { key: 'open-negotiation', label: 'Open negotiation' },
         ],
         linkedFighterId: fighter.id,
+        recipientFighterId: fighter.id,
         linkedOfferId: offer.id,
       });
     } else {
@@ -1583,7 +1587,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
   {
     const retirementsOn = save.settings.retirementEnabled;
     for (const fighter of Object.values(save.fighters)) {
-      if (fighter.retired || fighter.id === playerFighterId) continue;
+      if (fighter.retired || isPlayerFighter(save, fighter.id)) continue;
       if (fighter.nextBoutId) continue;
       // The circuit handles its own departures, without main promotion retirement news.
       if (fighter.circuit) continue;
@@ -1696,17 +1700,26 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
       for (const b of booking.bouts) {
         computeHype(save, b);
         for (const fid of [b.fighterAId, b.fighterBId]) {
-          if (fid === playerFighterId) continue;
+          if (isPlayerFighter(save, fid)) continue;
           const f = save.fighters[fid];
           if (f) autoCampFor(save, f, b.id, b.date, rng);
         }
-        // The player receives an offer rather than an assignment. The automatic booking
-        // is undone first, releasing both pointers, so the offer starts from a clean state
+        // Any controlled player fighter receives an offer rather than an assignment. The automatic
+        // booking is undone first, releasing both pointers, so the offer starts from a clean state
         // and the opponent is free again if the player never answers.
-        if (b.fighterAId === playerFighterId || b.fighterBId === playerFighterId) {
-          const isA = b.fighterAId === playerFighterId;
-          const opponentId = isA ? b.fighterBId : b.fighterAId;
-          const f = save.fighters[playerFighterId!];
+        const aIsPlayer = isPlayerFighter(save, b.fighterAId);
+        const bIsPlayer = isPlayerFighter(save, b.fighterBId);
+        if (aIsPlayer || bIsPlayer) {
+          const selfId =
+            aIsPlayer && bIsPlayer
+              ? b.fighterAId === playerFighterId || b.fighterBId === playerFighterId
+                ? playerFighterId!
+                : b.fighterAId
+              : aIsPlayer
+                ? b.fighterAId
+                : b.fighterBId;
+          const opponentId = selfId === b.fighterAId ? b.fighterBId : b.fighterAId;
+          const f = save.fighters[selfId];
           const opp = save.fighters[opponentId];
           if (f && opp) {
             releaseBooking(save, f.id, b.id);
@@ -1789,6 +1802,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
           deadline: item.expiresOn,
           choices: item.replies.map((r) => ({ key: r.key, label: r.label, hint: r.risk ?? r.text.slice(0, 90) })),
           linkedFighterId: item.sourceFighterId,
+          recipientFighterId: me.id,
         });
         message.linkedSocialId = item.id;
         // Tied to the bout as well, so the inbox closes a pre fight item once the fight is over
@@ -1819,6 +1833,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
       // the compliance systems actually reach the player rather than sitting on a page.
       seedGymRelationships(save, me);
       generateCampLife(save, me, campLifeRng(save, me.id));
+      generateContextualCareerMessage(save, me);
       const suggestion = maybeSuggestMove(save, me, rng);
       if (suggestion) headlines.push(suggestion);
       decayRelationships(save);
@@ -1836,18 +1851,72 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
         const debut = ensurePlayerDebut(save, me);
         if (debut) headlines.push(debut);
       }
-      // Keep any second player fighter progressing independently with debut & fight-week readiness.
+      // Keep any second player fighter progressing independently with full inbox, callout, and
+      // fight-week support, using a local deterministic RNG so single-fighter world RNG never shifts.
       for (const otherId of getPlayerFighterIds(save)) {
         if (otherId === me.id) continue;
         const other = save.fighters[otherId];
         if (!other || other.retired) continue;
+        const otherRng = new Rng(hashString(`dual:${other.id}:${save.date}`));
         const otherBooked = hasLiveBooking(save, other);
         if (otherBooked && daysBetween(save.date, otherBooked.date) <= FIGHT_WEEK_DAYS + 2) {
-          startFightWeek(save, other, otherBooked, rng, headlines);
+          startFightWeek(save, other, otherBooked, otherRng, headlines);
         }
-        if (!other.circuit) {
+        const otherSocial = featureEnabled(save.settings, 'mediaDepth')
+          ? generateSocialItems(save, other, socialRng(save, other.id))
+          : [];
+        for (const item of otherSocial) {
+          const message = addInboxMessage(save, {
+            sender: item.source === 'opponent' || item.source === 'rival' || item.source === 'former-opponent' ? 'fighter' : 'media',
+            senderName: item.sourceName,
+            subject: item.headline,
+            body: item.body,
+            category: 'news',
+            requiresAction: item.replies.length > 0,
+            deadline: item.expiresOn,
+            choices: item.replies.map((r) => ({ key: r.key, label: r.label, hint: r.risk ?? r.text.slice(0, 90) })),
+            linkedFighterId: item.sourceFighterId,
+            recipientFighterId: other.id,
+          });
+          message.linkedSocialId = item.id;
+          if (item.boutId) message.linkedBoutId = item.boutId;
+          message.notificationSignature = `social|${other.id}|${item.signature}|${item.sourceFighterId ?? 'none'}`;
+          message.decisionKey = message.notificationSignature;
+          message.decisionCreatedOn = save.date;
+          message.mandatory = false;
+        }
+        seedGymRelationships(save, other);
+        generateCampLife(save, other, campLifeRng(save, other.id));
+        generateContextualCareerMessage(save, other);
+        const otherOnCircuit = Boolean(other.circuit);
+        if (!otherOnCircuit) {
+          const otherInterest = runMatchupInterestPass(save, other, otherRng);
+          for (const note of otherInterest.headlines) headlines.push(note);
           const debut = ensurePlayerDebut(save, other);
           if (debut) headlines.push(debut);
+          for (const note of runNpcCallouts(save, otherRng, other.id)) headlines.push(note);
+        }
+        for (const callout of openCallouts(save)) {
+          if (callout.fromId !== other.id) continue;
+          if (daysBetween(callout.madeOn, save.date) < 5) continue;
+          const answered = resolveCallout(save, callout.id, otherRng);
+          if (answered?.responseText) {
+            const target = save.fighters[callout.toId];
+            const message = addInboxMessage(save, {
+              sender: 'media',
+              senderName: target?.name ?? 'The other camp',
+              subject: `${target?.name ?? 'They'} answered your callout`,
+              body: answered.responseText,
+              category: 'career',
+              requiresAction: false,
+              deadline: null,
+              choices: [],
+              linkedFighterId: callout.toId,
+              recipientFighterId: other.id,
+            });
+            message.linkedCalloutId = callout.id;
+            headlines.push(answered.responseText);
+          }
         }
       }
       pruneMatchupInterests(save);
@@ -1871,6 +1940,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
             deadline: null,
             choices: [],
             linkedFighterId: callout.toId,
+            recipientFighterId: me.id,
           });
           message.linkedCalloutId = callout.id;
           headlines.push(answered.responseText);
@@ -2155,9 +2225,18 @@ function bookTitleFights(save: SaveGame, rng: Rng, headlines: string[]): void {
       }
       computeHype(save, bout);
 
-      const playerInvolved = save.player.fighterId === sideA.id || save.player.fighterId === sideB.id;
-      if (playerInvolved) {
-        const self = save.fighters[save.player.fighterId!];
+      const sideAIsPlayer = isPlayerFighter(save, sideA.id);
+      const sideBIsPlayer = isPlayerFighter(save, sideB.id);
+      if (sideAIsPlayer || sideBIsPlayer) {
+        const selfId =
+          sideAIsPlayer && sideBIsPlayer
+            ? save.player.fighterId === sideA.id || save.player.fighterId === sideB.id
+              ? save.player.fighterId!
+              : sideA.id
+            : sideAIsPlayer
+              ? sideA.id
+              : sideB.id;
+        const self = save.fighters[selfId];
         const opp = self.id === sideA.id ? sideB : sideA;
         releaseBooking(save, self.id, boutId);
         releaseBooking(save, opp.id, boutId);
@@ -2282,7 +2361,7 @@ export function withdrawFromBout(save: SaveGame, bout: Bout, fighterId: string, 
       importance: 3,
     });
     headlines.push(`${division.name} title bout off: ${withdrawn?.name ?? 'the challenger'} withdrew.`);
-    if (remainingId === save.player.fighterId) {
+    if (isPlayerFighter(save, remainingId)) {
       addInboxMessage(save, {
         sender: 'replacement-coordinator',
         senderName: 'Matchmaking',
@@ -2291,6 +2370,7 @@ export function withdrawFromBout(save: SaveGame, bout: Bout, fighterId: string, 
         category: 'offer',
         requiresAction: false,
         choices: [{ key: 'ack', label: 'Acknowledge' }],
+        recipientFighterId: remainingId,
       });
     }
     return;
@@ -2313,7 +2393,7 @@ export function withdrawFromBout(save: SaveGame, bout: Bout, fighterId: string, 
     headlines.push(`${replacement.fighter.name} replaces ${withdrawn?.name ?? 'a withdrawn fighter'}.`);
 
     const remainingId = bout.fighterAId === replacement.fighter.id ? bout.fighterBId : bout.fighterAId;
-    if (remainingId === save.player.fighterId) {
+    if (isPlayerFighter(save, remainingId)) {
       const beltOff = wasChampionship && !isChampionshipBout(bout) ? ' The championship is no longer on the line.' : '';
       addInboxMessage(save, {
         sender: 'replacement-coordinator',
@@ -2328,13 +2408,14 @@ export function withdrawFromBout(save: SaveGame, bout: Bout, fighterId: string, 
         ],
         linkedBoutId: bout.id,
         linkedFighterId: replacement.fighter.id,
+        recipientFighterId: remainingId,
       });
     }
   } else {
     cancelBout(save, bout, `${withdrawn?.name ?? 'A fighter'} withdrew: ${reason}. No replacement was found.`);
     headlines.push('A bout has been canceled with no replacement available.');
     const remainingId = bout.fighterAId === fighterId ? bout.fighterBId : bout.fighterAId;
-    if (remainingId === save.player.fighterId) {
+    if (isPlayerFighter(save, remainingId)) {
       addInboxMessage(save, {
         sender: 'replacement-coordinator',
         senderName: 'Matchmaking',
@@ -2343,6 +2424,7 @@ export function withdrawFromBout(save: SaveGame, bout: Bout, fighterId: string, 
         category: 'offer',
         requiresAction: false,
         choices: [{ key: 'ack', label: 'Acknowledge' }],
+        recipientFighterId: remainingId,
       });
     }
   }

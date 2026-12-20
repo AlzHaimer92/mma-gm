@@ -13,6 +13,7 @@ import { adjacentDivisions, carriedWalkingWeight, frameFitsDivision } from './we
 import { forfeitContenderStatus, grantContenderStatus } from './contender';
 import { assessChampionMove } from './weightclass';
 import { dial } from './identity';
+import { isPlayerFighter } from './player-roster';
 
 /**
  * What other fighters do on their own.
@@ -25,6 +26,9 @@ import { dial } from './identity';
 /** How likely this fighter is to call the player out, from 0 to 1. */
 export function calloutLikelihood(save: SaveGame, npc: Fighter, player: Fighter): number {
   if (npc.id === player.id || npc.retired) return 0;
+  const npcOrg = npc.circuit ? npc.circuit.replace(':amateur', '') : 'ufc';
+  const playerOrg = player.circuit ? player.circuit.replace(':amateur', '') : 'ufc';
+  if (npcOrg !== playerOrg) return 0;
   if (npc.divisionId !== player.divisionId) {
     // Only a title picture or an existing rivalry crosses divisions.
     const rel = getRelationship(save, npc.id, player.id);
@@ -92,8 +96,8 @@ export function toneFor(save: SaveGame, npc: Fighter, playerId: FighterId, rng: 
  * Gives NPC fighters a chance to call the player out. At most one per pass, and never more
  * than one open at a time.
  */
-export function runNpcCallouts(save: SaveGame, rng: Rng): string[] {
-  const playerId = save.player.fighterId;
+export function runNpcCallouts(save: SaveGame, rng: Rng, targetFighterId?: FighterId): string[] {
+  const playerId = targetFighterId ?? save.player.fighterId;
   if (!playerId) return [];
   const player = save.fighters[playerId];
   if (!player || player.retired) return [];
@@ -135,6 +139,7 @@ export function runNpcCallouts(save: SaveGame, rng: Rng): string[] {
       { key: 'callout-ignore', label: 'Say nothing', hint: 'Gives them nothing to work with.' },
     ],
     linkedFighterId: pick.f.id,
+    recipientFighterId: playerId,
   });
   message.linkedCalloutId = callout.id;
   message.decisionKey = `npc-callout|${playerId}`;
@@ -238,8 +243,7 @@ export function moveDesire(save: SaveGame, f: Fighter): { up: number; down: numb
  */
 export function runNpcWeightClassMoves(save: SaveGame, rng: Rng): NpcMoveDecision[] {
   const moves: NpcMoveDecision[] = [];
-  const playerId = save.player.fighterId;
-  const roster = mainRosterFighters(save).filter((f) => !f.retired && f.id !== playerId);
+  const roster = mainRosterFighters(save).filter((f) => !f.retired && !isPlayerFighter(save, f.id));
   // At most one move a week across the entire roster.
   if (!rng.chance(0.35)) return moves;
 

@@ -10,6 +10,7 @@ import { getRelationship, relationshipState } from './relationships';
 import { existingTitleBout, titleShotEligibility, type TitleBlocker } from './title-eligibility';
 import { fightCloseness } from './title-logic';
 import { meetingsBetween } from './indexes';
+import { isPlayerFighter } from './player-roster';
 
 /**
  * Persistent matchmaking interest.
@@ -49,7 +50,8 @@ export type MatchupBlocker =
   | 'target-unavailable'
   | 'move-not-completed'
   | 'not-earned'
-  | 'rematch-not-earned';
+  | 'rematch-not-earned'
+  | 'different-organizations';
 
 export const MATCHUP_BLOCKER_TEXT: Record<MatchupBlocker, string> = {
   'target-booked': 'They are already booked for another fight. The matchup can be revisited afterwards.',
@@ -64,6 +66,7 @@ export const MATCHUP_BLOCKER_TEXT: Record<MatchupBlocker, string> = {
   'move-not-completed': 'Your weight class move has not been completed yet.',
   'not-earned': 'The promotion will not make this fight yet. The step up has not been earned on results.',
   'rematch-not-earned': 'The last meeting was not close enough to run back this soon.',
+  'different-organizations': 'You are signed to different organizations right now.',
 };
 
 /**
@@ -242,6 +245,9 @@ export function evaluateInterest(save: SaveGame, interest: MatchupInterest): Mat
   if (target.nextBoutId) blockers.push('target-booked');
   if (caller.nextBoutId) blockers.push('caller-booked');
   if (caller.divisionId !== target.divisionId) blockers.push('different-divisions');
+  const callerOrg = caller.circuit ? caller.circuit.replace(':amateur', '') : 'ufc';
+  const targetOrg = target.circuit ? target.circuit.replace(':amateur', '') : 'ufc';
+  if (callerOrg !== targetOrg) blockers.push('different-organizations');
 
   // A championship bout already scheduled in the division outranks an ordinary matchup
   // between two fighters who are not in it.
@@ -359,7 +365,7 @@ export function interestReason(save: SaveGame, interest: MatchupInterest, viewer
   const callerName = save.fighters[interest.callerId]?.name ?? 'the caller';
   const targetName = save.fighters[interest.targetId]?.name ?? 'the opponent';
   const isSide = viewerId !== null && (viewerId === interest.callerId || viewerId === interest.targetId);
-  const secondPerson = isSide && viewerId === save.player.fighterId;
+  const secondPerson = isSide && viewerId !== null && isPlayerFighter(save, viewerId);
   if (!secondPerson) {
     switch (interest.source) {
       case 'callout':

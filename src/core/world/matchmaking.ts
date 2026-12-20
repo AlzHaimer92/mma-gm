@@ -22,6 +22,7 @@ import { purseForBout } from './economy';
 import { VENUE_CITIES, type VenueCity } from './venues';
 import { NAME_BANKS } from '../data/names';
 import { fightNightName, numberedEventName } from '../config/branding';
+import { getPlayerFighterIds, isPlayerFighter as isControlledFighter } from './player-roster';
 
 /**
  * Event generation and matchmaking.
@@ -799,8 +800,7 @@ export function findBestOpponent(
   const idle = fighter.lastFightDate ? daysBetween(fighter.lastFightDate, event.date) : 999;
   const topContender = myRank !== null && myRank <= M.gate.topContenderRank;
   const holdOut = topContender && idle < M.gate.topContenderWaitDays;
-  // Who the reason line is written for: the player when they are in the pairing, otherwise nobody.
-  const playerId = save.player.fighterId;
+  // Who the reason line is written for: the controlled fighter when in the pairing, otherwise nobody.
   for (const opp of pool) {
     const c = scoreCandidate(save, fighter, opp, event, rng);
     if (!c) continue;
@@ -835,7 +835,8 @@ export function findBestOpponent(
       if (interest && interest.eligibility === 'eligible' && !structural) {
         c.interest = interest;
         c.kind = interest.source === 'callout' ? 'callout' : interest.source === 'rivalry' ? 'rivalry' : c.kind;
-        c.reason = interestReason(save, interest, fighter.id === playerId || opp.id === playerId ? playerId : null);
+        const viewerId = isControlledFighter(save, fighter.id) ? fighter.id : isControlledFighter(save, opp.id) ? opp.id : null;
+        c.reason = interestReason(save, interest, viewerId);
       } else if (interest && interest.eligibility === 'eligible') {
         c.interest = interest;
       } else if (c.kind === 'divisional-filler' || c.kind === 'ranked-matchup') {
@@ -989,18 +990,16 @@ export function bookEvent(save: SaveGame, event: FightCardEvent, rng: Rng): Book
   // The player is not one name in four hundred. A fighter the player controls who has been waiting
   // goes to the front of the queue, so a career is not left idle for months while the same
   // matchmaker books everybody else. The usual gates still decide who they fight.
-  const playerId = save.player.fighterId;
-  const playerSeed = playerId ? seeds.findIndex((f) => f.id === playerId) : -1;
-  if (playerSeed > 0) {
-    const me = seeds[playerSeed];
-    const idle = me.lastFightDate ? daysBetween(me.lastFightDate, event.date) : 999;
-    // A player who volunteered for short notice work is first in line for a late slot on a card
-    // close to the date. That is what the volunteer button promises. The player is never assigned
-    // as a withdrawal replacement (every fight they take is an offer), so this is where it counts.
-    const volunteered = Boolean(me.volunteeredShortNoticeUntil && me.volunteeredShortNoticeUntil >= save.date) && daysBetween(save.date, event.date) <= 30;
-    if (idle >= 70 || volunteered) {
-      seeds.splice(playerSeed, 1);
-      seeds.unshift(me);
+  for (const playerId of getPlayerFighterIds(save)) {
+    const playerSeed = seeds.findIndex((f) => f.id === playerId);
+    if (playerSeed > 0) {
+      const me = seeds[playerSeed];
+      const idle = me.lastFightDate ? daysBetween(me.lastFightDate, event.date) : 999;
+      const volunteered = Boolean(me.volunteeredShortNoticeUntil && me.volunteeredShortNoticeUntil >= save.date) && daysBetween(save.date, event.date) <= 30;
+      if (idle >= 70 || volunteered) {
+        seeds.splice(playerSeed, 1);
+        seeds.unshift(me);
+      }
     }
   }
 
@@ -1028,7 +1027,7 @@ export function bookEvent(save: SaveGame, event: FightCardEvent, rng: Rng): Book
     // A reserved contender is not an opponent for filler either.
     for (const id of reservedContenders) ineligibleChampions.add(id);
 
-    const isPlayerFighter = save.player.fighterId === fighter.id;
+    const isPlayerFighter = isControlledFighter(save, fighter.id);
     const candidate = findBestOpponent(
       save,
       fighter,
@@ -1214,7 +1213,7 @@ export function findReplacement(
     if (f.id === remainingId || f.id === withdrawingId) return false;
     // The player is never assigned a bout. Every fight they take arrives as an offer they
     // can accept, negotiate or turn down, including short notice work.
-    if (f.id === save.player.fighterId) return false;
+    if (isControlledFighter(save, f.id)) return false;
     // The cheap checks run first, so only a plausible candidate pays for the full availability
     // question. None of them draws from the rng, so the order changes nothing but the cost.
     if (f.divisionId !== bout.divisionId) {
@@ -1311,7 +1310,7 @@ export function findTitleReplacement(save: SaveGame, bout: Bout, withdrawingId: 
     (f) => {
       if (f.id === remainingId || f.id === withdrawingId) return false;
       // The player is offered fights, never assigned one.
-      if (f.id === save.player.fighterId) return false;
+      if (isControlledFighter(save, f.id)) return false;
       if (f.lastFightDate && daysBetween(f.lastFightDate, bout.date) < REPLACEMENT_MIN_TURNAROUND_DAYS) return false;
       return !offerBlockReason(save, f, {
         eventDate: bout.date,

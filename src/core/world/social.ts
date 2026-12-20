@@ -618,9 +618,97 @@ const RISK_TEXT: Partial<Record<SocialTone, string>> = {
   evasive: 'Reporters notice when a question is dodged.',
 };
 
+const CONTEXT_OPENERS: Partial<Record<SocialContext, Partial<Record<SocialTone, string[]>>>> = {
+  'after-win': {
+    confident: ['I told you what would happen once the cage door shut.', 'That was the performance we trained for all camp.'],
+    humble: ['I am just glad the work showed up on fight night.', 'Still plenty to tighten up before the next one.'],
+    respectful: ['Credit to a tough opponent who made me earn every minute.', 'Always appreciate sharing the cage with a competitor.'],
+    promotional: ['If you liked that finish, wait until you see what is next.', 'Keep watching. We are just getting started.'],
+    emotional: ['That win carried months of sacrifice with it.', 'My team and family felt every second of that walk.'],
+    aggressive: ['That is what happens when people doubt my level.', 'Line up the next name and we will do it again.'],
+    calm: ['Good result, now it is back to film and fundamentals.', 'Enjoyed the night, already thinking about the next camp.'],
+  },
+  'after-loss': {
+    honest: ['No excuses. I came up short and I own every minute of it.', 'I fell short on the night and the tape will tell us why.'],
+    emotional: ['That one stings more than I can put into words.', 'Hurts to let down the people who put everything into this camp.'],
+    dismissive: ['People talk loud after one night. I know who I am.', 'Everyone has opinions from the couch.'],
+    confident: ['A setback does not erase what I can do. I will be back sharper.', 'I know the adjustments and I will prove it next time out.'],
+    calm: ['We took the lesson on the chin and we rebuild from Monday.', 'Losses happen at this level. Time to get back to work.'],
+  },
+  callout: {
+    aggressive: ['Be careful what you ask for when you put my name in your mouth.', 'Sign the bout agreement and we can settle that talk fast.'],
+    dismissive: ['Everybody drops my name when they want headlines.', 'You do not get a fight just by posting about me.'],
+    funny: ['Glad to see I am still living rent free in your timeline.', 'Send the link to that post to the matchmakers too.'],
+    confident: ['Say my name to the office, not just the camera.', 'If that fight gets offered, I will be ready on the date.'],
+    diplomatic: ['If the matchmakers think it makes sense, my team will listen.', 'Let the rankings and the office decide what is next.'],
+  },
+  insult: {
+    aggressive: ['Keep that exact energy when the doors lock.', 'Easy to type from behind a screen. Save it for fight night.'],
+    controversial: ['Funny hearing that from someone whose last camp had more excuses than rounds.', 'Half the roster talks tough until the contract arrives.'],
+    dismissive: ['Not giving that the reaction you are fishing for.', 'Cute line. Still does not win you rounds.'],
+    funny: ['Must be a slow week in camp if you are writing material about me.', 'Hope the wrestling improves faster than the jokes.'],
+    humble: ['I will let the work inside the cage do the answering.', 'No need to trade insults online.'],
+    calm: ['Noise does not bother me. I focus on the fight in front of me.', 'Heard it. Does not change how I prepare.'],
+  },
+  compliment: {
+    respectful: ['Appreciate that coming from someone who knows what this takes.', 'Always respect good energy in a tough sport.'],
+    humble: ['Kind words. I still feel like I have a lot left to prove.', 'Thanks, just trying to keep getting better every camp.'],
+    confident: ['I know what I bring in there, and glad others see it too.', 'Respect appreciated. The standard stays the same.'],
+    honest: ['Nice to hear some honest perspective instead of the usual noise.', 'Means a lot. Everyone here is grinding for the same goal.'],
+    funny: ['Appreciate it. Still not going to go easy if we ever meet in there.', 'Trying to keep the compliments coming with the performances.'],
+  },
+  'training-footage': {
+    respectful: ['Looks like solid work in that clip. Good camp to both sides.', 'Sharp rounds. Expecting the best version on fight night.'],
+    confident: ['A highlight clip does not change what happens over three or five rounds.', 'Nice pad work. Fight night feels very different.'],
+    dismissive: ['Clips are easy to edit. Live rounds tell the truth.', 'Show me that when someone hits back.'],
+    funny: ['Good lighting on that montage. See you at the weigh-ins.', 'Hope they saved some gas for the actual fight.'],
+    technical: ['Notice how the hips sit back on that exchange. We already have a read on it.', 'Good speed on the entries, though the recovery line stays open.'],
+    calm: ['Every fighter looks sharp in camp clips. We stick to our plan.', 'Quiet work matters more than what goes online.'],
+  },
+  'weight-concern': {
+    confident: ['Scale will be on point like always. Zero concern on my end.', 'Weight is right on schedule.'],
+    honest: ['Making weight is never comfortable, but we are right where we planned to be.', 'It takes discipline every single day, and my team tracks every ounce.'],
+    dismissive: ['People panic over a ten-second clip every fight week.', 'Save the worry until I miss a mark.'],
+    funny: ['Good to know everyone is suddenly my nutritionist this week.', 'Eating fine, cutting fine, fighting fine.'],
+  },
+  'injury-rumor': {
+    honest: ['Every camp has bumps and bruises. I am healthy and fighting on schedule.', 'Nothing to hide here. Ready to make the walk.'],
+    evasive: ['I do not discuss camp details with reporters before fight night.', 'My team handles medical updates, not Twitter.'],
+    dismissive: ['Anonymous sources love inventing stories during fight week.', 'Fake drama. See you on the card.'],
+    confident: ['No rumor slows me down. I will be in the cage on time.', 'Two sources are guessing. I am focused on winning.'],
+  },
+  'judging-debate': {
+    honest: ['When it goes to the scorecards you always leave room for debate. That is on me to finish.', 'Close rounds get read differently by different eyes.'],
+    technical: ['Control time only means so much without damage. Look at the significant exchanges round by round.', 'Judge the cleaner shots and ring pressure, not just the final minute.'],
+    dismissive: ['Re-litigating old scorecards does not change the official record.', 'The judges scored it and I have moved on.'],
+    controversial: ['Some judges watch a completely different fight than everyone sitting cageside.', 'The scoring criteria need real consistency across cards.'],
+  },
+  'promotion-request': {
+    promotional: ['Happy to push the card. This matchup deserves every eye on it.', 'Lock in the date and share the clip. Let us build it properly.'],
+    confident: ['People tune in to see real fights, and I will deliver on the night.', 'Put me under the lights and the performance sells itself.'],
+    funny: ['Only if the poster gets my good side this time.', 'Consider it posted. Save me a bonus check.'],
+    diplomatic: ['Glad to help promote the event alongside my team.', 'All about building the card for the fans.'],
+    humble: ['Thankful for the platform and happy to do my part for the event.', 'Always appreciate the push from the promotion.'],
+  },
+  'sponsor-request': {
+    promotional: ['Happy to give a shoutout to partners who back this camp.', 'Post is up. Appreciate the support behind the scenes.'],
+    diplomatic: ['Glad we could knock that out quickly during a busy camp.', 'Professional partnership works both ways.'],
+    funny: ['Check clears and the shoutout practically writes itself.', 'Keep the gear coming and I will keep wearing it.'],
+    honest: ['I only post about brands I actually use in training.', 'Fair deal for a straightforward post.'],
+  },
+  'rematch-request': {
+    dismissive: ['Already answered that question in the cage. Time to move forward.', 'I am looking ahead in the division, not backwards.'],
+    respectful: ['I respect the drive to get one back. If it makes sense later, we can talk.', 'We had a real battle the first time. Nothing against running it back someday.'],
+    confident: ['Run it back and the result only gets cleaner the second time.', 'You had your shot. Earn the next one and I will be waiting.'],
+    funny: ['Maybe wait until you forget how the first one ended.', 'Change camps all you want, the habits still show up in round two.'],
+  },
+};
+
 function composeReply(tone: SocialTone, ctx: GenerationContext, template: Template): SocialReply {
   const subject = subjectOf(template, ctx);
-  const opener = OPENERS[tone].length > 0 ? fill(ctx.rng.pick(OPENERS[tone]), ctx, subject) : '';
+  const contextBank = CONTEXT_OPENERS[template.context]?.[tone];
+  const openerPool = contextBank && contextBank.length > 0 ? contextBank : OPENERS[tone];
+  const opener = openerPool.length > 0 ? fill(ctx.rng.pick(openerPool), ctx, subject) : '';
   const closer = CLOSERS[tone].length > 0 ? fill(ctx.rng.pick(CLOSERS[tone]), ctx, subject) : '';
   const text = tone === 'silent' ? 'No reply.' : [opener, closer].filter(Boolean).join(' ');
   const base = template.baseEffects ?? {};
