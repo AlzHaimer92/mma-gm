@@ -1,6 +1,7 @@
 import { CALIBRATION as C } from '../config/calibration';
 import { clamp } from '../rng';
 import { GROUND_VALUE, opponentOf, totalLegDamage, type FightState, type SideState } from './state';
+import { styleMatchupEdge } from '../config/attributes';
 
 /**
  * Contested domains. Each blends the six ratings differently. This blend is the only
@@ -154,7 +155,87 @@ function positionModifier(st: FightState, side: SideState, domain: Domain): numb
  * Deliberately capped so a veteran never outclasses a better fighter on this alone.
  */
 function composureModifier(side: SideState): number {
-  return side.composure;
+  const subComp = side.sub ? (side.sub.composure - 60) * 0.035 : 0;
+  return side.composure + clamp(subComp, -1.6, 1.6);
+}
+
+/**
+ * Subtle, centered situational modifiers from the 14 detailed attributes.
+ * Centered relative to the fighter's own core rating baseline so net fight balance
+ * and finish rates remain stable while specialists show real strengths and holes.
+ */
+function subAttributeModifier(st: FightState, side: SideState, domain: Domain): number {
+  const sub = side.sub;
+  if (!sub) return 0;
+  const b = side.base;
+  const pos = st.position;
+  let edge = 0;
+
+  switch (domain) {
+    case 'strike-offense':
+      edge = (sub.speed - b.striking) * 0.06 + (sub.accuracy - b.striking) * 0.08 + (sub.timing - b.striking) * 0.05 + (sub.footwork - b.striking) * 0.04;
+      break;
+    case 'strike-defense':
+      edge = (sub.reaction - b.striking) * 0.08 + (sub.footwork - b.striking) * 0.06 + (sub.balance - b.durability) * 0.04;
+      break;
+    case 'power':
+      edge = (sub.power - b.striking) * 0.14;
+      break;
+    case 'takedown-offense':
+      edge = (sub.timing - b.wrestling) * 0.08 + (sub.speed - b.wrestling) * 0.05 + (sub.balance - b.wrestling) * 0.05;
+      break;
+    case 'takedown-defense':
+      edge = (sub.takedownDefense - b.wrestling) * 0.14 + (sub.balance - b.wrestling) * 0.06 + (sub.reaction - b.wrestling) * 0.03;
+      break;
+    case 'clinch':
+      edge = (sub.clinchControl - b.wrestling) * 0.14 + (sub.balance - b.wrestling) * 0.05;
+      break;
+    case 'ground-offense': {
+      const onTop = pos.zone === 'ground' && pos.controller === side.idx;
+      edge = onTop
+        ? (sub.topControl - b.grappling) * 0.14
+        : (sub.bottomGame - b.grappling) * 0.14;
+      break;
+    }
+    case 'ground-defense': {
+      const onTop = pos.zone === 'ground' && pos.controller === side.idx;
+      edge = onTop
+        ? (sub.topControl - b.grappling) * 0.10 + (sub.balance - b.grappling) * 0.04
+        : (sub.bottomGame - b.grappling) * 0.12 + (sub.composure - b.durability) * 0.03;
+      break;
+    }
+    case 'submission-offense': {
+      const onTop = pos.zone === 'ground' && pos.controller === side.idx;
+      edge = onTop
+        ? (sub.topControl - b.submissions) * 0.06 + (sub.timing - b.submissions) * 0.04
+        : (sub.bottomGame - b.submissions) * 0.08 + (sub.timing - b.submissions) * 0.04;
+      break;
+    }
+    case 'submission-defense':
+      // Never grants immunity: capped gently so strong technicians still threaten finishes.
+      edge = (sub.submissionDefense - b.submissions) * 0.12 + (sub.composure - b.durability) * 0.04;
+      break;
+    case 'scramble':
+      edge = (sub.balance - b.wrestling) * 0.08 + (sub.reaction - b.grappling) * 0.05 + (sub.speed - b.cardio) * 0.04;
+      break;
+    case 'recovery':
+      edge = (sub.composure - b.cardio) * 0.06;
+      break;
+  }
+
+  return clamp(edge * 0.40, -2.0, 2.0);
+}
+
+/** Gentle style matchup interaction modifier derived from real fighting styles and sub-attributes. */
+function matchupModifier(st: FightState, side: SideState, domain: Domain): number {
+  const opp = opponentOf(st, side);
+  if (!side.styleKey || !opp.styleKey || !side.sub || !opp.sub) return 0;
+  const edge = styleMatchupEdge(side.styleKey, opp.styleKey, side.sub, opp.sub);
+  if (domain === 'strike-offense') return edge.strikingEdge * 12;
+  if (domain === 'takedown-offense') return edge.takedownEdge * 12;
+  if (domain === 'clinch') return edge.clinchEdge * 12;
+  if (domain === 'ground-offense' || domain === 'submission-offense') return edge.groundEdge * 12;
+  return 0;
 }
 
 export interface EffectiveOptions {
@@ -192,6 +273,8 @@ export function effective(st: FightState, side: SideState, domain: Domain, opts:
     exp +
     side.nightForm +
     composureModifier(side) +
+    subAttributeModifier(st, side, domain) +
+    matchupModifier(st, side, domain) +
     phys +
     posMod +
     (opts.bonus ?? 0) -

@@ -35,7 +35,8 @@ export type IncomeKind =
    * money came from, and never counted as earnings: it is not added to the career total or the
    * income breakdown, so it cannot buy the millionaire achievement or inflate the earnings tab.
    */
-  | 'opening-balance';
+  | 'opening-balance'
+  | 'asset-sale';
 
 export type ExpenseKind =
   | 'manager-commission'
@@ -70,6 +71,7 @@ export const INCOME_LABEL: Record<IncomeKind, string> = {
   'signing-bonus': 'Signing bonus',
   'forfeit-received': 'Opponent purse forfeit',
   'opening-balance': 'Opening balance',
+  'asset-sale': 'Asset sale',
 };
 
 export const EXPENSE_LABEL: Record<ExpenseKind, string> = {
@@ -759,9 +761,16 @@ export function monthlyExpensesFor(save: SaveGame, fighter: Fighter): { kind: Ex
   const circuitScale = !fighter.circuit ? 1 : fighter.circuit.endsWith(':am') ? 0.15 : 0.45;
   const lifestyleTier = clamp(earnings / 900000, 0.25, 4) * circuitScale;
   const gym = fighter.gymId ? save.gyms[fighter.gymId] : null;
+  const housingAmount = fighter.housing
+    ? fighter.housing.monthlyRent + fighter.housing.monthlyUpkeep
+    : Math.round(1400 * lifestyleTier);
+  const carUpkeep = (fighter.cars ?? []).reduce(
+    (sum, car) => sum + car.monthlyFuel + car.monthlyInsurance + Math.round(car.yearlyService / 12),
+    0
+  );
   const out: { kind: ExpenseKind; amount: number }[] = [
-    { kind: 'housing', amount: Math.round(1400 * lifestyleTier) },
-    { kind: 'lifestyle', amount: Math.round(900 * lifestyleTier) },
+    { kind: 'housing', amount: housingAmount },
+    { kind: 'lifestyle', amount: Math.round(900 * lifestyleTier) + carUpkeep },
     // The base scales with the stage like everything else here. A flat five hundred a month was
     // most of an amateur's outgoings, for a teenager eating at the family table.
     { kind: 'nutrition', amount: Math.round(500 * circuitScale + 300 * lifestyleTier) },

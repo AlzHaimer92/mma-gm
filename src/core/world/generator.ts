@@ -17,6 +17,7 @@ import {
   type StyleLabel,
   type Tendencies,
 } from '../types/fighter';
+import { deriveMovementStyle, deriveSubAttributes } from '../config/attributes';
 
 export function pickNameBank(rng: Rng): NameBank {
   return rng.weighted(NAME_BANKS, (b) => b.weight);
@@ -302,6 +303,8 @@ export function generateFighter(rng: Rng, opts: GenerateFighterOptions): Fighter
   shell.fame = generateFame(rng, shell);
   shell.social = generateSocial(rng, shell);
   shell.publicLabels = [];
+  shell.subAttributes = deriveSubAttributes(shell);
+  shell.movementStyle = deriveMovementStyle(shell);
   // Longevity, build and age are all known by now, so the starting walking weight can be
   // held to what this particular fighter can actually cut.
   clampWalkingWeight(shell, opts.today);

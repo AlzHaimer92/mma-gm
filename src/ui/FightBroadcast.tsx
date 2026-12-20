@@ -24,6 +24,10 @@ export interface Corner {
   name: string;
   lastName: string;
   record: string;
+  coachQuality?: number;
+  coachSpecialty?: string | null;
+  fightIq?: number;
+  composure?: number;
 }
 
 /** The headline word for each way a fight can end, as a broadcast would put it on screen. */
@@ -302,20 +306,35 @@ export function BetweenRounds({
 
   const corner = (side: 'a' | 'b', mine: RoundStatLine, theirs: RoundStatLine) => {
     const id = side === 'a' ? result.fighterAId : result.fighterBId;
+    const oppId = side === 'a' ? result.fighterBId : result.fighterAId;
+    const myFighter = side === 'a' ? a : b;
     const won = read?.leader === side;
     const lost = read?.leader !== null && read?.leader !== undefined && read.leader !== side;
+    const roundEvents = events.filter((e) => e.round === round);
+    const oppKicks = roundEvents.filter((e) => e.actorId === oppId && e.action.kind === 'strike' && String(e.action.name).includes('kick')).length;
+    const oppMisses = roundEvents.filter((e) => e.actorId === oppId && (e.result === 'missed' || e.result === 'slipped')).length;
+    const coachQuality = myFighter.coachQuality ?? 62;
     return cornerAdvice(
       {
         round,
         mine,
         theirs,
         stamina: side === 'a' ? r?.staminaEndA : r?.staminaEndB,
+        oppStaminaEnd: side === 'a' ? r?.staminaEndB : r?.staminaEndA,
         wasHurt: hurtInRound(events, round, id),
         headDamageTaken: damageTaken(events, round, id, 'head'),
         legDamage: damageTaken(events, round, id, 'legs'),
         read: won ? 'won' : lost ? 'lost' : 'even',
         standing: side === 'a' ? tallyA - tallyB : tallyB - tallyA,
         finalRoundNext: finalNext,
+        coachQuality,
+        coachSpecialty: myFighter.coachSpecialty ?? null,
+        fighterFightIq: myFighter.fightIq ?? 60,
+        fighterComposure: myFighter.composure ?? 60,
+        oppDroppedHandsAfterKicks: oppKicks >= 5 && mine.sigStrikesLanded >= 10,
+        oppWeakTdDefense: mine.takedownsAttempted >= 2 && mine.takedownsLanded >= 1,
+        oppOpenToCounters: oppMisses >= 6,
+        oppGivingGroundSpace: theirs.controlSeconds > 60 && theirs.controlSeconds < 120 && mine.submissionAttempts >= 1,
       },
       result.seed,
       side

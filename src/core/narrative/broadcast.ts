@@ -146,6 +146,17 @@ export interface CornerInput {
   /** Rounds won minus rounds lost on the unofficial reads so far. */
   standing: number;
   finalRoundNext: boolean;
+  /** Optional coach and fighter context for sharper tactical corner reads. */
+  coachQuality?: number;
+  coachSpecialty?: string | null;
+  fighterFightIq?: number;
+  fighterComposure?: number;
+  oppStaminaEnd?: number;
+  /** Specific mistake signals observed in the round just ended. */
+  oppDroppedHandsAfterKicks?: boolean;
+  oppWeakTdDefense?: boolean;
+  oppOpenToCounters?: boolean;
+  oppGivingGroundSpace?: boolean;
 }
 
 const CORNER = {
@@ -197,21 +208,51 @@ const CORNER = {
     'Coin flip on the cards. Be busier, let the judges see it.',
     'Even round. Find your rhythm and get your shots off first.',
   ],
+  oppDroppedHands: [
+    'They are dropping their hands right after every kick. Catch them coming back with the cross.',
+    'Watch the reset after their kick: the chin sits high for a split second. Time the counter hook.',
+  ],
+  oppWeakTdd: [
+    'Their hips are staying tall on entries. Feint the jab, change levels, and run straight through the shot.',
+    'They are not defending the single leg cleanly. Chain off the first touch and put them on the fence.',
+  ],
+  oppOpenCounters: [
+    'They are lunging with straight shots and overextending. Slip offline and fire back immediately.',
+    'Stay compact in the pocket and wait for their second punch: they leave the lead side wide open.',
+  ],
+  oppGroundSpace: [
+    'They are giving you space on the mat. Frame early, get your hips out, and attack sweeps or stand up.',
+    'Do not stay flat. They are leaving room between the elbow and hip, use it to recover guard.',
+  ],
+  oppFading: [
+    'Look at their breathing, they are slowing down fast. Touch the body and keep steady forward pressure.',
+    'They are emptying out. Smart pace, make them work every time they step back.',
+  ],
 };
 
 /**
  * What a corner tells its fighter between rounds, built from that fighter's round.
  *
  * The first thing that is true wins: getting hurt outranks being tired, which outranks the
- * tactical problem, which outranks the scorecard. A corner whose fighter was just dropped does not
- * talk about volume.
+ * tactical problem, which outranks sharp opponent-mistake reads (scaled by coach skill and
+ * fighter fight IQ/composure), which outranks the scorecard.
  */
 export function cornerAdvice(input: CornerInput, seed: number, sideKey: string): string {
+  const coachSkill = input.coachQuality ?? 60;
+  const iq = input.fighterFightIq ?? 60;
+  const canSpotDetail = coachSkill >= 55 || iq >= 68;
+
   let bank: readonly string[];
   if (input.wasHurt || input.headDamageTaken > 45) bank = CORNER.hurt;
   else if (input.stamina !== undefined && input.stamina < 40) bank = CORNER.tired;
   else if (input.theirs.takedownsLanded >= 2 || input.theirs.controlSeconds > 120) bank = CORNER.takedowns;
   else if (input.theirs.legLanded >= 8 && input.legDamage > 25) bank = CORNER.legs;
+  else if (canSpotDetail && input.oppStaminaEnd !== undefined && input.oppStaminaEnd < 44 && (input.stamina ?? 60) > input.oppStaminaEnd + 10)
+    bank = CORNER.oppFading;
+  else if (canSpotDetail && input.oppDroppedHandsAfterKicks) bank = CORNER.oppDroppedHands;
+  else if (canSpotDetail && input.oppWeakTdDefense) bank = CORNER.oppWeakTdd;
+  else if (canSpotDetail && input.oppOpenToCounters) bank = CORNER.oppOpenCounters;
+  else if (canSpotDetail && input.oppGivingGroundSpace) bank = CORNER.oppGroundSpace;
   else if (input.standing < 0 || input.read === 'lost') bank = input.finalRoundNext || input.standing < -1 ? CORNER.behindLate : CORNER.behind;
   else if (input.read === 'won')
     bank = input.finalRoundNext ? CORNER.aheadLate : input.mine.controlSeconds > 90 || input.mine.takedownsLanded >= 2 ? CORNER.aheadGrappling : CORNER.ahead;

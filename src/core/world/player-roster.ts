@@ -8,6 +8,7 @@ import { clamp, Rng } from '../rng';
 import { potConfidenceFor } from './development';
 import { generateContract } from './economy';
 import { moveFighterToGym } from './gyms';
+import { resolveStartingGymId } from '../data/starting-gyms';
 import { addInboxMessage } from './inbox';
 import { updatePot } from './pot';
 import {
@@ -134,7 +135,8 @@ export function addSecondPlayerFighter(
     id = `player-f${seq}`;
   }
 
-  const chosenGymId = opts.gymId ?? fighter.gymId ?? null;
+  const rawGymChoice = opts.gymId ?? fighter.gymId ?? null;
+  const chosenGymId = resolveStartingGymId(save, rawGymChoice);
   const copy: Fighter = {
     ...fighter,
     id,
@@ -144,10 +146,19 @@ export function addSecondPlayerFighter(
     gymId: chosenGymId && save.gyms[chosenGymId] ? chosenGymId : null,
     gymJoinedOn: chosenGymId && save.gyms[chosenGymId] ? save.date : null,
     personalCoach: fighter.personalCoach ?? null,
+    fightingBackground: fighter.fightingBackground ?? null,
+    signatureTechniques: fighter.signatureTechniques ? [...fighter.signatureTechniques] : [],
+    mood: fighter.mood ? { ...fighter.mood } : null,
+    personality: fighter.personality
+      ? { ...fighter.personality, traits: [...fighter.personality.traits] }
+      : undefined,
+    residenceCountry: fighter.residenceCountry ?? fighter.country,
     record: { ...fighter.record },
     ufcRecord: { ...fighter.ufcRecord },
     methods: { ...fighter.methods },
     ratings: { ...fighter.ratings },
+    subAttributes: fighter.subAttributes ? { ...fighter.subAttributes } : undefined,
+    movementStyle: fighter.movementStyle,
     eligibleDivisions: [...fighter.eligibleDivisions],
     wear: { ...fighter.wear },
     development: { ...fighter.development },

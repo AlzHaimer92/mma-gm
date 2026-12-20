@@ -7,6 +7,14 @@ import { BUILDS } from '@core/config/builds';
 import { ageOn, daysBetween, formatDate, formatHeight, formatMoney, formatNumber, toDayNumber } from '@core/types/common';
 import { METHOD_LABEL, type FightResult } from '@core/types/fight';
 import { ovrDisplayed, RATING_KEYS, RATING_LONG_LABEL } from '@core/types/fighter';
+import {
+  deriveMovementStyle,
+  ensureSubAttributes,
+  MOVEMENT_STYLE_META,
+  SUB_ATTRIBUTE_DESC,
+  SUB_ATTRIBUTE_GROUPS,
+  SUB_ATTRIBUTE_LABEL,
+} from '@core/config/attributes';
 import { healthReport } from '@core/world/health';
 import { deriveFighterStatus, FIGHTER_STATUS_LABEL, statusTone } from '@core/world/status';
 import { estimateRatings, scoutingReport } from '@core/world/scouting';
@@ -121,7 +129,10 @@ export function FighterPage() {
   const age = ageOn(fighter.birthDate, save.date) ?? fighter.ageAtSnapshot;
   const gym = fighter.gymId ? save.gyms[fighter.gymId] : null;
   const contract = fighter.contractId ? save.contracts[fighter.contractId] : null;
-  const isMine = save.player.fighterId === fighter.id || (save.player.gymId !== null && fighter.gymId === save.player.gymId);
+  const isMine =
+    save.player.fighterId === fighter.id ||
+    Boolean(save.player.fighterIds?.includes(fighter.id)) ||
+    (save.player.gymId !== null && fighter.gymId === save.player.gymId);
   const results: FightResult[] = fighter.boutIds
     .map((id) => save.history.results[id])
     .filter(Boolean)
@@ -225,10 +236,44 @@ export function FighterPage() {
               </tbody>
             </table>
             <p className="small faint mt">
-              Ovr is the plain mean of the six ratings. Pot is a projection of peak Ovr, not a seventh skill. Longevity
-              is not part of Ovr.
+              Core six ratings stay separate from the 14 detailed attributes. Ovr uses style-weighted calculation across all 20 attributes. Longevity is not part of Ovr.
             </p>
             {!est.exact && <p className="small dim">{scout.headline}</p>}
+          </Panel>
+
+          <Panel title="Detailed Attributes (14)">
+            {(() => {
+              const subs = ensureSubAttributes(fighter);
+              return (
+                <>
+                  {SUB_ATTRIBUTE_GROUPS.map((group) => (
+                    <div key={group.key} style={{ marginBottom: 8 }}>
+                      <div className="small" style={{ fontWeight: 600, marginBottom: 3 }}>
+                        {group.label}
+                      </div>
+                      <table>
+                        <tbody>
+                          {group.keys.map((k) => (
+                            <tr key={k} title={SUB_ATTRIBUTE_DESC[k]}>
+                              <td>{SUB_ATTRIBUTE_LABEL[k]}</td>
+                              <td style={{ width: 64 }}>
+                                <Bar value={subs[k]} />
+                              </td>
+                              <td className="num">
+                                <Rating value={subs[k]} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                  <p className="small faint">
+                    Detailed attributes shape execution, timing, defense, and tactical reads inside the simulation. Scale: 0 to 90.
+                  </p>
+                </>
+              );
+            })()}
           </Panel>
 
           <Panel title="Profile">
@@ -289,11 +334,14 @@ export function FighterPage() {
             {(() => {
               const profile = deriveFighterProfile(fighter);
               const sw = deriveStrengthsWeaknesses(fighter);
+              const moveStyle = fighter.movementStyle ?? deriveMovementStyle(fighter);
+              const moveMeta = MOVEMENT_STYLE_META[moveStyle];
               return (
                 <>
-                  <div className="row mb">
+                  <div className="row mb" style={{ flexWrap: 'wrap', gap: 4 }}>
                     <span className="tag champ">{profile.primary.label}</span>
                     {profile.secondary && <span className="tag">{profile.secondary.label}</span>}
+                    <span className="tag" title={moveMeta.description}>{moveMeta.label}</span>
                     {fighter.styleLabels.map((s) => (
                       <span className="tag" key={s.key}>
                         {s.label}
@@ -301,6 +349,9 @@ export function FighterPage() {
                     ))}
                   </div>
                   <p className="small dim">{profile.summary}</p>
+                  <p className="small faint" style={{ marginTop: 4 }}>
+                    Movement style: <strong>{moveMeta.label}</strong> - {moveMeta.description}
+                  </p>
                   <div className="mt">
                     <div className="small" style={{ fontWeight: 600 }}>Strengths</div>
                     <ul className="small dim" style={{ paddingLeft: 16, margin: '4px 0 8px' }}>

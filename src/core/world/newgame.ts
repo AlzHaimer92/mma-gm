@@ -22,6 +22,17 @@ import { startRegionalCareer } from './regional';
 import { seedManagers, seedOpeningBalance } from './finance';
 import { MIN_REGIONAL_START_AGE } from '../config/regional';
 import { seedFinnishGyms, seedIceCageFighters } from '../data/finnish-data';
+import { ensureGymLocationsAndNickDiazAcademy } from '../data/real-gyms-coaches';
+import { resolveStartingGymId } from '../data/starting-gyms';
+import { BACKGROUND_BY_ID, type FightingBackgroundId } from '../config/backgrounds';
+import type { PersonalityTrait } from '../types/identity';
+import {
+  deriveMovementStyle,
+  deriveSubAttributes,
+  SUB_ATTRIBUTE_KEYS,
+  type MovementStyle,
+  type SubAttributes,
+} from '../config/attributes';
 
 /**
  * New game construction.
@@ -171,6 +182,7 @@ function emptySave(opts: NewGameOptions, snapshot: SnapshotFile): SaveGame {
     callouts: {},
     weightClassPlans: {},
     injuryTreatments: {},
+    postFightInterviews: {},
     counters: { fighter: 0, gym: 0, staff: 0, event: 0, bout: 0, camp: 0, news: 0, message: 0, offer: 0, ppvNumber: 299, fightNightNumber: 83, ledger: 0 },
     pendingDecision: null,
   };
@@ -330,6 +342,7 @@ export function createNewGame(snapshot: SnapshotFile, opts: NewGameOptions): New
     save.staff[s.id] = { ...s };
     save.counters.staff = Math.max(save.counters.staff, Number(s.id.split('-').pop()) || 0);
   }
+  ensureGymLocationsAndNickDiazAcademy(save);
 
   // 2. Copy the official rankings as the starting standings.
   phase('Creating rankings');
@@ -420,12 +433,20 @@ export function createNewGame(snapshot: SnapshotFile, opts: NewGameOptions): New
         save.contracts[contract.id] = contract;
         created.contractId = contract.id;
       }
-      if (!created.gymId) {
+      const resolvedGymId = resolveStartingGymId(save, created.gymId);
+      if (resolvedGymId) {
+        created.gymId = null;
+        moveFighterToGym(save, created.id, resolvedGymId);
+        created.gymJoinedOn = save.date;
+      } else {
+        created.gymId = null;
         const open = Object.values(save.gyms).filter((g) => g.fighterIds.length < g.capacity);
         const local = open.filter((g) => g.country === created.country);
         const gym = rng.weighted(local.length > 0 ? local : open, (g) => g.reputation);
         moveFighterToGym(save, created.id, gym.id);
+        created.gymJoinedOn = save.date;
       }
+      if (!created.residenceCountry) created.residenceCountry = created.country;
       if (opts.regionalPromotionId) startRegionalCareer(save, created, opts.regionalPromotionId, rng);
       if (save.regional) seedIceCageFighters(save, rng, finnishGyms);
       updatePot(save, created);
@@ -509,6 +530,13 @@ export function createNewGame(snapshot: SnapshotFile, opts: NewGameOptions): New
   // than at the copy, because gym affiliation is still being assigned until this point.
   seedRankedProduced(save);
 
+  // Ensure every fighter (including real snapshot fighters) has individualized 14 sub-attributes
+  // and a movement style before the save is handed back.
+  for (const f of Object.values(save.fighters)) {
+    if (!f.subAttributes) f.subAttributes = deriveSubAttributes(f);
+    if (!f.movementStyle) f.movementStyle = deriveMovementStyle(f);
+  }
+
   // The officials roster is part of the world, so it exists from the first day rather than
   // appearing the first time a fight happens to need judges.
   ensureOfficials(save);
@@ -546,6 +574,11 @@ export interface CreateFighterInput {
   presetKey: string;
   allocation: Ratings;
   startingRecord: { wins: number; losses: number };
+  fightingBackground?: FightingBackgroundId | null;
+  personalityTraits?: PersonalityTrait[];
+  signatureTechniques?: string[];
+  subAttributes?: SubAttributes;
+  movementStyle?: MovementStyle;
 }
 
 /**
@@ -635,6 +668,85 @@ export function buildCreatedFighter(input: CreateFighterInput, seed: number, tod
     age: input.age,
   });
 
+  const builtTendencies =
+    input.fightingBackground && BACKGROUND_BY_ID[input.fightingBackground]
+      ? {
+          ...base.tendencies,
+          takedownEntry: clamp(
+            base.tendencies.takedownEntry + (BACKGROUND_BY_ID[input.fightingBackground].tacticalBias.takedownPreference ?? 0) / 100,
+            0.05,
+            0.95
+          ),
+          submissionHunt: clamp(
+            base.tendencies.submissionHunt + (BACKGROUND_BY_ID[input.fightingBackground].tacticalBias.submissionPreference ?? 0) / 100,
+            0.05,
+            0.95
+          ),
+          clinch: clamp(
+            base.tendencies.clinch + (BACKGROUND_BY_ID[input.fightingBackground].tacticalBias.clinchPreference ?? 0) / 100,
+            0.05,
+            0.95
+          ),
+          kicking: clamp(
+            base.tendencies.kicking + (BACKGROUND_BY_ID[input.fightingBackground].tacticalBias.kickPreference ?? 0) / 100,
+            0.05,
+            0.95
+          ),
+          pocket: clamp(
+            base.tendencies.pocket + (BACKGROUND_BY_ID[input.fightingBackground].tacticalBias.boxingPreference ?? 0) / 100,
+            0.05,
+            0.95
+          ),
+          pressure: clamp(
+            base.tendencies.pressure + (BACKGROUND_BY_ID[input.fightingBackground].tacticalBias.pressurePreference ?? 0) / 100,
+            0.05,
+            0.95
+          ),
+          counter: clamp(
+            base.tendencies.counter + (BACKGROUND_BY_ID[input.fightingBackground].tacticalBias.counterPreference ?? 0) / 100,
+            0.05,
+            0.95
+          ),
+          topControl: clamp(
+            base.tendencies.topControl + (BACKGROUND_BY_ID[input.fightingBackground].tacticalBias.cageControlPreference ?? 0) / 100,
+            0.05,
+            0.95
+          ),
+        }
+      : base.tendencies;
+
+  const builtSub: SubAttributes = input.subAttributes
+    ? SUB_ATTRIBUTE_KEYS.reduce((acc, k) => {
+        const raw = input.subAttributes![k];
+        acc[k] = clamp(Math.round(Number.isFinite(raw) ? raw : 50), 0, 90);
+        return acc;
+      }, {} as SubAttributes)
+    : deriveSubAttributes(
+        {
+          id: `${input.firstName}-${input.lastName}-${seed}`,
+          ratings,
+          tendencies: builtTendencies,
+          fightingBackground: input.fightingBackground ?? null,
+          build: input.build,
+          stance: input.stance,
+          ageAtSnapshot: input.age,
+          record: { wins, losses },
+          reachIn: input.reachIn,
+          heightIn: input.heightIn,
+        },
+        seed ^ 0x51a7
+      );
+
+  const builtMoveStyle: MovementStyle =
+    input.movementStyle ??
+    deriveMovementStyle({
+      id: `${input.firstName}-${input.lastName}-${seed}`,
+      ratings,
+      tendencies: builtTendencies,
+      fightingBackground: input.fightingBackground ?? null,
+      stance: input.stance,
+    });
+
   return {
     ...base,
     id: 'player-fighter',
@@ -693,6 +805,55 @@ export function buildCreatedFighter(input: CreateFighterInput, seed: number, tod
     // one drawn for a throwaway Ovr 60 base, and the preset's ceiling bias was never applied, so a
     // raw prospect did not have the higher ceiling its description promises.
     development: createdDevelopment(rng, ratings, input.age, preset),
+    fightingBackground: input.fightingBackground ?? null,
+    signatureTechniques: (input.signatureTechniques ?? []).slice(0, 3),
+    residenceCountry: input.country,
+    mood: { mood: 'motivated', intensity: 60, reason: 'Fresh start to a pro career.', updatedOn: today },
+    personality:
+      input.personalityTraits && input.personalityTraits.length > 0 && base.personality
+        ? {
+            ...base.personality,
+            traits: input.personalityTraits.slice(0, 3),
+            charisma: clamp(
+              base.personality.charisma +
+                (input.personalityTraits.includes('charismatic') || input.personalityTraits.includes('showman') ? 16 : 0) -
+                (input.personalityTraits.includes('reserved') ? 12 : 0),
+              5,
+              98
+            ),
+            ego: clamp(
+              base.personality.ego +
+                (input.personalityTraits.includes('arrogant') ? 18 : input.personalityTraits.includes('confident') ? 10 : 0) -
+                (input.personalityTraits.includes('humble') ? 16 : 0),
+              5,
+              98
+            ),
+            discipline: clamp(
+              base.personality.discipline +
+                (input.personalityTraits.includes('disciplined') || input.personalityTraits.includes('perfectionist') ? 14 : 0) -
+                (input.personalityTraits.includes('hot-tempered') ? 8 : 0),
+              5,
+              98
+            ),
+            temper: clamp(
+              base.personality.temper +
+                (input.personalityTraits.includes('hot-tempered') || input.personalityTraits.includes('aggressive') ? 16 : 0) -
+                (input.personalityTraits.includes('calm') || input.personalityTraits.includes('patient') ? 16 : 0),
+              5,
+              98
+            ),
+            riskTolerance: clamp(
+              base.personality.riskTolerance +
+                (input.personalityTraits.includes('fearless') || input.personalityTraits.includes('showman') ? 12 : 0) -
+                (input.personalityTraits.includes('patient') || input.personalityTraits.includes('strategic') ? 8 : 0),
+              5,
+              98
+            ),
+          }
+        : base.personality,
+    tendencies: builtTendencies,
+    subAttributes: builtSub,
+    movementStyle: builtMoveStyle,
   } as Fighter & { walkingWeightNote?: undefined };
   void division;
 }

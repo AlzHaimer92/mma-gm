@@ -28,6 +28,7 @@ import type { Official } from '../world/officials';
 import type { ContenderStatus } from '../world/contender';
 import type { WeightClassPlan } from '../world/weightclass';
 import type { RegionalState } from '../world/regional';
+import type { PathwaysState } from '../world/pathways';
 import type { CareerSummary } from '../save/summary';
 import type {
   Contract,
@@ -46,7 +47,7 @@ import type {
   TrainingCamp,
 } from './world';
 
-export const SAVE_SCHEMA_VERSION = 24;
+export const SAVE_SCHEMA_VERSION = 26;
 
 export interface SaveSettings {
   difficulty: Difficulty;
@@ -287,6 +288,10 @@ export interface SaveGame {
    * absent block as a world with no regional circuit, so older saves are untouched.
    */
   regional?: RegionalState;
+  /** Seasonal UFC pathway tournaments (DWCS & TUF). Optional so older saves stay untouched. */
+  pathways?: PathwaysState;
+  /** Post-fight octagon interview records keyed by bout id. */
+  postFightInterviews?: Record<string, import('../world/postfight-interview').PostFightInterviewRecord>;
 
   /**
    * The snapshot whose sourced identity was last copied into this save's real fighters. Set once

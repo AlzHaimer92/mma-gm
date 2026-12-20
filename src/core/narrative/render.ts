@@ -168,6 +168,13 @@ export class FightNarrator {
       this.remember(varied);
       return varied;
     }
+    if (
+      e.tags.includes('signature') &&
+      (e.importance === 'major' || e.importance === 'decisive' || e.tags.includes('entry-secured')) &&
+      e.action.kind !== 'referee'
+    ) {
+      text = `${text} Right into the signature wheelhouse.`;
+    }
     this.remember(text);
     return text;
   }

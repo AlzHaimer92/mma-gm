@@ -143,6 +143,89 @@ function FighterRoute() {
   return <FighterPage key={fighterId} />;
 }
 
+/**
+ * Automatically navigates to a newly arrived inbox message, EXCEPT when the player is inside
+ * live fight playback, an active event card, fight week, or an unfinished fighter creation form.
+ */
+function MessageAutoNavigate() {
+  const save = useGame((s) => s.save);
+  const mutate = useGame((s) => s.mutate);
+  const showToast = useGame((s) => s.showToast);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const lastSeenRef = useRef<string | null>(null);
+  const initializedRef = useRef<string | null>(null);
+  const deferredIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!save) {
+      lastSeenRef.current = null;
+      initializedRef.current = null;
+      deferredIdRef.current = null;
+      return;
+    }
+    const top = save.inbox[0] ?? null;
+    // Reset baseline when switching saves so loading a save never jumps away from the dashboard.
+    if (initializedRef.current !== save.saveId) {
+      initializedRef.current = save.saveId;
+      lastSeenRef.current = top?.id ?? null;
+      deferredIdRef.current = null;
+      return;
+    }
+
+    const p = location.pathname;
+    const busyScreen =
+      p.startsWith('/fight/') ||
+      p.startsWith('/event/') ||
+      p.startsWith('/fightweek/') ||
+      p === '/new' ||
+      p === '/add-fighter';
+
+    // Handle a newly arrived message or a deferred message once back on a safe screen.
+    let targetMsg = null;
+    if (top && top.id !== lastSeenRef.current) {
+      lastSeenRef.current = top.id;
+      if (top.status === 'unread') targetMsg = top;
+    } else if (deferredIdRef.current && !busyScreen) {
+      const deferred = save.inbox.find((m) => m.id === deferredIdRef.current && m.status === 'unread') ?? null;
+      deferredIdRef.current = null;
+      if (deferred) targetMsg = deferred;
+    }
+
+    if (!targetMsg) return;
+
+    const hasBlockingDecision = Boolean(save.pendingDecision && save.pendingDecision.messageId && save.pendingDecision.messageId !== targetMsg.id);
+    if (busyScreen || hasBlockingDecision) {
+      deferredIdRef.current = targetMsg.id;
+      const recipientName = targetMsg.linkedFighterId ? save.fighters[targetMsg.linkedFighterId]?.name : null;
+      showToast(
+        recipientName ? `New message for ${recipientName}: ${targetMsg.subject}` : `New message: ${targetMsg.subject}`,
+        'info'
+      );
+      return;
+    }
+
+    // Switch active player fighter cleanly when the message belongs to the other controlled fighter.
+    const playerIds = getPlayerFighterIds(save);
+    if (
+      targetMsg.linkedFighterId &&
+      playerIds.includes(targetMsg.linkedFighterId) &&
+      targetMsg.linkedFighterId !== (save.player.activeFighterId ?? save.player.fighterId)
+    ) {
+      const recipientId = targetMsg.linkedFighterId;
+      mutate((s) => {
+        switchActivePlayerFighter(s, recipientId);
+      });
+    }
+
+    if (!p.startsWith('/inbox')) {
+      navigate(`/inbox/${targetMsg.id}`);
+    }
+  }, [save, save?.saveId, save?.inbox[0]?.id, save?.pendingDecision?.messageId, location.pathname, navigate, mutate, showToast]);
+
+  return null;
+}
+
 /** Fighter search. In the header on a wide screen, at the top of the menu on a phone. */
 function FighterSearch({ onDone, className }: { onDone?: () => void; className?: string }) {
   const save = useGame((s) => s.save);
@@ -476,6 +559,7 @@ function Shell() {
   return (
     <div className="app">
       <ScrollToTop onRouteChange={() => setNavOpen(false)} />
+      <MessageAutoNavigate />
       {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
       <Sidebar open={navOpen} onNavigate={() => setNavOpen(false)} />
       <div className="main">

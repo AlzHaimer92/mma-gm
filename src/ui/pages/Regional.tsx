@@ -16,6 +16,13 @@ import {
   type ReadinessFactor,
 } from '@core/world/regional';
 import { displayedPot } from '@core/world/pot';
+import {
+  advanceTufRound,
+  ensurePathwaysState,
+  evaluateDwcsEligibility,
+  resolveDwcsAppearance,
+  startTufSeason,
+} from '@core/world/pathways';
 import { useGame } from '../store';
 import { Bar, FighterLink, KeyValues, LineChart, Notice, Panel, RecordText } from '../components';
 
@@ -26,6 +33,8 @@ import { Bar, FighterLink, KeyValues, LineChart, Notice, Panel, RecordText } fro
  */
 export function RegionalPage() {
   const save = useGame((s) => s.save)!;
+  const mutate = useGame((s) => s.mutate);
+  const showToast = useGame((s) => s.showToast);
   const state = save.regional;
   const me = save.player.fighterId ? save.fighters[save.player.fighterId] : null;
 
@@ -246,6 +255,115 @@ export function RegionalPage() {
           </p>
         </Panel>
       </div>
+
+      {(() => {
+        const pw = save.pathways ?? { dwcsSeason: 1, dwcsHistory: [], tufSeason: 1, activeTuf: null, tufHistory: [] };
+        const dwcs = evaluateDwcsEligibility(save, me);
+        const activeTuf = pw.activeTuf;
+        return (
+          <div className="grid c2 mt">
+            <Panel title={`DWCS Pathway (Season ${pw.dwcsSeason})`}>
+              <p className="small dim">
+                Dana White's Contender Series evaluates record, finishes, Pot, fame and activity. Winning does not
+                guarantee a {PROMOTION_ABBREVIATION} contract, and a rare standout losing war can still earn one.
+              </p>
+              <p className="small mt">
+                <strong>Status:</strong> {dwcs.reason}
+              </p>
+              {onCircuit && !amateur && (
+                <button
+                  className="small primary mt"
+                  disabled={!dwcs.eligible}
+                  onClick={() => {
+                    const out = mutate((s) => {
+                      const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                      if (!f) return null;
+                      ensurePathwaysState(s);
+                      const won = (f.winStreak >= 3 ? 0.65 : 0.5) > ((s.seed % 100) / 200);
+                      const finished = won && f.methods.koWins + f.methods.subWins >= Math.ceil(f.record.wins * 0.45);
+                      return resolveDwcsAppearance(s, f, { won, finished });
+                    });
+                    if (out) showToast(out.note, out.contractEarned ? 'good' : 'info');
+                  }}
+                >
+                  Compete on DWCS showcase
+                </button>
+              )}
+              {pw.dwcsHistory.length > 0 && (
+                <ul className="small dim mt" style={{ paddingLeft: 16 }}>
+                  {pw.dwcsHistory.slice(0, 4).map((h) => (
+                    <li key={h.id}>
+                      S{h.season} ({formatDate(h.date)}): {h.won ? 'Win' : 'Loss'} vs {h.opponentName} -{' '}
+                      {h.contractEarned ? 'Signed!' : 'Not signed'}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title={`TUF Season ${activeTuf ? activeTuf.season : pw.tufSeason}`}>
+              <p className="small dim">
+                The Ultimate Fighter brings two rival teams together under established {PROMOTION_ABBREVIATION} coaches
+                for an elimination bracket. Winning earns a contract; runners-up earn one only with a standout run.
+              </p>
+              {activeTuf ? (
+                <>
+                  <p className="small mt">
+                    <strong>{activeTuf.coaches.teamAName}</strong> ({activeTuf.coaches.teamACoach}, morale{' '}
+                    {activeTuf.teamMoraleA}) vs <strong>{activeTuf.coaches.teamBName}</strong> (
+                    {activeTuf.coaches.teamBCoach}, morale {activeTuf.teamMoraleB})
+                  </p>
+                  <ul className="small mt" style={{ paddingLeft: 16 }}>
+                    {activeTuf.matches.map((m) => (
+                      <li key={m.id}>
+                        <span className="dim">{m.round}:</span> {save.fighters[m.fighterAId]?.name ?? m.fighterAId} vs{' '}
+                        {save.fighters[m.fighterBId]?.name ?? m.fighterBId}
+                        {m.winnerId ? ` - ${m.summary}` : ' (pending)'}
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    className="small primary mt"
+                    onClick={() => {
+                      const res = mutate((s) => advanceTufRound(s));
+                      if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                    }}
+                  >
+                    Advance TUF round
+                  </button>
+                </>
+              ) : (
+                <>
+                  {onCircuit && !amateur && (
+                    <button
+                      className="small mt"
+                      onClick={() => {
+                        const created = mutate((s) => {
+                          const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                          return f ? startTufSeason(s, f) : null;
+                        });
+                        if (created) {
+                          showToast(`TUF Season ${created.season} cast announced!`, 'good');
+                        } else {
+                          showToast('Not enough available fighters in this division for a TUF season.', 'info');
+                        }
+                      }}
+                    >
+                      Enter TUF season
+                    </button>
+                  )}
+                  {pw.tufHistory.length > 0 && (
+                    <p className="small dim mt">
+                      Last winner: {save.fighters[pw.tufHistory[0].championId ?? '']?.name ?? 'Unknown'} (S
+                      {pw.tufHistory[0].season})
+                    </p>
+                  )}
+                </>
+              )}
+            </Panel>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -5,7 +5,15 @@ import { addDays, daysBetween, type IsoDate } from '../types/common';
 import { RATING_KEYS, type Fighter, type RatingKey } from '../types/fighter';
 import type { CampFocus, CampOutcome, GamePlanKey, Gym, TrainingCamp } from '../types/world';
 import type { SaveGame } from '../types/save';
-import { applyDeltas, developWeek, evenFocus, notePeakOvr, tryLearnNewTechnique, type DevelopmentInput } from './development';
+import {
+  applyDeltas,
+  developSubAttributesWeek,
+  developWeek,
+  evenFocus,
+  notePeakOvr,
+  tryLearnNewTechnique,
+  type DevelopmentInput,
+} from './development';
 import { applyWear, rollTrainingInjury, trainingCapacityOf } from './health';
 import { planCoherence } from '../sim/plan';
 import { record } from './finance';
@@ -713,6 +721,12 @@ export function runCampWeek(save: SaveGame, camp: TrainingCamp, rng: Rng): CampW
     if (due > 0) record(save, fighter.id, 'out', 'camp-costs', due, `Camp week ${week}`, camp.boutId ?? undefined);
   }
   fighter.ratings = applyDeltas(fighter.ratings, deltas);
+  fighter.subAttributes = developSubAttributesWeek(
+    fighter,
+    camp.focus,
+    deltas,
+    quality.hardSparring > 50 ? 'sparring' : phase.phase === 'taper' ? 'game-plan' : 'balanced'
+  );
   notePeakOvr(fighter, save.date);
 
   return { outcomes, ratingDeltas: deltas, injured };

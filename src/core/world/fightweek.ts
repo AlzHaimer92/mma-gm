@@ -3,6 +3,7 @@ import { addDays, daysBetween, type BoutId, type IsoDate } from '../types/common
 import { addHypeMoment, hypeStore } from './hype';
 import { isChampionshipBout } from '../types/fight';
 import type { SaveGame } from '../types/save';
+import { isPlayerFighter } from './player-roster';
 
 /**
  * Fight week as a sequence of mandatory and optional stages.
@@ -123,7 +124,7 @@ export function stagesForBout(save: SaveGame, boutId: BoutId): FightWeekStage[] 
   if (isBigCard && (bout.cardSegment === 'main' || title)) stages.push('open-workout');
   // Every player fight gets a press interaction. A preliminary bout gets a shorter one,
   // which the session builder handles by asking fewer questions.
-  const isPlayerBout = save.player.fighterId === bout.fighterAId || save.player.fighterId === bout.fighterBId;
+  const isPlayerBout = isPlayerFighter(save, bout.fighterAId) || isPlayerFighter(save, bout.fighterBId);
   if (isPlayerBout || title || bout.isMainEvent || (isBigCard && bout.isCoMain)) stages.push('press-conference');
   stages.push('official-weigh-in');
   if (title || bout.isMainEvent || isBigCard) {

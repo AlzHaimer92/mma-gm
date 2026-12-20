@@ -137,6 +137,27 @@ export interface SideState {
 
   /** Set when the fighter is finished. */
   finishedBy: string | null;
+  /** Lightweight anti-spam trackers so fighters stop spamming the same failed technique. */
+  lastFailedSub?: string | null;
+  failedSubCount?: number;
+  lastFailedTd?: string | null;
+  failedTdCount?: number;
+  /** 14 detailed attributes and movement style resolved at bout setup. */
+  sub?: import('../config/attributes').SubAttributes;
+  movementStyle?: import('../config/attributes').MovementStyle;
+  styleKey?: import('../world/profiles').FightingStyleProfileKey;
+  /** Real observed-event trackers for mid-fight tactical adaptation. */
+  oppTdDefended?: number;
+  oppTdLanded?: number;
+  oppKicksLanded?: number;
+  oppMissedStrikes?: number;
+  oppLastAction?: string | null;
+  oppActionRepeatCount?: number;
+  lastKickThrownClock?: number;
+  adaptedTags?: string[];
+  cornerCue?: string | null;
+  /** Hard recursion guard ensuring chained follow-ups never loop infinitely (max 1). */
+  chainDepth?: number;
 }
 
 export interface FightSetupSide {

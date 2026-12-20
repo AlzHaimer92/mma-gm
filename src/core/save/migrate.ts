@@ -16,6 +16,9 @@ import { pruneHistory } from '../world/tick';
 import { repairStageSponsors, seedManagers } from '../world/finance';
 import { closeFightWeek } from '../world/fightweek';
 import { fightNightName, numberedEventName, PROMOTION_CONTRACTS, PROMOTION_MARKETING, PROMOTION_MATCHMAKING, PROMOTION_NAME } from '../config/branding';
+import { ensureGymLocationsAndNickDiazAcademy } from '../data/real-gyms-coaches';
+import { ensurePathwaysState } from '../world/pathways';
+import { deriveMovementStyle, deriveSubAttributes } from '../config/attributes';
 
 /**
  * Save migrations.
@@ -679,6 +682,34 @@ const MIGRATION_24: Migration = {
 };
 MIGRATIONS.push(MIGRATION_24);
 
+const MIGRATION_25: Migration = {
+  to: 25,
+  describe: 'Populates verified gym locations, adds Nick Diaz Academy, initializes DWCS/TUF pathways, and sets safe optional defaults for backgrounds, signatures, lifestyle, and relocation.',
+  apply: (save) => {
+    ensureGymLocationsAndNickDiazAcademy(save);
+    ensurePathwaysState(save);
+    for (const f of Object.values(save.fighters ?? {})) {
+      if (!f.signatureTechniques) f.signatureTechniques = [];
+      if (!f.residenceCountry) f.residenceCountry = f.country;
+      if (!f.cars) f.cars = [];
+    }
+  },
+};
+MIGRATIONS.push(MIGRATION_25);
+
+const MIGRATION_26: Migration = {
+  to: 26,
+  describe: 'Initializes the 14 detailed attributes, individualized movement styles, and post-fight octagon interview history safely without altering records or player pointers.',
+  apply: (save) => {
+    if (!save.postFightInterviews) save.postFightInterviews = {};
+    for (const f of Object.values(save.fighters ?? {})) {
+      if (!f.subAttributes) f.subAttributes = deriveSubAttributes(f);
+      if (!f.movementStyle) f.movementStyle = deriveMovementStyle(f);
+    }
+  },
+};
+MIGRATIONS.push(MIGRATION_26);
+
 /**
  * Repairs to values a save copied from the real roster snapshot or its builder. Every step is
  * idempotent, so it runs on every load without a schema bump.
@@ -782,6 +813,7 @@ export function migrateSave(save: SaveGame): SaveGame {
   if (!save.callouts) save.callouts = {};
   if (!save.weightClassPlans) save.weightClassPlans = {};
   if (!save.injuryTreatments) save.injuryTreatments = {};
+  if (!save.postFightInterviews) save.postFightInterviews = {};
   // The save list reads this before the world is ticked, so it has to exist on every save, not
   // only on ones that came through the migration that introduced it.
   if (!save.careerState) {
@@ -885,6 +917,7 @@ export function migrateSave(save: SaveGame): SaveGame {
   }
 
   repairRealRosterData(save);
+  ensureGymLocationsAndNickDiazAcademy(save);
   repairGeneratedWomensNames(save);
   // Sponsor deals signed before sponsorship was scaled to the fighter's stage, and a manager pool
   // for careers that began before one was seeded. Both are no ops once applied.

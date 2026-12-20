@@ -695,3 +695,98 @@ export function pitchFighter(save: SaveGame, gymId: GymId, fighterId: FighterId)
   target.relationships.player = clamp(target.relationships.player - 3, 0, 100);
   return { joined: false, message: `${target.name} turned the pitch down.` };
 }
+
+/** Short plain-language strengths description for gym pickers and cards. */
+export function gymStrengthSummary(gym: Gym): string {
+  const specs = (gym.specializations ?? []).map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+  const tier =
+    gym.reputation >= 82
+      ? 'World-class'
+      : gym.reputation >= 68
+        ? 'Elite'
+        : gym.reputation >= 52
+          ? 'Established'
+          : 'Developing';
+  const focus = specs.length > 0 ? specs.join(' & ') : 'Well-rounded MMA';
+  return `${tier} camp known for ${focus}.`;
+}
+
+export interface NpcGymSwitchRecord {
+  fighterId: FighterId;
+  fromGymId: GymId | null;
+  toGymId: GymId;
+  reason: string;
+}
+
+/**
+ * Reason-driven AI gym switches. Evaluated periodically for non-player fighters so talent
+ * circulates realistically across gyms based on career stage, results, coaching need, capacity,
+ * relationships, and relocation without piling every elite fighter into a single room.
+ */
+export function runNpcGymSwitches(save: SaveGame, rng: Rng, maxMoves = 4): NpcGymSwitchRecord[] {
+  const moves: NpcGymSwitchRecord[] = [];
+  const gyms = Object.values(save.gyms).filter((g) => !g.isPlayerControlled);
+  if (gyms.length < 2) return moves;
+
+  const playerIds = new Set(
+    [save.player.fighterId, ...(save.player.fighterIds ?? [])].filter(Boolean) as string[]
+  );
+  const candidates = Object.values(save.fighters).filter(
+    (f) => !playerIds.has(f.id) && !f.retired && f.activityStatus === 'active'
+  );
+
+  for (const f of candidates) {
+    if (moves.length >= maxMoves) break;
+    if (hasLiveBooking(save, f)) continue;
+    // Cooldown: do not bounce frequently after a recent switch.
+    if (f.gymJoinedOn && daysBetween(f.gymJoinedOn, save.date) < 180) continue;
+
+    const current = f.gymId ? save.gyms[f.gymId] : null;
+    const losingSkid = f.lossStreak >= 2;
+    const unhappy = f.happiness < 46;
+    const coldCoach = f.relationships.coach < 40;
+    const risingStar = !f.circuit && (f.ranking !== null || f.winStreak >= 3) && (!current || current.reputation < 62);
+    const crowded = current ? current.fighterIds.length > Math.max(8, current.capacity * 0.92) : false;
+
+    let reason: string | null = null;
+    if (unhappy || coldCoach) reason = 'relationship friction and fading trust in the room';
+    else if (losingSkid) reason = 'seeking a fresh coaching voice after consecutive losses';
+    else if (risingStar) reason = 'upgrading facilities and sparring partners to match rising standing';
+    else if (crowded) reason = 'crowded mats leaving too little individual coaching time';
+    if (!reason) continue;
+
+    // Conservative probability so roster movement feels authentic and gradual.
+    if (!rng.chance(losingSkid ? 0.14 : unhappy ? 0.12 : 0.06)) continue;
+
+    // Determine the fighter's weakest area to seek matching specialization.
+    const weakest = [...RATING_KEYS].sort((a, b) => f.ratings[a] - f.ratings[b])[0];
+    const homeCountry = f.residenceCountry ?? f.country;
+
+    const eligible = gyms.filter((g) => {
+      if (g.id === f.gymId) return false;
+      if (g.fighterIds.length >= g.capacity) return false;
+      if (risingStar && current && g.reputation <= current.reputation + 5) return false;
+      return true;
+    });
+    if (eligible.length === 0) continue;
+
+    const scored = eligible.map((g) => {
+      let score = g.reputation * 0.45 + g.facilities * 0.25 + (100 - (g.fighterIds.length / Math.max(1, g.capacity)) * 100) * 0.25;
+      if (g.specializations.includes(weakest)) score += 16;
+      if (g.country === homeCountry) score += 14;
+      if (f.circuit && g.reputation > 78) score -= 22; // Regional fighters stay realistic
+      // Mild anti-stacking penalty so every top fighter does not crowd one super-gym.
+      score -= g.fighterIds.length * 1.4;
+      return { g, score: Math.max(1, score) };
+    });
+
+    const target = rng.weighted(scored, (x) => x.score).g;
+    const fromGymId = f.gymId;
+    moveFighterToGym(save, f.id, target.id);
+    f.gymJoinedOn = save.date;
+    f.happiness = clamp(f.happiness + 10, 0, 100);
+    moves.push({ fighterId: f.id, fromGymId, toGymId: target.id, reason });
+  }
+  return moves;
+}
+

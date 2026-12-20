@@ -1,10 +1,12 @@
+import { signatureBonusForAction } from '../config/backgrounds';
 import { buildSubmissionPickWeight } from '../config/builds';
 import { CALIBRATION as C } from '../config/calibration';
 import { clamp, Rng } from '../rng';
 import type { FightAction, StrikeAction, SubmissionName, WrestlingAction } from '../types/fight';
 import { effective } from './effective';
-import { GROUND_VALUE, opponentOf, totalLegDamage, type FightState, type SideState } from './state';
+import { GROUND_VALUE, opponentOf, publicPosition, totalLegDamage, type FightState, type SideState } from './state';
 import { deriveFighterProfile, tacticalReadQuality } from '../world/profiles';
+import { MOVEMENT_STYLE_META } from '../config/attributes';
 
 export interface Decision {
   action: FightAction;
@@ -124,15 +126,57 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   // range, where no takedown is available, kept most grapplers striking all night.
   if (side.wantsGround) distanceDesire -= C.ai.grapplerCloseDistance;
   if (totalLegDamage(side.damage) > C.striking.legDamageMobilityThreshold) distanceDesire -= 0.2;
-  // Mid-fight adaptation: experienced, higher-IQ fighters notice when the opponent is
-  // compromised (leg damage, low stamina, or taking clean shots) and adjust.
-  const read = tacticalReadQuality(side.fighter, side.tacticalFamiliarity);
-  if (st.round >= 2 && read > 0.62) {
-    if (opp.stamina < 42 && side.stamina > opp.stamina + 10) {
-      distanceDesire -= 0.06 * read;
+  // Apply movement style preference scaled by footwork, speed, and fight IQ.
+  const moveMeta = side.movementStyle ? MOVEMENT_STYLE_META[side.movementStyle] : null;
+  if (moveMeta && side.sub) {
+    const moveSkill = clamp((side.sub.footwork + side.sub.speed + side.sub.fightIq) / 210, 0.5, 1.3);
+    distanceDesire += moveMeta.aiBias.distance * moveSkill * 0.45;
+    side.aggression = clamp(side.aggression + moveMeta.aiBias.pressure * moveSkill * 0.35, 0.1, 1);
+  }
+
+  // Mid-fight adaptation: driven by real observed events, fight IQ, experience, reaction,
+  // composure, own style, and corner cue (no artificial stat bonuses).
+  const baseRead = tacticalReadQuality(side.fighter, side.tacticalFamiliarity);
+  const subIqFactor = side.sub
+    ? clamp((side.sub.fightIq * 0.5 + side.sub.reaction * 0.25 + side.sub.composure * 0.25) / 100, 0.4, 1.15)
+    : 0.7;
+  const read = clamp(baseRead * 0.65 + subIqFactor * 0.35, 0.25, 1.0);
+  const adapted = side.adaptedTags ?? (side.adaptedTags = []);
+  const recordAdapt = (tag: string) => {
+    if (!adapted.includes(tag)) adapted.push(tag);
+  };
+
+  if (st.round >= 2 && read > 0.56) {
+    // Fading opponent: press distance safely when fresher.
+    if (opp.stamina < 45 && side.stamina > opp.stamina + 8) {
+      distanceDesire -= 0.08 * read;
+      side.aggression = clamp(side.aggression + 0.07 * read, 0.1, 1);
+      recordAdapt('press-fading-opponent');
     }
+    // Opponent defending takedowns well: stop forcing low-percentage shots.
+    if ((opp.oppTdDefended ?? 0) >= 3 && (side.oppTdLanded ?? 0) === 0 && side.failedTdCount && side.failedTdCount >= 2) {
+      side.wantsGround = false;
+      recordAdapt('respect-td-defense');
+    }
+    // Opponent struggling to stop takedowns: hunt more level changes.
+    if ((opp.oppTdLanded ?? 0) >= 2 && myGroundEdge >= myStandingEdge - 6) {
+      side.wantsGround = true;
+      distanceDesire -= 0.12 * read;
+      recordAdapt('exploit-weak-tdd');
+    }
+    // Opponent landing heavy leg/body/head kicks repeatedly: crowd the kicking range.
+    if ((side.oppKicksLanded ?? 0) >= 4) {
+      distanceDesire -= 0.1 * read;
+      recordAdapt('crowd-kicking-range');
+    }
+    // Opponent repeating the same action: sharpen defensive counter readiness.
+    if ((side.oppActionRepeatCount ?? 0) >= 3) {
+      side.aggression = clamp(side.aggression - 0.06 * read, 0.1, 1);
+      recordAdapt('read-repeated-pattern');
+    }
+    // Behind on strikes with grappling upside.
     if (side.roundStats.sigStrikesLanded + 4 < opp.roundStats.sigStrikesLanded && myGroundEdge > myStandingEdge - 4) {
-      side.wantsGround = side.wantsGround || read > 0.72;
+      side.wantsGround = side.wantsGround || read > 0.68;
     }
   }
   side.wantsDistance = distanceDesire > side.plan.pressure;
@@ -196,11 +240,14 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   const pocketBias = 1 - side.plan.distance;
 
   const learned = new Set(side.fighter.learnedTechniques ?? []);
-  const learnedMult = (a: string) => (learned.has(a) ? 1.65 : 1);
+  const pubPos = publicPosition(st.position, side.idx);
+  const learnedMult = (a: string) =>
+    (learned.has(a) ? 1.65 : 1) * (signatureBonusForAction(side.fighter.signatureTechniques, a, pubPos) ? 1.25 : 1);
   const styleKey = deriveFighterProfile(side.fighter).primary.key;
+  const moveBias = side.movementStyle ? MOVEMENT_STYLE_META[side.movementStyle].aiBias : null;
   const boxerBias = styleKey === 'boxer' ? 1.1 : 1;
-  const kickBias = styleKey === 'kickboxer' ? 1.1 : styleKey === 'muay-thai' ? 1.06 : styleKey === 'boxer' ? 0.86 : 1;
-  const muayThaiClinchBias = styleKey === 'muay-thai' ? 1.15 : 1;
+  const kickBias = (styleKey === 'kickboxer' ? 1.1 : styleKey === 'muay-thai' ? 1.06 : styleKey === 'boxer' ? 0.86 : 1) * (1 + (moveBias?.kicking ?? 0));
+  const muayThaiClinchBias = (styleKey === 'muay-thai' ? 1.15 : 1) * (1 + (moveBias?.clinch ?? 0));
 
   if (range === 'long') {
     for (const p of PUNCHES_LONG) {
@@ -311,22 +358,30 @@ function takedownOptions(st: FightState, side: SideState): Weighted<WrestlingAct
   const legDamage = totalLegDamage(side.damage);
   const shotPenalty = clamp(1 - legDamage / 50, 0.3, 1);
   const blocked = side.injuryEffects.some((i) => i.blocksTakedowns) ? 0.3 : 1;
+  const pubPos = publicPosition(st.position, side.idx);
+  const tdMult = (td: WrestlingAction) => {
+    let m = 1;
+    if (signatureBonusForAction(side.fighter.signatureTechniques, td, pubPos)) m *= 1.28;
+    if (side.lastFailedTd === td && (side.failedTdCount ?? 0) >= 2) m *= 0.35;
+    else if (side.lastFailedTd === td && (side.failedTdCount ?? 0) === 1) m *= 0.65;
+    return m;
+  };
   if (fromClinch) {
     return [
-      { item: 'body-lock', weight: 1 * wrestlingSkill * blocked },
-      { item: 'outside-trip', weight: 0.8 * wrestlingSkill * blocked },
-      { item: 'inside-trip', weight: 0.6 * wrestlingSkill * blocked },
-      { item: 'foot-sweep', weight: 0.4 * wrestlingSkill * blocked },
-      { item: 'hip-throw', weight: 0.35 * wrestlingSkill * side.tendencies.riskTolerance * blocked },
-      { item: 'fence-takedown', weight: (fence ? 1.6 : 0.4) * wrestlingSkill * blocked },
+      { item: 'body-lock', weight: 1 * wrestlingSkill * blocked * tdMult('body-lock') },
+      { item: 'outside-trip', weight: 0.8 * wrestlingSkill * blocked * tdMult('outside-trip') },
+      { item: 'inside-trip', weight: 0.6 * wrestlingSkill * blocked * tdMult('inside-trip') },
+      { item: 'foot-sweep', weight: 0.4 * wrestlingSkill * blocked * tdMult('foot-sweep') },
+      { item: 'hip-throw', weight: 0.35 * wrestlingSkill * side.tendencies.riskTolerance * blocked * tdMult('hip-throw') },
+      { item: 'fence-takedown', weight: (fence ? 1.6 : 0.4) * wrestlingSkill * blocked * tdMult('fence-takedown') },
     ];
   }
   return [
-    { item: 'double-leg', weight: 1.1 * wrestlingSkill * shotPenalty * blocked },
-    { item: 'single-leg', weight: 1.0 * wrestlingSkill * shotPenalty * blocked },
-    { item: 'reactive-takedown', weight: 0.45 * side.tendencies.counter * wrestlingSkill * blocked },
-    { item: 'catch-kick-takedown', weight: 0.25 * side.tendencies.counter * wrestlingSkill * blocked },
-    { item: 'body-lock', weight: 0.4 * wrestlingSkill * blocked },
+    { item: 'double-leg', weight: 1.1 * wrestlingSkill * shotPenalty * blocked * tdMult('double-leg') },
+    { item: 'single-leg', weight: 1.0 * wrestlingSkill * shotPenalty * blocked * tdMult('single-leg') },
+    { item: 'reactive-takedown', weight: 0.45 * side.tendencies.counter * wrestlingSkill * blocked * tdMult('reactive-takedown') },
+    { item: 'catch-kick-takedown', weight: 0.25 * side.tendencies.counter * wrestlingSkill * blocked * tdMult('catch-kick-takedown') },
+    { item: 'body-lock', weight: 0.4 * wrestlingSkill * blocked * tdMult('body-lock') },
   ];
 }
 
@@ -460,7 +515,7 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
 }
 
 const GUARD_SUBMISSIONS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'guillotine', 'kimura', 'ezekiel-choke'];
-const TOP_SUBMISSIONS: SubmissionName[] = ['arm-triangle', 'darce-choke', 'anaconda-choke', 'kimura', 'americana', 'north-south-choke'];
+const TOP_SUBMISSIONS: SubmissionName[] = ['arm-triangle', 'armbar', 'darce-choke', 'anaconda-choke', 'kimura', 'americana', 'north-south-choke'];
 const BACK_SUBMISSIONS: SubmissionName[] = ['rear-naked-choke', 'armbar', 'twister'];
 const MOUNT_SUBMISSIONS: SubmissionName[] = ['armbar', 'arm-triangle', 'americana', 'triangle-choke', 'ezekiel-choke'];
 const LEG_SUBMISSIONS: SubmissionName[] = ['heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer', 'toe-hold'];
@@ -511,9 +566,16 @@ const BACK_SUBMISSION_SHARE: Partial<Record<SubmissionName, number>> = {
 function pickSubmission(rng: Rng, st: FightState, subs: SubmissionName[], side: SideState): SubmissionName {
   const fromBack = st.position.zone === 'ground' && st.position.ground === 'back';
   const fromBottomGuard = st.position.zone === 'ground' && st.position.ground === 'guard' && st.position.controller !== side.idx;
+  const pubPos = publicPosition(st.position, side.idx);
   return rng.weighted(subs, (s) => {
     const base = fromBack ? BACK_SUBMISSION_SHARE[s] ?? SUBMISSION_COMMONNESS[s] : SUBMISSION_COMMONNESS[s];
-    return base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard);
+    const sigBoost = signatureBonusForAction(side.fighter.signatureTechniques, s, pubPos) ? 1.32 : 1;
+    // Anti-spam: strongly penalize repeating the exact same failed submission without resetting.
+    let spamPenalty = 1;
+    if (side.lastFailedSub === s) {
+      spamPenalty = (side.failedSubCount ?? 0) >= 2 ? 0.2 : 0.45;
+    }
+    return Math.max(0.001, base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard) * sigBoost * spamPenalty);
   });
 }
 
@@ -581,19 +643,31 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
     });
     opts.push({
       item: { action: { kind: 'grapple', name: 'advance-position' }, power: 0.6 },
-      weight: value < 0.9 ? 1.15 * (0.6 + side.base.grappling / 140) : 0.1,
+      // Avoid blindly rushing to the back when already controlling side-control or mount.
+      weight:
+        value < 0.66
+          ? 1.15 * (0.6 + side.base.grappling / 140)
+          : value < 0.9
+            ? 0.85 * (0.6 + side.base.grappling / 140)
+            : 0.1,
     });
     opts.push({
       item: { action: { kind: 'grapple', name: 'hold-position' }, power: 0.2 },
       weight: (side.protectingLead ? 1.5 : 0.55) * (1 + side.plan.ground * 0.7) * (side.stamina < 40 ? 1.8 : 1),
     });
-    // Attempt weights are about half what they were: entries now succeed more often for the
-    // better submission artist, and mistakes on the feet and in the guard hand him attempts of
-    // their own, so the same number of attempts would put submissions far above their real rate.
+    // Attack valid submissions directly from half-guard, side-control, mount, or back instead of always chasing the back first.
     if (subs.length > 0) {
+      const subPosFactor =
+        pos.ground === 'back' || pos.ground === 'mount'
+          ? 1.4
+          : pos.ground === 'side-control'
+            ? 1.18
+            : pos.ground === 'half-guard'
+              ? 0.92
+              : 0.8;
       opts.push({
         item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs, side), stage: 'entry' }, power: 0.75 },
-        weight: 0.072 * side.plan.submission * (0.5 + side.base.submissions / 110) * (dominant ? 1.4 : 0.8) * submissionAppetite(st, side),
+        weight: 0.074 * side.plan.submission * (0.5 + side.base.submissions / 110) * subPosFactor * submissionAppetite(st, side),
       });
     }
     opts.push({

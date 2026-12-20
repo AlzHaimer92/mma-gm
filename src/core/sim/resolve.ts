@@ -4,6 +4,7 @@ import {
   buildSubmissionDefenseBonus,
   buildSubmissionSetupBonus,
 } from '../config/builds';
+import { signatureBonusForAction } from '../config/backgrounds';
 import { CALIBRATION as C } from '../config/calibration';
 import { clamp, Rng, sigmoid } from '../rng';
 import type {
@@ -237,12 +238,17 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   const defGround = share > 0 ? groundRole(st, defender) : 0;
   const atk = atkStrike * (1 - share) + atkGround * share;
   const def = (defStrike * (1 - share) + defGround * share) * C.striking.defenseWeight;
-  const landChance = clamp(sigmoid((atk - def) / C.actionSpread) * C.striking.landScale, 0.03, 0.93);
+  const sigStrike = signatureBonusForAction(attacker.fighter.signatureTechniques, name, stateBefore);
+  const landChance = clamp(
+    sigmoid((atk - def) / C.actionSpread) * C.striking.landScale * (sigStrike ? sigStrike.multiplier : 1),
+    0.03,
+    0.93
+  );
 
   const roll = ctx.rng.next();
   let result: FightActionResult;
   let quality = 1;
-  const tags: string[] = [zone];
+  const tags: string[] = sigStrike ? [zone, 'signature'] : [zone];
 
   if (roll < landChance * 0.72) {
     result = 'clean-land';
@@ -338,16 +344,44 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     }
   }
 
-  // A miss on a committed strike can be punished.
+  // Record real observed events for opponent mid-fight tactical adaptation.
+  if (defender.oppLastAction === name) defender.oppActionRepeatCount = (defender.oppActionRepeatCount ?? 0) + 1;
+  else {
+    defender.oppLastAction = name;
+    defender.oppActionRepeatCount = 1;
+  }
+  const isKickAction = name.includes('kick');
+  if (isKickAction) {
+    attacker.lastKickThrownClock = st.clock;
+    if (result === 'clean-land' || result === 'partial-land') {
+      defender.oppKicksLanded = (defender.oppKicksLanded ?? 0) + 1;
+    }
+  }
+  if (result === 'missed' || result === 'slipped') {
+    defender.oppMissedStrikes = (defender.oppMissedStrikes ?? 0) + 1;
+  }
+
+  // A miss on a committed strike can be punished (boosted by timing, reaction, and fight IQ).
   let counterEvent = false;
+  let timingTag: string | null = null;
   if ((result === 'missed' || result === 'slipped') && st.position.zone === 'standing') {
     const exposure = prof.counterExposure * (0.5 + power);
+    const subCounterBoost = defender.sub
+      ? clamp((defender.sub.timing * 0.45 + defender.sub.reaction * 0.35 + defender.sub.fightIq * 0.2 - 55) * 0.003, -0.05, 0.1)
+      : 0;
+    const balancePunish = attacker.damage.balance > 12 ? 0.06 : 0;
     const counterChance = clamp(
-      (C.striking.counterBase + defender.tendencies.counter * C.striking.counterTendencyScale) * exposure * (defender.stunSecondsRemaining > 0 ? 0.3 : 1),
+      (C.striking.counterBase + defender.tendencies.counter * C.striking.counterTendencyScale + subCounterBoost + balancePunish) *
+        exposure *
+        (defender.stunSecondsRemaining > 0 ? 0.3 : 1),
       0,
-      0.5
+      0.52
     );
-    if (ctx.rng.chance(counterChance)) counterEvent = true;
+    if (ctx.rng.chance(counterChance)) {
+      counterEvent = true;
+      timingTag = balancePunish > 0 ? 'timing-balance-punish' : isKickAction ? 'timing-after-kick' : 'timing-counter';
+      if (timingTag) tags.push(timingTag);
+    }
   }
 
   const timeUsed = C.timeCost[prof.time] * (0.8 + ctx.rng.next() * 0.4);
@@ -423,7 +457,13 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
   const defClinch = clinchShare > 0 ? effective(st, defender, 'clinch') : 0;
   const atk = (atkTd * (1 - clinchShare) + atkClinch * clinchShare) * C.wrestling.entryWeight;
   const def = defTd * (1 - clinchShare) + defClinch * clinchShare;
-  const p = clamp(sigmoid((atk - def) / C.grappleSpread) * 0.95, 0.03, 0.94);
+  const sigTd = signatureBonusForAction(attacker.fighter.signatureTechniques, name, stateBefore);
+  if (sigTd) tags.push('signature');
+  const p = clamp(
+    sigmoid((atk - def) / C.grappleSpread) * 0.95 * (sigTd ? sigTd.multiplier : 1),
+    0.03,
+    0.94
+  );
 
   bump(attacker, 'takedownsAttempted');
 
@@ -433,6 +473,8 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
 
   if (roll < p * 0.78) {
     result = 'completed';
+    attacker.lastFailedTd = null;
+    attacker.failedTdCount = 0;
     tags.push('takedown');
     bump(attacker, 'takedownsLanded');
     st.position.zone = 'ground';
@@ -462,6 +504,11 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
     timeUsed *= 1.2;
   } else {
     result = 'stuffed';
+    if (attacker.lastFailedTd === name) attacker.failedTdCount = (attacker.failedTdCount ?? 0) + 1;
+    else {
+      attacker.lastFailedTd = name;
+      attacker.failedTdCount = 1;
+    }
     tags.push('stuffed');
     if (ctx.rng.chance(C.wrestling.stuffCounterChance)) {
       // A badly timed shot can be turned around.
@@ -480,9 +527,43 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
     }
     spendStamina(attacker, C.stamina.costs.takedownAttempt * 0.45);
   }
+  // Track real observed takedown outcomes for both sides' adaptation.
+  if (result === 'completed') {
+    attacker.oppTdLanded = (attacker.oppTdLanded ?? 0) + 1;
+  } else if (result === 'stuffed') {
+    defender.oppTdDefended = (defender.oppTdDefended ?? 0) + 1;
+  }
+
+  // Opportunistic timing intercept: defender catches a sloppy shot with a knee/kick or punishes entry.
+  const canChain = (attacker.chainDepth ?? 0) < 1;
+  const timedIntercept =
+    result === 'stuffed' &&
+    canChain &&
+    st.position.zone === 'standing' &&
+    defender.sub &&
+    defender.sub.timing >= 62 &&
+    ctx.rng.chance(clamp(0.08 + (defender.sub.timing + defender.sub.reaction - 120) * 0.0025, 0.04, 0.22));
+  if (timedIntercept) tags.push('timing-td-intercept');
+
+  // Smarter technique chaining (hard-capped to 1 chained follow-up; zero infinite loops).
+  let chainToSingle = false;
+  if (result === 'stuffed' && name === 'double-leg' && canChain && st.position.zone === 'standing') {
+    const chainSkill = attacker.sub ? clamp((attacker.sub.fightIq + attacker.sub.clinchControl) / 200, 0.2, 0.75) : 0.35;
+    if (ctx.rng.chance(0.26 * chainSkill)) {
+      chainToSingle = true;
+      tags.push('chain-double-to-single');
+    } else if (ctx.rng.chance(0.22)) {
+      st.position.zone = 'clinch';
+      st.position.clinchKind = 'fence';
+      st.position.controller = attacker.idx;
+      tags.push('chain-td-to-fence-clinch');
+    }
+  }
+
   // A shot stuffed by a dangerous submission artist leaves the neck behind.
   const frontHeadlock =
     result === 'stuffed' &&
+    !chainToSingle &&
     st.position.zone !== 'ground' &&
     ctx.rng.chance(counterSubmissionChance(st, defender, attacker, C.submission.counterOnStuffedChance));
 
@@ -502,12 +583,19 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
     tags,
   });
 
+  if (chainToSingle) {
+    attacker.chainDepth = (attacker.chainDepth ?? 0) + 1;
+    const chained = resolveTakedown(ctx, attacker, { action: { kind: 'wrestle', name: 'single-leg' }, power: 0.65 });
+    attacker.chainDepth = Math.max(0, (attacker.chainDepth ?? 1) - 1);
+    return { timeUsed: timeUsed + chained.timeUsed, finish: chained.finish };
+  }
+
   if (frontHeadlock) {
     st.position.zone = 'clinch';
     st.position.clinchKind = 'open';
     st.position.controller = defender.idx;
-    const name: SubmissionName = ctx.rng.chance(0.7) ? 'guillotine' : 'darce-choke';
-    const counter = resolveSubmission(ctx, defender, { action: { kind: 'submission', name, stage: 'entry' }, power: 0.7 });
+    const subName: SubmissionName = ctx.rng.chance(0.7) ? 'guillotine' : 'darce-choke';
+    const counter = resolveSubmission(ctx, defender, { action: { kind: 'submission', name: subName, stage: 'entry' }, power: 0.7 });
     return { timeUsed: timeUsed + counter.timeUsed, finish: counter.finish };
   }
   return { timeUsed, finish: NO_FINISH };
@@ -874,7 +962,7 @@ export const SUBMISSION_REQUIREMENTS: Record<SubmissionName, SubmissionRequireme
   guillotine: { zones: ['clinch', 'ground'], ground: ['guard', 'half-guard', 'scramble'], role: 'either', minSkill: 44, minControlSeconds: 0, counterPosition: 'side-control' },
   'arm-triangle': { zones: ['ground'], ground: ['mount', 'half-guard', 'side-control'], role: 'controller', minSkill: 52, minControlSeconds: 4, counterPosition: 'half-guard' },
   'triangle-choke': { zones: ['ground'], ground: ['guard', 'mount'], role: 'either', minSkill: 50, minControlSeconds: 2, counterPosition: 'side-control' },
-  armbar: { zones: ['ground'], ground: ['guard', 'mount', 'back'], role: 'either', minSkill: 46, minControlSeconds: 2, counterPosition: 'guard' },
+  armbar: { zones: ['ground'], ground: ['guard', 'mount', 'side-control', 'back'], role: 'either', minSkill: 46, minControlSeconds: 2, counterPosition: 'guard' },
   kimura: { zones: ['ground'], ground: ['guard', 'half-guard', 'side-control'], role: 'either', minSkill: 48, minControlSeconds: 2, counterPosition: 'half-guard' },
   americana: { zones: ['ground'], ground: ['side-control', 'mount'], role: 'controller', minSkill: 48, minControlSeconds: 4, counterPosition: 'half-guard' },
   'heel-hook': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 66, minControlSeconds: 2, counterPosition: 'side-control' },
@@ -962,13 +1050,29 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
   });
   const flexDefBonus = buildSubmissionDefenseBonus(defender.fighter.build, name);
 
+  const sigSub =
+    zoneOk && posOk && roleOk
+      ? signatureBonusForAction(attacker.fighter.signatureTechniques, name, publicPosition(pos, attacker.idx))
+      : null;
+  const sigTags = sigSub ? ['signature'] : [];
+
   spendStamina(attacker, C.stamina.costs.submissionAttempt);
   timeUsed += C.timeCost.submissionStage * 0.6;
   const entryAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty - reqPenalty + setupBonus });
   const entryDef = effective(st, defender, 'submission-defense');
-  const entryP = clamp(C.submission.entryBase + sigmoid((entryAtk - entryDef) / C.submissionSpread) * C.submission.entryScale, 0.03, 0.85);
+  const entryP = clamp(
+    (C.submission.entryBase + sigmoid((entryAtk - entryDef) / C.submissionSpread) * C.submission.entryScale) *
+      (sigSub ? sigSub.multiplier : 1),
+    0.03,
+    0.85
+  );
   if (!ctx.rng.chance(entryP)) {
-    emit('entry', 'defended', ['entry-failed'], 0.4);
+    if (attacker.lastFailedSub === name) attacker.failedSubCount = (attacker.failedSubCount ?? 0) + 1;
+    else {
+      attacker.lastFailedSub = name;
+      attacker.failedSubCount = 1;
+    }
+    emit('entry', 'defended', ['entry-failed', ...sigTags], 0.4);
     if (ctx.rng.chance(positionLoss)) {
       if (pos.zone === 'ground') {
         pos.ground = 'scramble';
@@ -977,17 +1081,24 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
     }
     return { timeUsed, finish: NO_FINISH };
   }
+  attacker.lastFailedSub = null;
+  attacker.failedSubCount = 0;
   // Only a genuine attempt is recorded in the statistics. A failed grip that never
   // threatened anything is not a submission attempt on a scorecard or a stat sheet.
   bump(attacker, 'submissionAttempts');
-  emit('entry', 'completed', ['entry-secured'], 1.4);
+  emit('entry', 'completed', ['entry-secured', ...sigTags], 1.4);
 
   // Stage 2: secured against active defense
   timeUsed += C.timeCost.submissionStage * 0.7;
   spendStamina(defender, C.stamina.costs.submissionAttempt * 1.15);
   const securedAtk = effective(st, attacker, 'submission-offense', { bonus: -difficulty * 0.5 - reqPenalty * 0.5 + setupBonus * 0.5 });
   const securedDef = effective(st, defender, 'submission-defense', { bonus: (defender.stamina < 40 ? -6 : 0) + flexDefBonus });
-  const securedP = clamp(C.submission.securedBase + sigmoid((securedAtk - securedDef) / C.submissionSpread) * C.submission.securedScale, 0.03, 0.8);
+  const securedP = clamp(
+    (C.submission.securedBase + sigmoid((securedAtk - securedDef) / C.submissionSpread) * C.submission.securedScale) *
+      (sigSub ? sigSub.multiplier : 1),
+    0.03,
+    0.8
+  );
   if (!ctx.rng.chance(securedP)) {
     emit('defense', 'escaped', ['escaped'], 0.8);
     if (ctx.rng.chance(positionLoss * 1.4)) {

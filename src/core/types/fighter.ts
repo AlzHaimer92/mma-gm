@@ -428,6 +428,22 @@ export interface Fighter {
   personalCoach?: import('../world/personal-coach').PersonalCoach | null;
   /** Optional evolving fighting style focus trained during a career. */
   preferredStyle?: import('../world/profiles').FightingStyleProfileKey | null;
+  /** Optional martial-arts background chosen at fighter creation. */
+  fightingBackground?: import('../config/backgrounds').FightingBackgroundId | null;
+  /** Up to 3 curated signature technique ids from the fighter's background. */
+  signatureTechniques?: string[];
+  /** Transient pre-fight/recent emotional state, kept separate from permanent personality traits. */
+  mood?: import('./identity').FighterMoodState | null;
+  /** Country of residence (may differ from nationality after relocation). */
+  residenceCountry?: string | null;
+  /** Current rented or owned housing asset, if any. */
+  housing?: import('../world/lifestyle').FighterHousing | null;
+  /** Owned vehicles with mileage, condition and upkeep costs. */
+  cars?: import('../world/lifestyle').FighterCar[];
+  /** 14 detailed attributes complementing the 6 core ratings (20 total). */
+  subAttributes?: import('../config/attributes').SubAttributes;
+  /** Individualized movement and ringcraft style. */
+  movementStyle?: import('../config/attributes').MovementStyle;
 }
 
 export interface FighterRatingEstimate {

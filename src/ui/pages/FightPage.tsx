@@ -32,6 +32,7 @@ import { getHype, hypeLabel } from '@core/world/hype';
 import { Bar } from '../components';
 import { GamePlanPicker } from '../GamePlanPicker';
 import { BetweenRounds, bannerFor, momentTone, ResultReveal, Scoreboard, type Corner } from '../FightBroadcast';
+import { answerPostFightInterview, buildPostFightInterview } from '@core/world/postfight-interview';
 import { useGame } from '../store';
 import { planSourceLabel, recallPlan, rememberPlan } from '@core/world/gameplan-memory';
 import { EstimatedRating, KeyValues, Notice, Panel, Rating, Tabs } from '../components';
@@ -141,7 +142,11 @@ export function FightPage() {
   const result: FightResult | null = bout?.resultId ? save.history.results[bout.resultId] ?? null : null;
   const a = bout ? save.fighters[bout.fighterAId] : null;
   const b = bout ? save.fighters[bout.fighterBId] : null;
-  const isPlayerBout = Boolean(bout && save.player.fighterId && (bout.fighterAId === save.player.fighterId || bout.fighterBId === save.player.fighterId));
+  const playerIds = save.player.fighterIds ?? (save.player.fighterId ? [save.player.fighterId] : []);
+  const activePlayerInBout = bout
+    ? playerIds.find((id) => bout.fighterAId === id || bout.fighterBId === id) ?? null
+    : null;
+  const isPlayerBout = Boolean(activePlayerInBout);
 
   const events = useMemo(() => result?.events ?? [], [result]);
   // Playback never runs past the finishing event. Nothing after it happened.
@@ -374,8 +379,24 @@ export function FightPage() {
 
   const eventsToShow = events.slice(0, shown);
   const corners: [Corner, Corner] = [
-    { name: a.name, lastName: a.lastName, record: recordLine(recordA) },
-    { name: b.name, lastName: b.lastName, record: recordLine(recordB) },
+    {
+      name: a.name,
+      lastName: a.lastName,
+      record: recordLine(recordA),
+      coachQuality: a.personalCoach?.level,
+      coachSpecialty: a.personalCoach?.specialty ?? null,
+      fightIq: a.subAttributes?.fightIq,
+      composure: a.subAttributes?.composure,
+    },
+    {
+      name: b.name,
+      lastName: b.lastName,
+      record: recordLine(recordB),
+      coachQuality: b.personalCoach?.level,
+      coachSpecialty: b.personalCoach?.specialty ?? null,
+      fightIq: b.subAttributes?.fightIq,
+      composure: b.subAttributes?.composure,
+    },
   ];
   const lastNames: Record<string, string> = { [a.id]: a.lastName, [b.id]: b.lastName };
   const fullNames: Record<string, string> = { [a.id]: a.name, [b.id]: b.name };
@@ -428,6 +449,27 @@ export function FightPage() {
         )}
       </div>
 
+      {event && (() => {
+        const siblingBouts = event.boutIds
+          .map((id) => save.bouts[id])
+          .filter(
+            (x) =>
+              x &&
+              x.id !== bout.id &&
+              x.status === 'scheduled' &&
+              (save.player.fighterIds ?? [save.player.fighterId]).some(
+                (pid) => pid && (x.fighterAId === pid || x.fighterBId === pid)
+              )
+          );
+        if (siblingBouts.length === 0) return null;
+        return (
+          <Notice kind="info">
+            Another one of your fighters is scheduled on this same event card.{' '}
+            <Link to={`/event/${event.id}`}>Return to {event.name} card</Link> after this bout to continue in order.
+          </Notice>
+        );
+      })()}
+
       {result && (
         <div ref={playbackRef} className={`fight-live scroll-anchor${sticky ? ' playing' : ''}`}>
           {revealing && (
@@ -456,12 +498,56 @@ export function FightPage() {
                 names={fullNames}
                 step={announceStep}
                 concluded={visibility.concluded}
-                playerId={isPlayerBout ? save.player.fighterId : null}
+                playerId={activePlayerInBout}
                 banner={finishBanner}
                 onShowNow={() => setAnnounced(true)}
               />
             </div>
           )}
+
+          {visibility.concluded && activePlayerInBout && result && (() => {
+            const savedRecord = save.postFightInterviews?.[`${bout.id}:${activePlayerInBout}`];
+            const prompt = savedRecord ? null : buildPostFightInterview(save, bout, result, activePlayerInBout);
+            if (!savedRecord && !prompt) return null;
+            return (
+              <Panel title={savedRecord ? 'Post-Fight Octagon Interview (Answered)' : prompt!.headline}>
+                {savedRecord ? (
+                  <div className="small">
+                    <p><strong>Tone:</strong> {savedRecord.tone}</p>
+                    <p className="dim">"{savedRecord.quote}"</p>
+                    <p className="faint">
+                      Fans {savedRecord.fanDelta >= 0 ? '+' : ''}{savedRecord.fanDelta} · Fame {savedRecord.fameDelta >= 0 ? '+' : ''}{savedRecord.fameDelta}
+                      {savedRecord.rivalryDelta !== 0 ? ` · Rivalry ${savedRecord.rivalryDelta >= 0 ? '+' : ''}${savedRecord.rivalryDelta}` : ''}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="small">
+                    <p className="faint">{prompt!.contextSummary}</p>
+                    <p style={{ marginTop: 6 }}><strong>{prompt!.question}</strong></p>
+                    <div className="col" style={{ gap: 6, marginTop: 8 }}>
+                      {prompt!.options.map((opt) => (
+                        <button
+                          key={opt.tone}
+                          type="button"
+                          className="small"
+                          style={{ textAlign: 'left', padding: '8px 10px' }}
+                          onClick={() => {
+                            useGame.getState().mutate((s) => {
+                              answerPostFightInterview(s, bout.id, activePlayerInBout, opt.tone);
+                            });
+                            useGame.getState().showToast(`Octagon interview answered (${opt.label}).`, 'good');
+                          }}
+                        >
+                          <strong>{opt.label}:</strong> "{opt.quote}"
+                          <div className="faint" style={{ marginTop: 2 }}>{opt.hint}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </Panel>
+            );
+          })()}
 
           {breakNow && (mode === 'live' || shown >= roundStopIndex) && (
             <div ref={breakRef}>

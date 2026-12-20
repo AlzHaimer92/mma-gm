@@ -1170,3 +1170,61 @@ export function faceoffChoices(rivalry: number, opponent: Fighter | null = null)
   }
   return base;
 }
+
+/**
+ * Generates concrete, individualized faceoff behavior driven by personality traits, fame,
+ * history, fight stakes, relationship tension, and transient mood.
+ */
+export function describeFaceoffBehavior(
+  opponent: Fighter | null,
+  player: Fighter | null,
+  rivalry: number,
+  isTitleBout = false,
+  isMainEvent = false
+): string {
+  if (!opponent) {
+    return 'Both athletes step forward on the stage as cameras move in for the final staredown.';
+  }
+  const traits = new Set(opponent.personality?.traits ?? []);
+  const name = opponent.name;
+  const mood = opponent.mood?.mood ?? null;
+  const fame = opponent.fame?.recognition ?? opponent.popularity ?? 20;
+  const stakes = isTitleBout
+    ? ' With the belt sitting between them, the room falls quiet.'
+    : isMainEvent
+      ? ' The main-event crowd leans in for every movement.'
+      : '';
+
+  let action: string;
+  if (rivalry >= 65 || (rivalry >= 45 && (traits.has('hot-tempered') || traits.has('aggressive') || mood === 'angry'))) {
+    action = `${name} marches right into your space, jaw clenched, forehead nearly brushing yours before security inches closer. They bark a sharp warning under their breath and refuse to break glare.`;
+  } else if (traits.has('arrogant') || traits.has('controversial') || traits.has('showman')) {
+    action = fame >= 60
+      ? `${name} grins at the cameras, flashes a slow point toward the crowd, then drifts close with chin raised and hands loose at their sides to steal the spotlight.`
+      : `${name} smirks wide, talks steadily over the flashbulbs, and holds an exaggerated flex to draw a reaction out of you.`;
+  } else if (traits.has('friendly') || traits.has('respectful') || traits.has('humble')) {
+    action = `${name} steps up with a calm nod, extends a quick appreciative tap to the chest, and keeps the stare clean and focused without any theatrics.`;
+  } else if (traits.has('calm') || traits.has('patient') || traits.has('strategic') || traits.has('disciplined')) {
+    action = `${name} settles onto their mark with steady breathing, hands clasped cleanly behind their back, eyes locked dead level with zero wasted motion.`;
+  } else if (traits.has('fearless') || traits.has('competitive')) {
+    action = `${name} plants their feet firmly, leans slightly forward with an intense, unblinking lock, and steps in half a beat closer than expected.`;
+  } else if (traits.has('reserved') || traits.has('private')) {
+    action = `${name} keeps their expression unreadable, gives a brief tight glance from under the brow, and steps back almost the instant the photographer signals.`;
+  } else if (mood === 'nervous' || mood === 'tense') {
+    action = `${name} bounces slightly on the heels, rolls one shoulder loose, and flicks their eyes briefly toward the crowd before forcing a stiff staredown.`;
+  } else if (rivalry >= 30) {
+    action = `${name} holds a hard, lingering look and drops a quiet remark as the promoter steps between you.`;
+  } else {
+    action = `${name} squares up squarely, chin tucked and fists lightly raised for the final stare.`;
+  }
+
+  const playerNote =
+    player?.personality?.traits.includes('showman')
+      ? ' You feel the crowd waiting for your turn on the mic or pose.'
+      : player?.personality?.traits.includes('calm')
+        ? ' You keep your pulse flat and stay composed across from them.'
+        : '';
+
+  return `${action}${stakes}${playerNote}`;
+}
+

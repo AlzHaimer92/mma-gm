@@ -43,6 +43,8 @@ function makePair(buildA: BuildType, buildB: BuildType, subSkillA = 70, grappleS
   b.build = buildB;
   a.ratings = { striking: 70, grappling: grappleSkillA, wrestling: 70, submissions: subSkillA, cardio: 75, durability: 72 };
   b.ratings = { striking: 70, grappling: grappleSkillB, wrestling: 70, submissions: subSkillB, cardio: 75, durability: 72 };
+  delete a.subAttributes;
+  delete b.subAttributes;
   a.injuries = [];
   b.injuries = [];
   return { a, b };

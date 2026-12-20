@@ -6,6 +6,7 @@ import { estimateRatings } from '@core/world/scouting';
 import { useGame } from '../store';
 import { EstimatedRating, KeyValues, Notice, Panel } from '../components';
 import { getBusiness } from '@core/world/business';
+import { isPlayerFighter } from '@core/world/player-roster';
 
 export function EventPage() {
   const save = useGame((s) => s.save)!;
@@ -33,6 +34,29 @@ export function EventPage() {
         <span className="tag">{event.tier.replace('-', ' ')}</span>
         {event.status === 'completed' && <span className="tag good">completed</span>}
       </div>
+
+      {(() => {
+        const playerBouts = bouts
+          .filter((b) => isPlayerFighter(save, b.fighterAId) || isPlayerFighter(save, b.fighterBId))
+          .sort((a, b) => a.boutOrder - b.boutOrder);
+        if (playerBouts.length < 2) return null;
+        const doneCount = playerBouts.filter((b) => b.status === 'completed').length;
+        const nextPending = playerBouts.find((b) => b.status === 'scheduled');
+        return (
+          <Notice kind={nextPending ? 'info' : 'good'}>
+            <strong>Your fighters on this card:</strong> {doneCount} / {playerBouts.length} completed.
+            {nextPending && (
+              <>
+                {' '}
+                Next scheduled bout:{' '}
+                <Link to={`/fight/${nextPending.id}`}>
+                  {save.fighters[nextPending.fighterAId]?.name} vs {save.fighters[nextPending.fighterBId]?.name}
+                </Link>
+              </>
+            )}
+          </Notice>
+        );
+      })()}
 
       {event.status === 'completed' && (
         <Panel title="Event summary">
@@ -167,7 +191,7 @@ export function EventPage() {
                   const result = b.resultId ? save.history.results[b.resultId] : null;
                   const estA = a ? estimateRatings(save, a) : null;
                   const estB = c ? estimateRatings(save, c) : null;
-                  const playerInvolved = save.player.fighterId === a?.id || save.player.fighterId === c?.id;
+                  const playerInvolved = isPlayerFighter(save, a?.id) || isPlayerFighter(save, c?.id);
                   return (
                     <tr key={b.id} className={playerInvolved ? 'highlight' : undefined}>
                       <td className="small dim bt-div">

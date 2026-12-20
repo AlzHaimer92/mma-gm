@@ -39,7 +39,7 @@ export function AddFighterPage() {
       careerStart: 'main',
     })
   );
-  const [shareGym, setShareGym] = useState(Boolean(firstFighter?.gymId));
+  const [shareGym, setShareGym] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const validationState = useMemo(() => validateCreatedFighterDraft(draft), [draft]);
@@ -66,14 +66,15 @@ export function AddFighterPage() {
   const submit = () => {
     setError(null);
     const gymId = shareGym && firstFighter?.gymId ? firstFighter.gymId : null;
+    const input = toCreateFighterInput(draft, gymId);
     const fighter = buildCreatedFighter(
-      toCreateFighterInput(draft, gymId),
+      input,
       (save.seed ^ 0x9e3779b9) >>> 0,
       save.date
     );
     const result = mutate((s) =>
       addSecondPlayerFighter(s, fighter, {
-        gymId,
+        gymId: input.gymId,
         regionalPromotionId: draft.careerStart === 'regional' && s.regional ? validationState.regionalPromotion?.id ?? null : null,
         makeActive: true,
       })

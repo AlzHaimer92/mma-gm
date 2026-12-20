@@ -2,6 +2,13 @@ import { BUILDS } from '../config/builds';
 import { clamp, percentile, Rng } from '../rng';
 import { addDays, ageOn, type IsoDate } from '../types/common';
 import { ovrDisplayed, ovrRaw, RATING_KEYS, type Fighter, type RatingKey, type Ratings } from '../types/fighter';
+import {
+  ensureSubAttributes,
+  SUB_ATTRIBUTE_KEYS,
+  SUB_ATTRIBUTE_TRAINING_MAP,
+  type SubAttributeKey,
+  type SubAttributes,
+} from '../config/attributes';
 
 /**
  * Aging and development.
@@ -343,41 +350,117 @@ export function ratingSnapshotFor(fighter: Fighter, date: IsoDate, reason: strin
   };
 }
 
-export const LEARNABLE_TECHNIQUES: { id: string; label: string; rating: RatingKey; minRating: number }[] = [
-  { id: 'jab-cross-hook', label: 'Jab-Cross-Hook', rating: 'striking', minRating: 52 },
-  { id: 'jab-low-kick', label: 'Jab to Low Kick', rating: 'striking', minRating: 50 },
-  { id: 'cross-lead-hook-rear-kick', label: 'Cross-Lead Hook-Rear Kick', rating: 'striking', minRating: 60 },
-  { id: 'jab-body-shot-head-hook', label: 'Jab-Body Shot-Head Hook', rating: 'striking', minRating: 58 },
-  { id: 'feint-overhand', label: 'Feint-Overhand', rating: 'striking', minRating: 56 },
-  { id: 'uppercut-hook', label: 'Uppercut-Hook', rating: 'striking', minRating: 55 },
-  { id: 'body-jab-head-cross', label: 'Body Jab-Head Cross', rating: 'striking', minRating: 53 },
-  { id: 'leg-kick-cross', label: 'Leg Kick-Cross', rating: 'striking', minRating: 54 },
-  { id: 'heel-hook', label: 'Heel Hook', rating: 'submissions', minRating: 62 },
-  { id: 'kneebar', label: 'Kneebar', rating: 'submissions', minRating: 60 },
-  { id: 'toe-hold', label: 'Toe Hold', rating: 'submissions', minRating: 60 },
-  { id: 'calf-slicer', label: 'Calf Slicer', rating: 'submissions', minRating: 66 },
-  { id: 'anaconda-choke', label: 'Anaconda Choke', rating: 'submissions', minRating: 58 },
-  { id: 'darce-choke', label: "D'Arce Choke", rating: 'submissions', minRating: 56 },
-  { id: 'north-south-choke', label: 'North-South Choke', rating: 'submissions', minRating: 58 },
-  { id: 'ezekiel-choke', label: 'Ezekiel Choke', rating: 'submissions', minRating: 62 },
-  { id: 'von-flue-choke', label: 'Von Flue Choke', rating: 'submissions', minRating: 64 },
-  { id: 'twister', label: 'Twister', rating: 'submissions', minRating: 72 },
+export const LEARNABLE_TECHNIQUES: { id: string; label: string; rating: RatingKey; minRating: number; discipline: string }[] = [
+  { id: 'jab-cross-hook', label: 'Jab-Cross-Hook', rating: 'striking', minRating: 52, discipline: 'boxing' },
+  { id: 'jab-low-kick', label: 'Jab to Low Kick', rating: 'striking', minRating: 50, discipline: 'kickboxing' },
+  { id: 'cross-lead-hook-rear-kick', label: 'Cross-Lead Hook-Rear Kick', rating: 'striking', minRating: 60, discipline: 'kickboxing' },
+  { id: 'jab-body-shot-head-hook', label: 'Jab-Body Shot-Head Hook', rating: 'striking', minRating: 58, discipline: 'boxing' },
+  { id: 'feint-overhand', label: 'Feint-Overhand', rating: 'striking', minRating: 56, discipline: 'boxing' },
+  { id: 'uppercut-hook', label: 'Uppercut-Hook', rating: 'striking', minRating: 55, discipline: 'boxing' },
+  { id: 'body-jab-head-cross', label: 'Body Jab-Head Cross', rating: 'striking', minRating: 53, discipline: 'boxing' },
+  { id: 'leg-kick-cross', label: 'Leg Kick-Cross', rating: 'striking', minRating: 54, discipline: 'muay-thai' },
+  { id: 'check-hook', label: 'Check Hook Counter', rating: 'striking', minRating: 57, discipline: 'boxing' },
+  { id: 'calf-kick-counter', label: 'Calf Kick Intercept', rating: 'striking', minRating: 56, discipline: 'kickboxing' },
+  { id: 'thai-clinch-knee', label: 'Plum Clinch Knee', rating: 'striking', minRating: 55, discipline: 'muay-thai' },
+  { id: 'single-leg-finish', label: 'Running-the-Pipe Single Leg', rating: 'wrestling', minRating: 52, discipline: 'wrestling' },
+  { id: 'double-leg-corner-run', label: 'Fence-Drive Double Leg', rating: 'wrestling', minRating: 56, discipline: 'wrestling' },
+  { id: 'collar-tie-snapdown', label: 'Collar Tie Snapdown', rating: 'wrestling', minRating: 54, discipline: 'wrestling' },
+  { id: 'sprawl-front-headlock', label: 'Sprawl to Front Headlock', rating: 'wrestling', minRating: 53, discipline: 'wrestling' },
+  { id: 'body-lock-trip', label: 'Body Lock Inside Trip', rating: 'grappling', minRating: 55, discipline: 'judo' },
+  { id: 'butterfly-sweep', label: 'Butterfly Hook Sweep', rating: 'grappling', minRating: 54, discipline: 'bjj' },
+  { id: 'hip-escape-recovery', label: 'Frame & Hip-Escape Guard Recovery', rating: 'grappling', minRating: 51, discipline: 'bjj' },
+  { id: 'heel-hook', label: 'Heel Hook', rating: 'submissions', minRating: 62, discipline: 'bjj' },
+  { id: 'kneebar', label: 'Kneebar', rating: 'submissions', minRating: 60, discipline: 'bjj' },
+  { id: 'toe-hold', label: 'Toe Hold', rating: 'submissions', minRating: 60, discipline: 'bjj' },
+  { id: 'calf-slicer', label: 'Calf Slicer', rating: 'submissions', minRating: 66, discipline: 'bjj' },
+  { id: 'anaconda-choke', label: 'Anaconda Choke', rating: 'submissions', minRating: 58, discipline: 'bjj' },
+  { id: 'darce-choke', label: "D'Arce Choke", rating: 'submissions', minRating: 56, discipline: 'bjj' },
+  { id: 'north-south-choke', label: 'North-South Choke', rating: 'submissions', minRating: 58, discipline: 'bjj' },
+  { id: 'ezekiel-choke', label: 'Ezekiel Choke', rating: 'submissions', minRating: 62, discipline: 'bjj' },
+  { id: 'von-flue-choke', label: 'Von Flue Choke', rating: 'submissions', minRating: 64, discipline: 'bjj' },
+  { id: 'twister', label: 'Twister', rating: 'submissions', minRating: 72, discipline: 'bjj' },
 ];
+
+/**
+ * Develops the 14 detailed sub-attributes strictly in proportion to the existing training focus
+ * and the core rating deltas computed by `developWeek`, guaranteeing average Ovr growth pace never
+ * accelerates.
+ */
+export function developSubAttributesWeek(
+  fighter: Fighter,
+  focus: Partial<Record<RatingKey, number>>,
+  coreDeltas: Partial<Record<RatingKey, number>>,
+  extraFocusTag?: 'sparring' | 'balanced' | 'game-plan' | 'conditioning' | 'recovery'
+): SubAttributes {
+  const subs = { ...ensureSubAttributes(fighter) };
+  // Compute mean core delta across the 6 ratings so sub-attribute drift tracks the exact same curve.
+  const meanCoreDelta = RATING_KEYS.reduce((s, k) => s + (coreDeltas[k] ?? 0), 0) / RATING_KEYS.length;
+
+  const subAccum: Partial<Record<SubAttributeKey, number>> = {};
+  const subWeightSum: Partial<Record<SubAttributeKey, number>> = {};
+
+  for (const rKey of RATING_KEYS) {
+    const share = Math.max(0, focus[rKey] ?? 0);
+    if (share <= 0) continue;
+    const map = SUB_ATTRIBUTE_TRAINING_MAP[rKey];
+    if (!map) continue;
+    const delta = coreDeltas[rKey] ?? meanCoreDelta;
+    for (const [subKey, w] of Object.entries(map) as [SubAttributeKey, number][]) {
+      subAccum[subKey] = (subAccum[subKey] ?? 0) + delta * share * w;
+      subWeightSum[subKey] = (subWeightSum[subKey] ?? 0) + share * w;
+    }
+  }
+
+  if (extraFocusTag && SUB_ATTRIBUTE_TRAINING_MAP[extraFocusTag]) {
+    const map = SUB_ATTRIBUTE_TRAINING_MAP[extraFocusTag];
+    for (const [subKey, w] of Object.entries(map) as [SubAttributeKey, number][]) {
+      subAccum[subKey] = (subAccum[subKey] ?? 0) + meanCoreDelta * 0.45 * w;
+      subWeightSum[subKey] = (subWeightSum[subKey] ?? 0) + 0.45 * w;
+    }
+  }
+
+  for (const k of SUB_ATTRIBUTE_KEYS) {
+    const wSum = subWeightSum[k] ?? 0;
+    const rawDelta = wSum > 0 ? (subAccum[k] ?? 0) / wSum : meanCoreDelta * 0.25;
+    // Keep strictly aligned with existing growth speed (no jump past 90, gentle floor at 15).
+    const clampedDelta = clamp(rawDelta, -0.35, 0.35);
+    subs[k] = Math.round(clamp(subs[k] + clampedDelta, 15, 90) * 100) / 100;
+  }
+  return subs;
+}
 
 /** Grants a new technique when skill, coaching, and RNG align. Returns the learned label or null. */
 export function tryLearnNewTechnique(
   fighter: Fighter,
   coachingQuality: number,
-  rng: Rng
+  rng: Rng,
+  preferCrossBackground = false
 ): string | null {
   const known = new Set(fighter.learnedTechniques ?? []);
-  const eligible = LEARNABLE_TECHNIQUES.filter(
+  const bg = fighter.fightingBackground ?? null;
+  let eligible = LEARNABLE_TECHNIQUES.filter(
     (t) => !known.has(t.id) && fighter.ratings[t.rating] >= t.minRating
   );
+  if (preferCrossBackground && bg) {
+    const cross = eligible.filter((t) => t.discipline !== bg);
+    if (cross.length > 0) eligible = cross;
+  }
   if (eligible.length === 0) return null;
   const chance = clamp(0.012 + (coachingQuality / 100) * 0.025, 0.008, 0.045);
   if (!rng.chance(chance)) return null;
   const picked = rng.pick(eligible);
   fighter.learnedTechniques = [...(fighter.learnedTechniques ?? []), picked.id];
   return picked.label;
+}
+
+/**
+ * Allows AI fighters (and player fighters out of camp) to gradually learn techniques outside their
+ * starting background without letting background act as a hard ceiling.
+ */
+export function tryLearnCrossBackgroundTechnique(
+  fighter: Fighter,
+  coachingQuality: number,
+  rng: Rng
+): string | null {
+  return tryLearnNewTechnique(fighter, coachingQuality * 0.85, rng, true);
 }

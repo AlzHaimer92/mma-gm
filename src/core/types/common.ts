@@ -171,9 +171,9 @@ export function formatDateShort(iso: IsoDate): string {
   return `${m}/${d}/${String(y).slice(2)}`;
 }
 
-const CURRENCY = new Intl.NumberFormat('en-US', {
+const CURRENCY = new Intl.NumberFormat('en-IE', {
   style: 'currency',
-  currency: 'USD',
+  currency: 'EUR',
   maximumFractionDigits: 0,
 });
 

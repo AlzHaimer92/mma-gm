@@ -10,7 +10,8 @@ import {
   tasksForBout,
   type FightWeekTask,
 } from '@core/world/fightweek';
-import { answerQuestion, applyMediaEffects, createSession, faceoffChoices, presserRng } from '@core/world/presser';
+import { answerQuestion, applyMediaEffects, createSession, describeFaceoffBehavior, faceoffChoices, presserRng } from '@core/world/presser';
+import { isPlayerFighter } from '@core/world/player-roster';
 import type { SocialEffects } from '@core/world/social';
 import {
   acceptOpponentMiss,
@@ -668,20 +669,27 @@ function CeremonialWeighInStage({ task, busy, onComplete, mutate }: { task: Figh
 function FaceoffStage({ task, busy, onComplete, mutate }: { task: FightWeekTask; busy: boolean; onComplete: (w: () => string) => void; mutate: ReturnType<typeof useGame.getState>['mutate'] }) {
   const save = useGame((s) => s.save)!;
   const bout = save.bouts[task.boutId];
-  const meId = save.player.fighterId;
+  const meId =
+    bout && isPlayerFighter(save, bout.fighterAId)
+      ? bout.fighterAId
+      : bout && isPlayerFighter(save, bout.fighterBId)
+        ? bout.fighterBId
+        : save.player.fighterId;
   const me = meId ? save.fighters[meId] : null;
   const opponent = me && bout ? save.fighters[bout.fighterAId === me.id ? bout.fighterBId : bout.fighterAId] : null;
-  // The real rivalry intensity, so a heated build actually unlocks the confrontational
-  // option rather than the list always looking the same.
   const rivalry = me && opponent ? findRivalry(save, me.id, opponent.id)?.intensity ?? 0 : 0;
   const choices = faceoffChoices(rivalry, opponent);
+  const behavior = describeFaceoffBehavior(
+    opponent,
+    me,
+    rivalry,
+    Boolean(bout?.isTitleFight || bout?.isInterimTitleFight || bout?.regionalTitle),
+    Boolean(bout?.isMainEvent)
+  );
 
   return (
     <Panel title={stageLabel(task.stage)}>
-      <p>
-        You and {opponent?.name} are brought face to face in front of the crowd. The cameras are close enough to hear
-        anything you say.
-      </p>
+      <p>{behavior}</p>
       <div className="replies">
         {choices.map((c) => (
           <button

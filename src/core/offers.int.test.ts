@@ -83,7 +83,7 @@ describe('requests on an offer', () => {
     const base = offer.showPay;
     const granted = respondToOffer(f.save, f.offerId, { kind: 'request-money', amount: Math.round(base * 1.02) }, new Rng(1));
     expect(granted.tone).toBe('good');
-    expect(granted.message).toMatch(/\$/);
+    expect(granted.message).toMatch(/€/);
     expect(offer.moneyGranted).toBe(true);
     const used = offer.requestsUsed;
     const again = respondToOffer(f.save, f.offerId, { kind: 'request-money', amount: Math.round(base * 1.2) }, new Rng(1));

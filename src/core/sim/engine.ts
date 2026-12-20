@@ -20,7 +20,8 @@ import { chooseAction, chooseInitiative, updateTactics, type Decision } from './
 import { effective, recoverStamina, spendStamina } from './effective';
 import { drawJudges, resolveDecision, scoreRoundForJudge, trueRoundScore, type JudgePersona } from './judging';
 import { buildPlanProfile, planCoherence } from './plan';
-import { tacticalProfileDelta } from '../world/profiles';
+import { deriveFighterProfile, tacticalProfileDelta } from '../world/profiles';
+import { deriveMovementStyle, ensureSubAttributes } from '../config/attributes';
 import {
   resolveClinchEntry,
   resolveDefensiveAction,
@@ -186,6 +187,18 @@ function buildSide(
     pointDeductions: 0,
     fouls: 0,
     finishedBy: null,
+    sub: ensureSubAttributes(f),
+    movementStyle: f.movementStyle ?? deriveMovementStyle(f),
+    styleKey: deriveFighterProfile(f).primary.key,
+    oppTdDefended: 0,
+    oppTdLanded: 0,
+    oppKicksLanded: 0,
+    oppMissedStrikes: 0,
+    oppLastAction: null,
+    oppActionRepeatCount: 0,
+    adaptedTags: [],
+    cornerCue: null,
+    chainDepth: 0,
   };
 }
 

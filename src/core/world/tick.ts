@@ -2,7 +2,7 @@ import { DIFFICULTY } from '../config/calibration';
 import { DIVISIONS, DIVISION_BY_ID, type DivisionId } from '../config/divisions';
 import { narrateResult } from '../narrative/render';
 import { applyDetail, detailForBout, shouldNarrate, shouldSummarizeRounds, type DetailContext, type SimDetail } from './detail';
-import { clamp, Rng } from '../rng';
+import { clamp, hashString, Rng } from '../rng';
 import { simulateFight, type FightSimOptions } from '../sim/engine';
 import { planFit } from '../sim/plan';
 import type { GamePlanKey, FightCardEvent } from '../types/world';
@@ -14,7 +14,16 @@ import { autoCampFor, finalizeCamp, runCampWeek } from './camp';
 import { compactSave } from './compaction';
 import { liveCampOf, withLiveCampIndex } from './indexes';
 import { applyPopularity, assignEventBonuses, computeLeverage, createContractOffer, decayPopularity, generateContract, popularityFromResult, purseForBout } from './economy';
-import { applyDeltas, developWeek, evenFocus, notePeakOvr, potConfidenceFor, retirementChance } from './development';
+import {
+  applyDeltas,
+  developSubAttributesWeek,
+  developWeek,
+  evenFocus,
+  notePeakOvr,
+  potConfidenceFor,
+  retirementChance,
+  tryLearnCrossBackgroundTechnique,
+} from './development';
 import { invalidatePot, prunePotCache, refreshPotForAll, updatePot } from './pot';
 import {
   GYM_DEBT_CHOICES,
@@ -1104,6 +1113,15 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
         rng
       );
       fighter.ratings = applyDeltas(fighter.ratings, deltas);
+      fighter.subAttributes = developSubAttributesWeek(fighter, evenFocus(), deltas, 'balanced');
+      // Allow AI fighters to gradually pick up cross-background techniques via a local deterministic
+      // RNG so the shared world RNG stream stays untouched.
+      if (fighter.id !== playerFighterId && !save.player.fighterIds?.includes(fighter.id)) {
+        const localRng = new Rng(hashString(`xlearn:${fighter.id}:${save.date}`));
+        if (localRng.chance(0.08)) {
+          tryLearnCrossBackgroundTechnique(fighter, coachQuality, localRng);
+        }
+      }
       notePeakOvr(fighter, save.date);
       restRecovery(fighter, 1);
 

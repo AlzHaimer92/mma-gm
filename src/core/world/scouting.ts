@@ -1,6 +1,7 @@
 import { CONFIDENCE_BAND, type Confidence } from '../types/common';
 import { clamp, hashString, Rng } from '../rng';
-import { ovrDisplayed, ovrRaw, RATING_KEYS, type Fighter, type FighterRatingEstimate, type Ratings } from '../types/fighter';
+import { RATING_KEYS, type Fighter, type FighterRatingEstimate, type Ratings } from '../types/fighter';
+import { ensureSubAttributes, fighterOvrDisplayed, fighterOvrRaw } from '../config/attributes';
 import type { SaveGame } from '../types/save';
 import { DIFFICULTY } from '../config/calibration';
 import { displayedPot } from './pot';
@@ -37,6 +38,7 @@ export function scoutingContextFor(save: SaveGame, fighter: Fighter): ScoutingCo
   const diff = DIFFICULTY[save.settings.difficulty];
   const ownFighter =
     save.player.fighterId === fighter.id ||
+    Boolean(save.player.fighterIds?.includes(fighter.id)) ||
     (save.player.gymId !== null && fighter.gymId === save.player.gymId);
 
   let scoutQuality = 40;
@@ -100,13 +102,14 @@ export function estimateRatings(save: SaveGame, fighter: Fighter, ctx?: Scouting
   const confidence = estimatedConfidence(fighter, context);
 
   if (exact) {
+    const exactOvr = fighterOvrDisplayed(fighter);
     return {
       ratings: { ...fighter.ratings },
       low: { ...fighter.ratings },
       high: { ...fighter.ratings },
-      ovr: ovrDisplayed(fighter.ratings),
-      ovrLow: ovrDisplayed(fighter.ratings),
-      ovrHigh: ovrDisplayed(fighter.ratings),
+      ovr: exactOvr,
+      ovrLow: exactOvr,
+      ovrHigh: exactOvr,
       // Clamped to Ovr like every other Pot on screen: the cached value can trail a fighter who
       // has grown since the last projection.
       pot: displayedPot(fighter),
@@ -130,7 +133,8 @@ export function estimateRatings(save: SaveGame, fighter: Fighter, ctx?: Scouting
     high[k] = clamp(Math.round(est + band / 2), 5, 99);
   }
 
-  const ovrEst = Math.round(ovrRaw(shown));
+  const sub = ensureSubAttributes(fighter);
+  const ovrEst = Math.round(fighterOvrRaw({ ...fighter, ratings: shown, subAttributes: sub }));
   const potOffset = rng.normal(0, band * 0.6);
   return {
     ratings: shown,

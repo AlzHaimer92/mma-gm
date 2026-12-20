@@ -41,26 +41,46 @@ export type PersonalityTrait =
   | 'controversial'
   | 'media-savvy'
   | 'private'
-  | 'fan-friendly';
+  | 'fan-friendly'
+  | 'calm'
+  | 'showman'
+  | 'competitive'
+  | 'friendly'
+  | 'patient'
+  | 'fearless'
+  | 'strategic'
+  | 'stubborn'
+  | 'resilient'
+  | 'perfectionist';
 
 export const PERSONALITY_TRAITS: PersonalityTrait[] = [
-  'humble',
-  'arrogant',
-  'respectful',
+  'confident',
   'aggressive',
+  'calm',
+  'humble',
+  'showman',
+  'disciplined',
+  'competitive',
+  'friendly',
+  'arrogant',
+  'patient',
+  'fearless',
+  'strategic',
+  'emotional',
   'reserved',
   'charismatic',
+  'stubborn',
+  'respectful',
+  'hot-tempered',
+  'resilient',
+  'perfectionist',
   'funny',
   'awkward',
   'honest',
   'calculating',
-  'emotional',
-  'hot-tempered',
   'loyal',
   'mercenary',
-  'disciplined',
   'reckless',
-  'confident',
   'insecure',
   'risk-averse',
   'fame-seeking',
@@ -75,20 +95,143 @@ export const PERSONALITY_TRAITS: PersonalityTrait[] = [
   'fan-friendly',
 ];
 
+/** The 20+ core traits surfaced first in the Create a Fighter picker. */
+export const SELECTABLE_PERSONALITY_TRAITS: PersonalityTrait[] = [
+  'confident',
+  'aggressive',
+  'calm',
+  'humble',
+  'showman',
+  'disciplined',
+  'competitive',
+  'friendly',
+  'arrogant',
+  'patient',
+  'fearless',
+  'strategic',
+  'emotional',
+  'reserved',
+  'charismatic',
+  'stubborn',
+  'respectful',
+  'hot-tempered',
+  'resilient',
+  'perfectionist',
+  'funny',
+  'loyal',
+  'reckless',
+  'legacy-focused',
+  'money-motivated',
+  'controversial',
+  'media-savvy',
+  'private',
+  'fan-friendly',
+];
+
+export const PERSONALITY_TRAIT_LABEL: Record<PersonalityTrait, string> = {
+  confident: 'Confident',
+  aggressive: 'Aggressive',
+  calm: 'Calm',
+  humble: 'Humble',
+  showman: 'Showman',
+  disciplined: 'Disciplined',
+  competitive: 'Competitive',
+  friendly: 'Friendly',
+  arrogant: 'Arrogant',
+  patient: 'Patient',
+  fearless: 'Fearless',
+  strategic: 'Strategic',
+  emotional: 'Emotional',
+  reserved: 'Reserved',
+  charismatic: 'Charismatic',
+  stubborn: 'Stubborn',
+  respectful: 'Respectful',
+  'hot-tempered': 'Hot-headed',
+  resilient: 'Resilient',
+  perfectionist: 'Perfectionist',
+  funny: 'Funny',
+  awkward: 'Awkward',
+  honest: 'Honest',
+  calculating: 'Calculating',
+  loyal: 'Loyal',
+  mercenary: 'Mercenary',
+  reckless: 'Reckless',
+  insecure: 'Insecure',
+  'risk-averse': 'Risk-averse',
+  'fame-seeking': 'Fame-seeking',
+  'money-motivated': 'Money-motivated',
+  'legacy-focused': 'Legacy-focused',
+  'family-oriented': 'Family-oriented',
+  'team-oriented': 'Team-oriented',
+  independent: 'Independent',
+  controversial: 'Controversial',
+  'media-savvy': 'Media-savvy',
+  private: 'Private',
+  'fan-friendly': 'Fan-friendly',
+};
+
+export const PERSONALITY_TRAIT_DESC: Record<PersonalityTrait, string> = {
+  confident: 'Self-assured in interviews, faceoffs and big moments.',
+  aggressive: 'Pushes pace and escalates verbal tension easily.',
+  calm: 'Measured under pressure, composed on fight week.',
+  humble: 'Deflects praise and earns strong hardcore respect.',
+  showman: 'Plays to the crowd and boosts bout hype.',
+  disciplined: 'Consistent habits and steady decision-making.',
+  competitive: 'Takes rivalries and rankings personally.',
+  friendly: 'Builds warm ties with teammates, coaches and fans.',
+  arrogant: 'Bold self-belief that polarizes media and opponents.',
+  patient: 'Waits for openings rather than forcing exchanges.',
+  fearless: 'Rarely intimidated by tough matchups or hostile crowds.',
+  strategic: 'Reads situations carefully in media and game planning.',
+  emotional: 'Feels highs and lows strongly after big results.',
+  reserved: 'Says little in public; keeps a quiet camp.',
+  charismatic: 'Naturally draws cameras, sponsors and fan attention.',
+  stubborn: 'Slow to back down from a plan or an argument.',
+  respectful: 'Shows courtesy to opponents and traditions.',
+  'hot-tempered': 'Quick to flare up at taunts and faceoffs.',
+  resilient: 'Bounces back mentally from setbacks and rough rounds.',
+  perfectionist: 'High self-standards; rarely satisfied with narrow wins.',
+  funny: 'Uses humor to disarm rivals and win crowds.',
+  awkward: 'Sometimes stiff on camera, occasionally endearing.',
+  honest: 'Blunt and direct without media spin.',
+  calculating: 'Chooses words and timing for maximum leverage.',
+  loyal: 'Sticks tightly with coaches and longtime teammates.',
+  mercenary: 'Views the sport strictly as business and leverage.',
+  reckless: 'Takes high-risk choices inside and outside the cage.',
+  insecure: 'Sensitive to criticism and losing streaks.',
+  'risk-averse': 'Prefers careful matchups and safe openings.',
+  'fame-seeking': 'Targets marquee names and headline moments.',
+  'money-motivated': 'Negotiates hard for purses and bonuses.',
+  'legacy-focused': 'Chases titles and meaningful wins over easy paychecks.',
+  'family-oriented': 'Values stability and time near home.',
+  'team-oriented': 'Thrives in group camps and locker rooms.',
+  independent: 'Prefers running their own path and circle.',
+  controversial: 'Sparks debate, rivalry intensity and polarized fame.',
+  'media-savvy': 'Handles pressers and storylines effortlessly.',
+  private: 'Avoids drama and guards personal life.',
+  'fan-friendly': 'Connects warmly with audiences and supporters.',
+};
+
 /** Traits that cannot sensibly be held at the same time. */
 export const TRAIT_CONFLICTS: [PersonalityTrait, PersonalityTrait][] = [
   ['humble', 'arrogant'],
   ['respectful', 'controversial'],
   ['reserved', 'charismatic'],
+  ['reserved', 'showman'],
   ['confident', 'insecure'],
   ['disciplined', 'reckless'],
   ['loyal', 'mercenary'],
   ['private', 'media-savvy'],
   ['private', 'fame-seeking'],
   ['risk-averse', 'reckless'],
+  ['risk-averse', 'fearless'],
   ['legacy-focused', 'money-motivated'],
   ['team-oriented', 'independent'],
   ['funny', 'awkward'],
+  ['calm', 'hot-tempered'],
+  ['patient', 'aggressive'],
+  ['friendly', 'controversial'],
+  ['strategic', 'reckless'],
 ];
 
 export interface Personality {
@@ -105,6 +248,27 @@ export interface Personality {
   temper: number;
   /** How much recent player choices have shifted public perception, 0 to 1. */
   identityDrift: number;
+}
+
+/** Transient emotional state separate from permanent personality traits. */
+export type FighterMoodKind =
+  | 'calm'
+  | 'focused'
+  | 'confident'
+  | 'energized'
+  | 'motivated'
+  | 'tense'
+  | 'nervous'
+  | 'frustrated'
+  | 'angry'
+  | 'fatigued';
+
+export interface FighterMoodState {
+  mood: FighterMoodKind;
+  /** Intensity 0 to 100. */
+  intensity: number;
+  reason: string;
+  updatedOn: IsoDate;
 }
 
 // ---------------------------------------------------------------------------

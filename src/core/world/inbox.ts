@@ -242,3 +242,51 @@ export const SENDER_LABEL: Record<MessageSender, string> = {
   'contract-rep': 'Contracts',
   system: 'System',
 };
+
+/**
+ * Generates contextual, personality-aware reply choices tailored to a specific message sender,
+ * category, and content hint (coach camp plan, opponent taunt, media inquiry, or check-in).
+ */
+export function contextualRepliesFor(
+  msg: Pick<InboxMessage, 'sender' | 'category' | 'subject' | 'body'>,
+  traits: string[] = []
+): InboxChoice[] {
+  const text = `${msg.subject} ${msg.body}`.toLowerCase();
+  const isCoach = msg.sender === 'head-coach' || msg.sender === 'specialist-coach' || msg.sender === 'gym-owner';
+  const isFighter = msg.sender === 'fighter';
+  const isMedia = msg.sender === 'media';
+  const isBold = traits.includes('aggressive') || traits.includes('arrogant') || traits.includes('hot-tempered') || traits.includes('showman');
+  const isCalm = traits.includes('calm') || traits.includes('humble') || traits.includes('respectful') || traits.includes('disciplined');
+
+  if (isCoach && /camp|plan|focus|round|sparring/.test(text)) {
+    return [
+      { key: 'ctx-commit', label: 'Lock in the camp plan', hint: 'Trust the staff and run the exact schedule.' },
+      { key: 'ctx-adjust', label: 'Ask to sharpen one specific phase', hint: 'Suggest extra reps on the area you want ready first.' },
+      { key: 'ctx-pace', label: isBold ? 'Push harder sparring volume' : 'Keep sparring smart and fresh', hint: 'Tailor the physical load toward fight week.' },
+    ];
+  }
+  if (isFighter) {
+    return [
+      { key: 'ctx-respect', label: 'Keep it respectful and focused', hint: 'Acknowledge the message and let fight night speak.' },
+      { key: 'ctx-needle', label: isCalm ? 'Stay cool and brush it off' : 'Fire back and raise the heat', hint: isCalm ? 'Give them zero emotional leverage.' : 'Match their tone and sell the rivalry.' },
+      { key: 'ctx-date', label: 'Ask them to sign the bout agreement', hint: 'Cut the talk and move directly to business.' },
+    ];
+  }
+  if (isMedia) {
+    return [
+      { key: 'ctx-short', label: 'Give a crisp professional quote', hint: 'Answer the question directly without extra drama.' },
+      { key: 'ctx-headline', label: isBold ? 'Deliver a bold headline answer' : 'Highlight your camp and preparation', hint: 'Shape the story going into the card.' },
+    ];
+  }
+  if (msg.sender === 'manager' || msg.category === 'contract') {
+    return [
+      { key: 'ctx-align', label: 'Confirm and move forward', hint: 'Stay aligned with management on next steps.' },
+      { key: 'ctx-leverage', label: 'Ask for more leverage and options', hint: 'Push management to explore better terms or matchups.' },
+    ];
+  }
+  return [
+    { key: 'ctx-ack', label: 'Acknowledge message', hint: 'Keep everything noted on file.' },
+    { key: 'ctx-followup', label: 'Ask for a quick follow-up', hint: 'Request more detail before deciding.' },
+  ];
+}
+

@@ -11,6 +11,24 @@ import {
   type ExpenseKind,
   type IncomeKind,
 } from '@core/world/finance';
+import {
+  acquireHousing,
+  buyCar,
+  CAR_CATALOG,
+  carQuote,
+  COUNTRY_ECONOMY_PROFILES,
+  economyProfileForCountry,
+  HOUSING_CATALOG,
+  housingQuote,
+  monthlyLifestyleCost,
+  OPTIONAL_CAREER_EXPENSES,
+  purchaseCareerExpense,
+  relocateFighter,
+  repairHousing,
+  sellCar,
+  sellOwnedHousing,
+  serviceCar,
+} from '@core/world/lifestyle';
 import { KeyValues, Notice, Panel, Tabs } from '../components';
 import { useGame } from '../store';
 
@@ -26,7 +44,10 @@ import { useGame } from '../store';
  */
 export function MoneyPage() {
   const save = useGame((s) => s.save)!;
+  const mutate = useGame((s) => s.mutate);
+  const showToast = useGame((s) => s.showToast);
   const [tab, setTab] = useState('overview');
+  const [carMode, setCarMode] = useState<'new' | 'used'>('new');
 
   const meId = save.player.fighterId;
   const me = meId ? save.fighters[meId] : null;
@@ -61,6 +82,10 @@ export function MoneyPage() {
       <Tabs
         tabs={[
           { key: 'overview', label: 'Overview' },
+          { key: 'housing', label: 'Housing' },
+          { key: 'vehicles', label: 'Vehicles' },
+          { key: 'actions', label: 'Career expenses' },
+          { key: 'relocation', label: 'Relocation' },
           { key: 'ledger', label: 'Ledger' },
           { key: 'earnings', label: 'Earnings' },
           { key: 'expenses', label: 'Expenses' },
@@ -87,6 +112,8 @@ export function MoneyPage() {
                 ['Net worth estimate', formatMoney(finance.netWorthEstimate)],
                 ['Debt', finance.debt > 0 ? formatMoney(finance.debt) : 'None'],
                 ['Monthly outgoings', formatMoney(finance.monthlyExpenses)],
+                ['Housing & vehicles upkeep', formatMoney(monthlyLifestyleCost(me))],
+                ['Residence (nationality)', `${me.residenceCountry ?? me.country} (${me.country})`],
                 ['Runway', runway],
                 ['Financial pressure', finance.pressure],
                 ['Retirement security', finance.retirementSecurity],
@@ -152,6 +179,7 @@ export function MoneyPage() {
           <KeyValues
             rows={[
               ['Monthly outgoings', formatMoney(finance.monthlyExpenses)],
+              ['Housing & vehicles upkeep', formatMoney(monthlyLifestyleCost(me))],
               ['Cash now', formatMoney(finance.cash)],
               ['Months covered', runway],
               ['Pressure', finance.pressure],
@@ -164,6 +192,360 @@ export function MoneyPage() {
           </p>
         </Panel>
       )}
+
+      {tab === 'housing' && (() => {
+        const residence = me.residenceCountry ?? me.country;
+        const prof = economyProfileForCountry(residence);
+        return (
+          <div className="grid c2">
+            <Panel title="Current housing">
+              {me.housing ? (
+                <>
+                  <KeyValues
+                    rows={[
+                      ['Property', `${me.housing.label} (${me.housing.tenure === 'own' ? 'Owned' : 'Rented'})`],
+                      ['Location', me.housing.country],
+                      ['Monthly rent', me.housing.monthlyRent > 0 ? formatMoney(me.housing.monthlyRent) : 'None'],
+                      ['Monthly upkeep', formatMoney(me.housing.monthlyUpkeep)],
+                      ['Estimated value', me.housing.tenure === 'own' ? formatMoney(me.housing.estimatedValue) : 'N/A'],
+                      ['Condition', `${me.housing.condition}/100`],
+                    ]}
+                  />
+                  <div className="row mt">
+                    <button
+                      className="small"
+                      disabled={me.housing.condition >= 98}
+                      onClick={() => {
+                        const res = mutate((s) => {
+                          const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                          return f ? repairHousing(s, f) : null;
+                        });
+                        if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                      }}
+                    >
+                      Repair / maintain
+                    </button>
+                    <button
+                      className="small"
+                      onClick={() => {
+                        const res = mutate((s) => {
+                          const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                          return f ? sellOwnedHousing(s, f) : null;
+                        });
+                        if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                      }}
+                    >
+                      {me.housing.tenure === 'own' ? 'Sell property' : 'End lease'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="dim">Using default baseline housing in {residence}. Pick a tier to rent or buy.</p>
+              )}
+              <p className="small faint mt">
+                Prices are adjusted for {residence} (cost index {prof.costIndex.toFixed(2)}, all values shown in EUR).
+              </p>
+            </Panel>
+
+            <Panel title={`Housing market (${residence})`}>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tier</th>
+                    <th className="num">Rent/mo</th>
+                    <th className="num">Buy</th>
+                    <th className="num">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {HOUSING_CATALOG.map((h) => {
+                    const q = housingQuote(h.id, residence);
+                    const isCurrent = me.housing?.tierId === h.id && me.housing.country === residence;
+                    return (
+                      <tr key={h.id}>
+                        <td>
+                          <strong>{h.label}</strong>
+                          <div className="small faint">{h.description}</div>
+                        </td>
+                        <td className="num nowrap">{formatMoney(q.monthlyRent)}</td>
+                        <td className="num nowrap">{formatMoney(q.buyPrice)}</td>
+                        <td className="num nowrap">
+                          <button
+                            className="small"
+                            disabled={isCurrent && me.housing?.tenure === 'rent'}
+                            onClick={() => {
+                              const res = mutate((s) => {
+                                const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                                return f ? acquireHousing(s, f, h.id, 'rent') : null;
+                              });
+                              if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                            }}
+                          >
+                            Rent
+                          </button>{' '}
+                          <button
+                            className="small primary"
+                            disabled={isCurrent && me.housing?.tenure === 'own'}
+                            onClick={() => {
+                              const res = mutate((s) => {
+                                const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                                return f ? acquireHousing(s, f, h.id, 'own') : null;
+                              });
+                              if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                            }}
+                          >
+                            Buy
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Panel>
+          </div>
+        );
+      })()}
+
+      {tab === 'vehicles' && (() => {
+        const residence = me.residenceCountry ?? me.country;
+        const ownedCars = me.cars ?? [];
+        return (
+          <div className="grid c2">
+            <Panel title={`Garage (${ownedCars.length})`}>
+              {ownedCars.length === 0 ? (
+                <p className="dim">No vehicles owned yet. Buying a car adds fuel, insurance, and service upkeep in EUR.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Vehicle</th>
+                      <th className="num">Upkeep/mo</th>
+                      <th className="num">Cond.</th>
+                      <th className="num">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ownedCars.map((car) => (
+                      <tr key={car.id}>
+                        <td>
+                          <strong>{car.year} {car.brand} {car.model}</strong>
+                          <div className="small faint">
+                            {car.isUsed ? 'Used' : 'New'} - {car.mileageKm.toLocaleString('en-IE')} km - Est. {formatMoney(car.estimatedValue)}
+                          </div>
+                        </td>
+                        <td className="num nowrap">
+                          {formatMoney(car.monthlyFuel + car.monthlyInsurance + Math.round(car.yearlyService / 12))}
+                        </td>
+                        <td className="num">{car.condition}%</td>
+                        <td className="num nowrap">
+                          <button
+                            className="small"
+                            disabled={car.condition >= 98}
+                            onClick={() => {
+                              const res = mutate((s) => {
+                                const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                                return f ? serviceCar(s, f, car.id) : null;
+                              });
+                              if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                            }}
+                          >
+                            Service
+                          </button>{' '}
+                          <button
+                            className="small"
+                            onClick={() => {
+                              const res = mutate((s) => {
+                                const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                                return f ? sellCar(s, f, car.id) : null;
+                              });
+                              if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                            }}
+                          >
+                            Sell
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Panel>
+
+            <Panel title="Vehicle showroom">
+              <div className="row mb">
+                <button className={`small ${carMode === 'new' ? 'primary' : ''}`} onClick={() => setCarMode('new')}>
+                  New (2026)
+                </button>
+                <button className={`small ${carMode === 'used' ? 'primary' : ''}`} onClick={() => setCarMode('used')}>
+                  Used (2021)
+                </button>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Brand & model</th>
+                    <th className="num">Price</th>
+                    <th className="num">Fuel + Ins./mo</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {CAR_CATALOG.map((entry) => {
+                    const q = carQuote(entry, carMode === 'used', residence);
+                    return (
+                      <tr key={entry.brand}>
+                        <td>
+                          <strong>{entry.brand}</strong>
+                          <div className="small faint">{entry.model}</div>
+                        </td>
+                        <td className="num nowrap">{formatMoney(q.price)}</td>
+                        <td className="num nowrap">{formatMoney(q.monthlyFuel + q.monthlyInsurance)}</td>
+                        <td className="num nowrap">
+                          <button
+                            className="small primary"
+                            onClick={() => {
+                              const res = mutate((s) => {
+                                const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                                return f ? buyCar(s, f, entry.brand, carMode === 'used') : null;
+                              });
+                              if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                            }}
+                          >
+                            Buy
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Panel>
+          </div>
+        );
+      })()}
+
+      {tab === 'actions' && (() => {
+        const residence = me.residenceCountry ?? me.country;
+        const prof = economyProfileForCountry(residence);
+        return (
+          <Panel title="Optional career expenses">
+            <p className="small dim">
+              Practical investments around your career and promotion. No separate gear or nutrition categories, and no
+              direct base rating bonuses. Prices reflect {residence} (EUR).
+            </p>
+            <table className="mt">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th className="num">Cost</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {OPTIONAL_CAREER_EXPENSES.map((item) => {
+                  const cost = Math.round(item.cost * prof.costIndex);
+                  return (
+                    <tr key={item.key}>
+                      <td>
+                        <strong>{item.label}</strong>
+                        <div className="small faint">{item.description}</div>
+                      </td>
+                      <td className="num nowrap">{formatMoney(cost)}</td>
+                      <td className="num nowrap">
+                        <button
+                          className="small primary"
+                          onClick={() => {
+                            const res = mutate((s) => {
+                              const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                              return f ? purchaseCareerExpense(s, f, item.key) : null;
+                            });
+                            if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                          }}
+                        >
+                          Pay
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Panel>
+        );
+      })()}
+
+      {tab === 'relocation' && (() => {
+        const current = me.residenceCountry ?? me.country;
+        const curProf = economyProfileForCountry(current);
+        return (
+          <div className="grid c2">
+            <Panel title="Residence & nationality">
+              <KeyValues
+                rows={[
+                  ['Current residence', current],
+                  ['Nationality (unchanged)', me.country],
+                  ['Cost of living index', curProf.costIndex.toFixed(2)],
+                  ['Est. effective tax rate', `${Math.round(curProf.taxRate * 100)}%`],
+                  ['Reference FX rate', `1 EUR = ${curProf.fxPerEur} ${curProf.localCurrency}`],
+                ]}
+              />
+              <p className="small faint mt">
+                Relocating updates where you live, housing and vehicle pricing, and effective tax context. Your
+                nationality always stays {me.country}.
+              </p>
+            </Panel>
+
+            <Panel title="Move to another country">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Country</th>
+                    <th className="num">Cost index</th>
+                    <th className="num">Tax</th>
+                    <th className="num">Move cost</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {COUNTRY_ECONOMY_PROFILES.map((p) => {
+                    const isHere = p.country === current;
+                    const moveCost = Math.round(3200 + p.costIndex * 1800);
+                    return (
+                      <tr key={p.country}>
+                        <td>
+                          <strong>{p.country}</strong>
+                          <div className="small faint">
+                            {p.summary} ({p.localCurrency}: {p.fxPerEur} per EUR)
+                          </div>
+                        </td>
+                        <td className="num">{p.costIndex.toFixed(2)}</td>
+                        <td className="num">{Math.round(p.taxRate * 100)}%</td>
+                        <td className="num nowrap">{formatMoney(moveCost)}</td>
+                        <td className="num nowrap">
+                          <button
+                            className="small primary"
+                            disabled={isHere}
+                            onClick={() => {
+                              const res = mutate((s) => {
+                                const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                                return f ? relocateFighter(s, f, p.country) : null;
+                              });
+                              if (res) showToast(res.message, res.ok ? 'good' : 'bad');
+                            }}
+                          >
+                            {isHere ? 'Current' : 'Relocate'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Panel>
+          </div>
+        );
+      })()}
 
       {tab === 'ledger' && (
         <Panel title="Recent movements">

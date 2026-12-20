@@ -333,8 +333,8 @@ describe('calendar helpers', () => {
     expect(ageOn(null, '2026-07-29')).toBeNull();
   });
 
-  it('formats currency in en-US', () => {
-    expect(formatMoney(1234567)).toBe('$1,234,567');
+  it('formats currency in EUR', () => {
+    expect(formatMoney(1234567)).toBe('€1,234,567');
     expect(formatMoney(null)).toBe('Unknown');
   });
 });
