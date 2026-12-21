@@ -1220,6 +1220,15 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
   }
 
   for (const me of regionalPlayers) {
+    // Fighters inside the TUF House or under a temporary TUF/DWCS deal cannot compete or sign elsewhere.
+    const inActiveTuf = Boolean(
+      save.pathways?.activeTuf?.status === 'active' &&
+        save.pathways.activeTuf.participants.some((p) => p.fighterId === me.id)
+    );
+    const activeDeal = me.contractId ? save.contracts[me.contractId] : null;
+    if (inActiveTuf || (activeDeal?.status === 'active' && (activeDeal.contractKind === 'tuf' || activeDeal.contractKind === 'dwcs'))) {
+      continue;
+    }
     const myPromotion = me.circuit ? promotionConfig(me.circuit) : null;
     if (!myPromotion) continue;
     // Turning professional.

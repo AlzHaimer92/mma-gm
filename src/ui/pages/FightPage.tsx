@@ -1200,6 +1200,20 @@ function Aftermath({ save, bout, result }: { save: SaveGame; bout: Bout; result:
     <div className="mt">
       <h3>Aftermath</h3>
       <KeyValues rows={rows} />
+      {bout.pathwayKind === 'tuf' && (
+        <div className="row mt">
+          <Link className="btn small primary" to="/tuf">
+            Return to TUF House
+          </Link>
+        </div>
+      )}
+      {bout.pathwayKind === 'dwcs' && (
+        <div className="row mt">
+          <Link className="btn small primary" to="/dwcs">
+            View Dana White's decision
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

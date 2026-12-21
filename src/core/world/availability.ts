@@ -41,7 +41,9 @@ export type BlockReason =
   | 'no-contract'
   | 'contract-exhausted'
   | 'turnaround-too-short'
-  | 'camp-too-short';
+  | 'camp-too-short'
+  | 'tuf-contract'
+  | 'dwcs-contract';
 
 export const BLOCK_REASON_TEXT: Record<BlockReason, string> = {
   retired: 'Retired.',
@@ -67,6 +69,8 @@ export const BLOCK_REASON_TEXT: Record<BlockReason, string> = {
   'contract-exhausted': 'No fights left on the contract.',
   'turnaround-too-short': 'Too soon after the last fight.',
   'camp-too-short': 'Not enough notice to prepare.',
+  'tuf-contract': 'Under an active The Ultimate Fighter contract.',
+  'dwcs-contract': 'Committed to a Dana White\'s Contender Series bout.',
 };
 
 /** Days after an offer is declined or expires before that fighter is approached again. */
@@ -156,6 +160,16 @@ export function offerBlockReason(save: SaveGame, fighter: Fighter, opts: Availab
   }
 
   if (opts.takenFighterIds?.has(fighter.id)) return 'booked';
+  // Temporary TUF/DWCS exclusivity blocks offers from all other promotions.
+  const activeTuf = save.pathways?.activeTuf;
+  if (activeTuf && activeTuf.status === 'active' && activeTuf.participants.some((p) => p.fighterId === fighter.id)) {
+    return 'tuf-contract';
+  }
+  const activeContract = fighter.contractId ? save.contracts[fighter.contractId] : null;
+  if (activeContract && activeContract.status === 'active') {
+    if (activeContract.contractKind === 'tuf') return 'tuf-contract';
+    if (activeContract.contractKind === 'dwcs') return 'dwcs-contract';
+  }
   const live = hasLiveBooking(save, fighter);
   if (live) {
     if (daysBetween(save.date, live.date) <= FIGHT_WEEK_DAYS) return 'fight-week';

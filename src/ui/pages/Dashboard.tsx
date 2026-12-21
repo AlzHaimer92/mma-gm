@@ -17,6 +17,7 @@ import { estimateRatings } from '@core/world/scouting';
 import { actionableMessages } from '@core/world/inbox';
 import { CALL_UP_THRESHOLD, callUpReadiness, promotionConfig, promotionOfFighter, TRYOUT_THRESHOLD } from '@core/world/regional';
 import { displayedPot } from '@core/world/pot';
+import { tufDaysRemaining } from '@core/world/pathways';
 import { headliner } from '../headliner';
 
 export function DashboardPage() {
@@ -188,6 +189,30 @@ export function DashboardPage() {
             </Panel>
           );
         })()}
+        {fighter && save.pathways?.activeTuf?.status === 'active' && (
+          <Panel title={`TUF Season ${save.pathways.activeTuf.season}`} actions={<Link to="/tuf" className="btn small">Open TUF</Link>}>
+            <p className="small">
+              Week {save.pathways.activeTuf.currentWeek ?? 1} · {tufDaysRemaining(save, save.pathways.activeTuf)} days remaining. Your coach handles the weekly training schedule while you compete inside the house.
+            </p>
+          </Panel>
+        )}
+        {fighter && save.pathways?.activeDwcs && (
+          <Panel title={`DWCS Season ${save.pathways.activeDwcs.season}`} actions={<Link to="/dwcs" className="btn small">Open DWCS</Link>}>
+            <p className="small">
+              Booked vs <strong>{save.pathways.activeDwcs.opponentName}</strong> on {formatDate(save.pathways.activeDwcs.date)}.
+            </p>
+          </Panel>
+        )}
+        {fighter && !save.pathways?.activeTuf && save.pathways?.pendingTufInvite?.status === 'pending' && (
+          <Panel title="TUF Invitation" actions={<Link to="/tuf" className="btn small primary">Review</Link>}>
+            <p className="small">You have been invited to The Ultimate Fighter Season {save.pathways.pendingTufInvite.season}. Reply by {formatDate(save.pathways.pendingTufInvite.deadline)}.</p>
+          </Panel>
+        )}
+        {fighter && !save.pathways?.activeDwcs && save.pathways?.pendingDwcsInvite?.status === 'pending' && (
+          <Panel title="DWCS Invitation" actions={<Link to="/dwcs" className="btn small primary">Review</Link>}>
+            <p className="small">You have been invited to Dana White's Contender Series vs {save.pathways.pendingDwcsInvite.opponentName}. Reply by {formatDate(save.pathways.pendingDwcsInvite.deadline)}.</p>
+          </Panel>
+        )}
         <Panel title="Next fight">
           {nextBout && opponent ? (
             <>

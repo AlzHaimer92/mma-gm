@@ -12,6 +12,7 @@ import { applyCalloutResponse, type CalloutResponse } from './relationships';
 import { applyForcedMoveChoice } from './weightclass';
 import { messageRecipientId } from './inbox';
 import { applyConversationReply, isConversationChoice } from './inbox-conversations';
+import { applyPathwayInviteChoice } from './pathways';
 
 /**
  * Consequence handlers, one per inbox category.
@@ -77,6 +78,11 @@ registerDecisionHandler('career', (save, message, choiceKey, rng) => {
     return reaction ?? 'Posted.';
   }
   if (message.linkedCalloutId) return calloutChoice(save, message, choiceKey, rng);
+  if (message.linkedPathwayKind) {
+    const recId = messageRecipientId(save, message);
+    if (!recId) return 'Noted.';
+    return applyPathwayInviteChoice(save, recId, choiceKey) ?? 'Noted.';
+  }
   const me = playerFor(save, message);
   const move = me ? applyForcedMoveChoice(save, me, choiceKey, rng) : null;
   if (move !== null) return move;

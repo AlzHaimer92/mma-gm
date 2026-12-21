@@ -88,6 +88,10 @@ export interface Contract {
   negotiationHistory: NegotiationRound[];
   signedOn: IsoDate;
   note: string;
+  /** Optional contract category to enforce TUF/DWCS exclusivity without breaking standard/regional deals. */
+  contractKind?: 'standard' | 'regional' | 'tuf' | 'dwcs';
+  /** Underlying regional/standard contract paused while on a temporary TUF or DWCS deal. */
+  savedPreviousContractId?: ContractId | null;
 }
 
 export interface NegotiationRound {
@@ -437,6 +441,8 @@ export interface InboxMessage {
   aboutSponsorId?: string;
   linkedSocialId?: string;
   linkedCalloutId?: string;
+  /** Identifies invite-only pathway messages (TUF / DWCS) handled via inbox decisions. */
+  linkedPathwayKind?: 'tuf-invite' | 'dwcs-invite';
   decisionCreatedOn?: IsoDate;
   decisionResolvedOn?: IsoDate;
   /** When consequences were applied. Present exactly once, so a retry cannot repeat them. */

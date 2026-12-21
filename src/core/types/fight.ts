@@ -562,6 +562,8 @@ export interface Bout {
   bookingReason: string;
   /** The structured matchmaking category, so the interface can label why this fight exists. */
   bookingKind?: string;
+  /** Set on pathway showcase/tournament bouts (TUF or DWCS). Optional for older saves. */
+  pathwayKind?: 'tuf' | 'dwcs';
   /** The judges and referee assigned to this bout, resolved against `save.officials`. */
   officials?: { judgeIds: string[]; refereeId: string | null };
   /**

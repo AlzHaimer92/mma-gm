@@ -100,6 +100,14 @@ import { REGIONAL_LEVELS } from '../config/regional';
 import { applyBonusAward, record } from './finance';
 import { advancePersonalCoachMonth } from './personal-coach';
 import { generateContextualCareerMessage } from './inbox-conversations';
+import {
+  applyDwcsBoutResult,
+  applyTufBoutResult,
+  DWCS_PROMOTION_ID,
+  maybeSendPathwayInvites,
+  runTufDay,
+  TUF_PROMOTION_ID,
+} from './pathways';
 
 /**
  * The world clock.
@@ -523,9 +531,10 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
       void split;
     }
 
-    // Contract consumption.
+    // Contract consumption (TUF/DWCS manage their own temporary contract lifecycle).
+    const isPathwayBout = event?.promotionId === TUF_PROMOTION_ID || event?.promotionId === DWCS_PROMOTION_ID;
     const contract = fighter.contractId ? save.contracts[fighter.contractId] : null;
-    if (contract) {
+    if (contract && !isPathwayBout) {
       contract.fightsRemaining = Math.max(0, contract.fightsRemaining - 1);
       if (contract.fightsRemaining === 0) contract.status = 'expired';
     }
@@ -620,9 +629,15 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
   recordFightBetween(save, a.id, b.id, result.boutId, result.winnerId, result.fightQuality > 70);
 
   if (regional) {
-    // The regional circuit settles its own standings and belt. None of the main promotion's
-    // rankings, titles or contender claims are touched by a regional bout.
-    applyRegionalResult(save, bout, result, rng);
+    if (event?.promotionId === TUF_PROMOTION_ID) {
+      applyTufBoutResult(save, bout, result, rng);
+    } else if (event?.promotionId === DWCS_PROMOTION_ID) {
+      applyDwcsBoutResult(save, bout, result, rng);
+    } else {
+      // The regional circuit settles its own standings and belt. None of the main promotion's
+      // rankings, titles or contender claims are touched by a regional bout.
+      applyRegionalResult(save, bout, result, rng);
+    }
     refreshPlayerPotAfterFight(save, a, b);
     for (const f of [a, b]) {
       f.ratingHistory.push({
@@ -809,6 +824,13 @@ export function resolveEvent(
 
   event.contestedBoutIds = results.map((r) => r.boutId);
   if (event.promotionId) {
+    if (event.promotionId === TUF_PROMOTION_ID || event.promotionId === DWCS_PROMOTION_ID) {
+      // Studio Apex showcase/tournament cards have no PPV or bonus pools.
+      event.drawScore = event.promotionId === DWCS_PROMOTION_ID ? 42 : 38;
+      event.attendance = event.promotionId === DWCS_PROMOTION_ID ? 280 : 180;
+      event.status = 'completed';
+      return results;
+    }
     // A regional card has no bonuses, no pay per view and no main promotion business. The crowd is
     // what the promotion's level draws.
     const promotion = promotionConfig(event.promotionId);
@@ -1680,6 +1702,8 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
   // The regional circuit runs its own calendar, cards and call up review. Absent for every save
   // that did not start on it, so nothing here touches their random sequence.
   if (save.regional) runRegionalWeek(save, rng, headlines);
+  // Invite-only TUF / DWCS evaluations (only acts on eligible regional players).
+  if (save.player.mode === 'fighter') maybeSendPathwayInvites(save, rng, headlines);
 
   // Championship bouts are made before anything else. Without this, the top contenders
   // get absorbed into ordinary matchups on nearer cards and the title picture never
@@ -2640,6 +2664,11 @@ export function* advanceSteps(save: SaveGame, opts: AdvanceOptions, shouldCancel
       if (save.player.mode === 'fighter') {
         runAnnualProspectIntake(save, rng, headlines);
       }
+    }
+
+    // Daily TUF House progression (only runs while an active TUF season exists).
+    if (save.pathways?.activeTuf) {
+      runTufDay(save, rng, headlines);
     }
 
     save.date = addDays(save.date, 1);

@@ -711,6 +711,21 @@ const MIGRATION_26: Migration = {
 };
 MIGRATIONS.push(MIGRATION_26);
 
+const MIGRATION_27: Migration = {
+  to: 27,
+  describe: 'Expands TUF and DWCS pathway states with invite-only tracking, temporary coach backup, and calendar season fields without altering existing careers.',
+  apply: (save) => {
+    const pw = ensurePathwaysState(save);
+    if (pw.activeTuf) {
+      pw.activeTuf.houseLog ??= [];
+      pw.activeTuf.coachFeedback ??= [];
+      pw.activeTuf.weeklyPlan ??= [];
+      pw.activeTuf.contractDecisions ??= [];
+    }
+  },
+};
+MIGRATIONS.push(MIGRATION_27);
+
 /**
  * Repairs to values a save copied from the real roster snapshot or its builder. Every step is
  * idempotent, so it runs on every load without a schema bump.

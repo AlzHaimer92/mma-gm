@@ -43,6 +43,8 @@ import { GymPage, GymsPage } from './pages/Gyms';
 import { DataPage, HallOfFamePage, HelpPage, LoadGamePage, NewsPage, SettingsPage } from './pages/Misc';
 import { InsideOctagonPage } from './pages/InsideOctagon';
 import { AddFighterPage } from './pages/AddFighter';
+import { TufPage } from './pages/TufPage';
+import { DwcsPage } from './pages/DwcsPage';
 
 /**
  * The left navigation.
@@ -98,6 +100,10 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       {save.player.fighterId && link('/camp', 'Training camp')}
       {save.player.fighterId && link('/contract', 'Contract')}
       {save.player.fighterId && save.regional && link('/regional', save.fighters[save.player.fighterId]?.circuit ? 'Regional circuit' : 'Regional history')}
+      {save.player.mode === 'fighter' && (me?.circuit || save.pathways?.activeTuf || save.pathways?.pendingTufInvite?.status === 'pending' || (save.pathways?.tufHistory?.length ?? 0) > 0) &&
+        link('/tuf', 'TUF', save.pathways?.pendingTufInvite?.status === 'pending' || save.pathways?.activeTuf ? 1 : 0)}
+      {save.player.mode === 'fighter' && (me?.circuit || save.pathways?.activeDwcs || save.pathways?.pendingDwcsInvite?.status === 'pending' || (save.pathways?.dwcsHistory?.length ?? 0) > 0) &&
+        link('/dwcs', 'DWCS', save.pathways?.pendingDwcsInvite?.status === 'pending' || save.pathways?.activeDwcs ? 1 : 0)}
       {save.player.fighterId && link('/career', 'Career')}
       {save.player.fighterId && link('/money', 'Money')}
       {save.player.fighterId && link('/sponsors', 'Sponsors', sponsorOffers)}
@@ -597,6 +603,8 @@ function Shell() {
           <Route path="/compliance" element={<CompliancePage />} />
           <Route path="/career" element={<CareerPage />} />
           <Route path="/regional" element={<RegionalPage />} />
+          <Route path="/tuf" element={<TufPage />} />
+          <Route path="/dwcs" element={<DwcsPage />} />
           <Route path="/offer/:offerId" element={<OfferPage />} />
           <Route path="/coach" element={<CoachPage />} />
           <Route path="/history" element={<HistoryPage />} />

@@ -112,7 +112,7 @@ export function MobileTabBar({ onMore, navOpen = false }: { onMore: () => void; 
   // that tab is Rankings (a spectator world), and to World otherwise; a gym page belongs to the Gym
   // tab in a coach career. Listing a route under two tabs lit both at once.
   const thirdOwnsRankings = !fighterId && !gymId;
-  const fighterAlso = ['/camp', '/contract', '/career', '/money', '/regional', '/fightweek', '/fight/', '/sponsors', '/management', '/compliance', '/rivalries'];
+  const fighterAlso = ['/camp', '/contract', '/career', '/money', '/regional', '/tuf', '/dwcs', '/fightweek', '/fight/', '/sponsors', '/management', '/compliance', '/rivalries'];
   const worldAlso = [
     '/event/',
     '/roster',
