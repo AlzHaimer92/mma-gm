@@ -432,6 +432,8 @@ export interface Fighter {
   fightingBackground?: import('../config/backgrounds').FightingBackgroundId | null;
   /** Up to 3 curated signature technique ids from the fighter's background. */
   signatureTechniques?: string[];
+  /** Optional list of favorite no-gi MMA submissions the fighter actively hunts when legal. */
+  favoriteSubmissions?: import('./fight').SubmissionName[];
   /** Transient pre-fight/recent emotional state, kept separate from permanent personality traits. */
   mood?: import('./identity').FighterMoodState | null;
   /** Country of residence (may differ from nationality after relocation). */

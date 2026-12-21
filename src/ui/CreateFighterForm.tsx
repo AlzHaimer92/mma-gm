@@ -8,7 +8,14 @@ import {
 } from '@core/config/backgrounds';
 import { BUILDS, BUILD_LIST } from '@core/config/builds';
 import { PROMOTION_NAME } from '@core/config/branding';
+import {
+  MAX_FAVORITE_SUBMISSIONS,
+  sanitizeFavoriteSubmissions,
+  SUBMISSION_CATALOG,
+  SUBMISSION_CATEGORIES,
+} from '@core/config/submissions';
 import { DIVISIONS, DIVISION_BY_ID, type DivisionId } from '@core/config/divisions';
+import type { SubmissionName } from '@core/types/fight';
 import {
   MIN_REGIONAL_START_AGE,
   PRO_AGE,
@@ -70,6 +77,8 @@ export interface CreatedFighterDraft {
   statsManuallyEdited?: boolean;
   personalityTraits: PersonalityTrait[];
   signatureTechniques: string[];
+  /** Up to 4 favorite no-gi MMA submissions the fighter actively hunts when legally available. */
+  favoriteSubmissions?: SubmissionName[];
   startingGymKey: string;
   /** 14 detailed attributes (0 to 90), editable identically for Fighter 1 and Fighter 2. */
   subAttributes?: SubAttributes;
@@ -143,6 +152,7 @@ export function createDefaultFighterDraft(overrides: Partial<CreatedFighterDraft
     statsManuallyEdited: overrides.statsManuallyEdited ?? false,
     personalityTraits: overrides.personalityTraits ? [...overrides.personalityTraits] : ['confident', 'disciplined'],
     signatureTechniques: overrides.signatureTechniques ? [...overrides.signatureTechniques] : [],
+    favoriteSubmissions: sanitizeFavoriteSubmissions(overrides.favoriteSubmissions),
     startingGymKey: overrides.startingGymKey ?? 'auto',
     subAttributes: overrides.subAttributes ? { ...overrides.subAttributes } : defaultSubs,
     subManuallyEdited: overrides.subManuallyEdited ?? false,
@@ -281,6 +291,7 @@ export function toCreateFighterInput(draft: CreatedFighterDraft, gymId: string |
     fightingBackground: draft.fightingBackground,
     personalityTraits: (draft.personalityTraits ?? []).slice(0, 3),
     signatureTechniques: (draft.signatureTechniques ?? []).slice(0, 3),
+    favoriteSubmissions: sanitizeFavoriteSubmissions(draft.favoriteSubmissions),
     subAttributes: draft.subAttributes ? { ...draft.subAttributes } : undefined,
     movementStyle: draft.movementStyle,
   };
@@ -365,6 +376,16 @@ export function CreateFighterForm({
     }
     if (current.length >= 3) return;
     set('signatureTechniques', [...current, sigId]);
+  };
+
+  const toggleFavoriteSubmission = (subId: SubmissionName) => {
+    const current = draft.favoriteSubmissions ?? [];
+    if (current.includes(subId)) {
+      set('favoriteSubmissions', current.filter((id) => id !== subId));
+      return;
+    }
+    if (current.length >= MAX_FAVORITE_SUBMISSIONS) return;
+    set('favoriteSubmissions', [...current, subId]);
   };
 
   return (
@@ -612,6 +633,42 @@ export function CreateFighterForm({
           );
         })}
       </div>
+
+      <h3 className="mt">
+        Favorite submissions ({(draft.favoriteSubmissions ?? []).length} / {MAX_FAVORITE_SUBMISSIONS})
+      </h3>
+      <p className="small dim">
+        Choose up to {MAX_FAVORITE_SUBMISSIONS} no-gi MMA submissions this fighter prefers to hunt when a valid
+        position and setup arise. Favorites raise attempt priority, not automatic success.
+      </p>
+      {SUBMISSION_CATEGORIES.map((cat) => {
+        const items = SUBMISSION_CATALOG.filter((s) => s.category === cat.id);
+        return (
+          <div key={cat.id} className="mt">
+            <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>
+              {cat.label}
+            </div>
+            <div className="row tight" style={{ flexWrap: 'wrap', gap: 5 }}>
+              {items.map((sub) => {
+                const active = (draft.favoriteSubmissions ?? []).includes(sub.id);
+                const disabled = !active && (draft.favoriteSubmissions ?? []).length >= MAX_FAVORITE_SUBMISSIONS;
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    className={active ? 'small primary' : 'small'}
+                    disabled={disabled}
+                    title={sub.note}
+                    onClick={() => toggleFavoriteSubmission(sub.id)}
+                  >
+                    {sub.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
 
       <h3 className="mt">Career start</h3>
       <div className="row tight mb">

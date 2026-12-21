@@ -148,6 +148,7 @@ export function addSecondPlayerFighter(
     personalCoach: fighter.personalCoach ?? null,
     fightingBackground: fighter.fightingBackground ?? null,
     signatureTechniques: fighter.signatureTechniques ? [...fighter.signatureTechniques] : [],
+    favoriteSubmissions: fighter.favoriteSubmissions ? [...fighter.favoriteSubmissions] : [],
     mood: fighter.mood ? { ...fighter.mood } : null,
     personality: fighter.personality
       ? { ...fighter.personality, traits: [...fighter.personality.traits] }

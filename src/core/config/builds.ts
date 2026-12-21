@@ -9,6 +9,20 @@ import type { GroundPosition } from '../sim/state';
  * these values for reach generation, healthy walking weight, cut difficulty, leverage,
  * damage, durability tendencies, takedown mechanics and development curves.
  */
+export interface BuildAiBias {
+  pressure?: number;
+  distance?: number;
+  takedown?: number;
+  ground?: number;
+  submission?: number;
+  clinch?: number;
+  pace?: number;
+  counter?: number;
+  combo?: number;
+  angleExit?: number;
+  chainWrestling?: number;
+}
+
 export interface BuildProfile {
   id: BuildType;
   label: string;
@@ -31,6 +45,8 @@ export interface BuildProfile {
   takedownLeverage: number;
   /** Multiplier on the rate of age related decline. */
   agingRate: number;
+  /** Optional subtle AI tendency nudges (never overrides attributes or fighting style). */
+  aiBias?: BuildAiBias;
 }
 
 export const BUILDS: Record<BuildType, BuildProfile> = {
@@ -161,6 +177,102 @@ export const BUILDS: Record<BuildType, BuildProfile> = {
     takedownLeverage: 0.96,
     agingRate: 1.08,
   },
+  explosive: {
+    id: 'explosive',
+    label: 'Explosive',
+    description:
+      'Physique suited to explosive movements and powerful bursts. Encourages fast attacks, explosive combinations, counters and takedown entries, while burning extra energy during high-output exchanges.',
+    heightOffset: 0.0,
+    reachOverHeight: 1.6,
+    walkAroundOffset: 1,
+    cutDifficulty: 1.04,
+    leverage: 1.04,
+    fatigue: 1.06,
+    ratingBias: { striking: 1, wrestling: 1, cardio: -2 },
+    takedownLeverage: 1.03,
+    agingRate: 1.04,
+    aiBias: { combo: 0.24, counter: 0.14, takedown: 0.1, pace: -0.04 },
+  },
+  endurance: {
+    id: 'endurance',
+    label: 'Endurance',
+    description:
+      'Physique suited to sustained physical activity. Encourages a higher work rate, continuous movement and steady pressure to stay active through every round.',
+    heightOffset: 0.2,
+    reachOverHeight: 1.8,
+    walkAroundOffset: -2,
+    cutDifficulty: 0.9,
+    leverage: 0.97,
+    fatigue: 0.88,
+    ratingBias: { cardio: 2, striking: -1, durability: -1 },
+    takedownLeverage: 1.0,
+    agingRate: 0.96,
+    aiBias: { pace: 0.14, pressure: 0.12, distance: -0.05, clinch: 0.04 },
+  },
+  wrestler: {
+    id: 'wrestler',
+    label: 'Wrestler Build',
+    description:
+      'Physique suited to wrestling with strong legs, hips and core. Encourages takedowns, chain wrestling, clinch wrestling and top control without forcing a single style.',
+    heightOffset: -0.8,
+    reachOverHeight: 1.0,
+    walkAroundOffset: 2,
+    cutDifficulty: 1.08,
+    leverage: 1.02,
+    fatigue: 1.02,
+    ratingBias: { wrestling: 2, grappling: 1, striking: -2 },
+    takedownLeverage: 1.11,
+    agingRate: 1.01,
+    aiBias: { takedown: 0.18, clinch: 0.12, ground: 0.14, distance: -0.1, chainWrestling: 0.07 },
+  },
+  grappler: {
+    id: 'grappler',
+    label: 'Grappler Build',
+    description:
+      'Physique suited to ground fighting and grappling exchanges. Encourages positional transitions, active guard work, sweeps and submission attempts on the mat.',
+    heightOffset: 0.1,
+    reachOverHeight: 1.9,
+    walkAroundOffset: -1,
+    cutDifficulty: 0.96,
+    leverage: 0.98,
+    fatigue: 0.97,
+    ratingBias: { grappling: 1, submissions: 1, striking: -1, durability: -1 },
+    takedownLeverage: 1.03,
+    agingRate: 0.99,
+    aiBias: { ground: 0.16, submission: 0.18, takedown: 0.1, distance: -0.08 },
+  },
+  'clinch-fighter': {
+    id: 'clinch-fighter',
+    label: 'Clinch Fighter',
+    description:
+      'Physique suited to close-range fighting and physical control. Encourages clinch tie-ups, knees, short punches, dirty boxing and clinch takedowns.',
+    heightOffset: -0.5,
+    reachOverHeight: 1.2,
+    walkAroundOffset: 2,
+    cutDifficulty: 1.07,
+    leverage: 1.05,
+    fatigue: 1.02,
+    ratingBias: { durability: 1, wrestling: 1, cardio: -1, striking: -1 },
+    takedownLeverage: 1.06,
+    agingRate: 1.01,
+    aiBias: { clinch: 0.22, distance: -0.14, pressure: 0.1, takedown: 0.06 },
+  },
+  agile: {
+    id: 'agile',
+    label: 'Agile',
+    description:
+      'Physique suited to quick movement, agility and evasive fighting. Encourages footwork, angles, evasions, counters and mobility around the cage.',
+    heightOffset: 0.4,
+    reachOverHeight: 2.1,
+    walkAroundOffset: -3,
+    cutDifficulty: 0.88,
+    leverage: 0.96,
+    fatigue: 0.93,
+    ratingBias: { striking: 1, cardio: 1, durability: -2 },
+    takedownLeverage: 0.96,
+    agingRate: 1.02,
+    aiBias: { distance: 0.18, counter: 0.16, pressure: -0.1, pace: 0.06, clinch: -0.1, takedown: -0.06, angleExit: 0.18 },
+  },
 };
 
 export const BUILD_LIST: BuildProfile[] = Object.values(BUILDS);
@@ -194,7 +306,7 @@ export function inferBuild(
  */
 export function buildGuardRetentionBonus(build: BuildType, ground: GroundPosition): number {
   if (build !== 'supple') return 0;
-  if (ground === 'guard') return 3.5;
+  if (ground === 'guard' || ground === 'open-guard' || ground === 'butterfly-guard') return 3.5;
   if (ground === 'half-guard') return 2.0;
   return 0;
 }
@@ -205,10 +317,18 @@ export function buildGuardRetentionBonus(build: BuildType, ground: GroundPositio
  */
 export function buildEscapeBonus(build: BuildType, ground: GroundPosition): number {
   if (build !== 'supple') return 0;
-  if (ground === 'mount' || ground === 'side-control' || ground === 'back' || ground === 'turtle' || ground === 'half-guard') {
+  if (
+    ground === 'mount' ||
+    ground === 'side-control' ||
+    ground === 'north-south' ||
+    ground === 'back' ||
+    ground === 'turtle' ||
+    ground === 'front-headlock' ||
+    ground === 'half-guard'
+  ) {
     return 3.5;
   }
-  if (ground === 'guard') return 2.0;
+  if (ground === 'guard' || ground === 'open-guard' || ground === 'butterfly-guard') return 2.0;
   return 0;
 }
 
@@ -223,27 +343,33 @@ export function buildSubmissionSetupBonus(
   ctx: { zone: 'standing' | 'clinch' | 'ground'; ground: GroundPosition; isController: boolean }
 ): number {
   if (build !== 'supple') return 0;
-  const fromBottomGuard = ctx.zone === 'ground' && ctx.ground === 'guard' && !ctx.isController;
+  const fromBottomGuard =
+    ctx.zone === 'ground' &&
+    (ctx.ground === 'guard' || ctx.ground === 'open-guard' || ctx.ground === 'butterfly-guard') &&
+    !ctx.isController;
   switch (name) {
     case 'triangle-choke':
       if (fromBottomGuard) return 4.0;
       if (ctx.zone === 'ground' && ctx.ground === 'mount' && ctx.isController) return 2.0;
       return 0;
     case 'omoplata':
+    case 'gogoplata':
+    case 'baratoplata':
       return fromBottomGuard ? 4.5 : 0;
     case 'armbar':
+    case 'reverse-armbar':
       if (ctx.zone === 'ground' && (fromBottomGuard || ((ctx.ground === 'mount' || ctx.ground === 'back') && ctx.isController))) {
         return 2.5;
       }
       return 0;
     case 'guillotine':
-      if (ctx.zone === 'clinch' || (ctx.zone === 'ground' && (ctx.ground === 'guard' || ctx.ground === 'scramble'))) {
+      if (ctx.zone === 'clinch' || (ctx.zone === 'ground' && (ctx.ground === 'guard' || ctx.ground === 'open-guard' || ctx.ground === 'front-headlock' || ctx.ground === 'scramble'))) {
         return 1.0;
       }
       return 0;
     case 'twister':
       return ctx.zone === 'ground' && ctx.ground === 'back' && ctx.isController ? 1.0 : 0;
-    // Heel hooks, other leg locks, and upper-body/pressure submissions gain no automatic flexibility bonus.
+    // Heel hooks (incl. inside/outside), other leg locks, and upper-body/pressure submissions gain no automatic flexibility bonus.
     default:
       return 0;
   }
@@ -259,14 +385,18 @@ export function buildSubmissionDefenseBonus(build: BuildType, name: SubmissionNa
     case 'kimura':
     case 'americana':
     case 'omoplata':
+    case 'baratoplata':
       return 3.5;
     case 'twister':
       return 3.0;
     case 'armbar':
+    case 'reverse-armbar':
+    case 's-mount-armbar':
+    case 'straight-armlock':
       return 2.0;
     case 'neck-crank':
       return 1.5;
-    // Blood chokes and leg locks (heel hook, kneebar, ankle lock, toe hold, calf slicer) receive 0.
+    // Blood chokes and leg locks (heel hook, inside/outside heel hook, kneebar, ankle lock, toe hold, calf slicer) receive 0.
     default:
       return 0;
   }
@@ -284,12 +414,60 @@ export function buildSubmissionPickWeight(
   if (build !== 'supple' || !fromBottomGuard) return 1;
   switch (name) {
     case 'omoplata':
+    case 'gogoplata':
       return 2.2;
     case 'triangle-choke':
       return 1.65;
     case 'armbar':
+    case 'baratoplata':
       return 1.3;
     default:
       return 1;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Subtle situational modifiers for the six specialized physical builds
+// (kept strictly separate from Supple flexibility helpers above).
+// ---------------------------------------------------------------------------
+
+/** Returns a build's subtle AI tendency bias object, or empty when neutral. */
+export function buildAiBias(build: BuildType): BuildAiBias {
+  return BUILDS[build]?.aiBias ?? {};
+}
+
+/** Stamina multiplier for explosive bursts (combos, power shots, reactive entries). */
+export function buildBurstStaminaMultiplier(build: BuildType, isBurst: boolean): number {
+  if (!isBurst) return 1;
+  if (build === 'explosive') return 1.08;
+  if (build === 'endurance') return 0.95;
+  return 1;
+}
+
+/** Small situational execution bonus on burst combos/counters for Explosive builds. */
+export function buildBurstTimingBonus(build: BuildType, isBurst: boolean): number {
+  if (!isBurst || build !== 'explosive') return 0;
+  return 1.5;
+}
+
+/** Subtle chain-wrestling probability bonus for Wrestler Build. */
+export function buildChainWrestlingBonus(build: BuildType): number {
+  return build === 'wrestler' ? 0.07 : 0;
+}
+
+/** Subtle clinch control / clinch takedown leverage bonus in rating points for Clinch Fighter. */
+export function buildClinchControlBonus(build: BuildType): number {
+  if (build === 'clinch-fighter') return 1.8;
+  if (build === 'wrestler') return 0.8;
+  return 0;
+}
+
+/** Subtle positional transition & sweep bonus in rating points for Grappler Build. */
+export function buildGrappleTransitionBonus(build: BuildType): number {
+  return build === 'grappler' ? 1.8 : 0;
+}
+
+/** Subtle evasive slip / angle-exit bonus in rating points for Agile builds. */
+export function buildMobilitySlipBonus(build: BuildType): number {
+  return build === 'agile' ? 1.8 : 0;
 }

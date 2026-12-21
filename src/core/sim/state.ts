@@ -17,11 +17,15 @@ export type StandingRange = 'long' | 'kick' | 'boxing' | 'pocket';
 
 export type GroundPosition =
   | 'guard'
+  | 'open-guard'
+  | 'butterfly-guard'
   | 'half-guard'
   | 'side-control'
+  | 'north-south'
   | 'mount'
   | 'back'
   | 'turtle'
+  | 'front-headlock'
   | 'leg-entanglement'
   | 'scramble';
 
@@ -43,11 +47,15 @@ export interface PositionState {
 /** Dominance value of a ground position for the controller, 0 to 1. */
 export const GROUND_VALUE: Record<GroundPosition, number> = {
   guard: 0.34,
+  'open-guard': 0.38,
+  'butterfly-guard': 0.36,
   'half-guard': 0.5,
   'side-control': 0.66,
+  'north-south': 0.7,
   mount: 0.84,
   back: 0.92,
   turtle: 0.6,
+  'front-headlock': 0.58,
   'leg-entanglement': 0.55,
   scramble: 0.5,
 };
@@ -244,16 +252,24 @@ export function publicPosition(pos: PositionState, actorIdx: 0 | 1): FightPositi
       return 'leg-entanglement';
     case 'guard':
       return isController ? 'top-guard' : 'bottom-guard';
+    case 'open-guard':
+      return isController ? 'top-open-guard' : 'bottom-open-guard';
+    case 'butterfly-guard':
+      return isController ? 'top-butterfly-guard' : 'bottom-butterfly-guard';
     case 'half-guard':
       return isController ? 'top-half-guard' : 'bottom-half-guard';
     case 'side-control':
       return isController ? 'top-side-control' : 'bottom-side-control';
+    case 'north-south':
+      return isController ? 'top-north-south' : 'bottom-north-south';
     case 'mount':
       return isController ? 'top-mount' : 'bottom-mount';
     case 'back':
       return isController ? 'back-control' : 'back-taken';
     case 'turtle':
       return isController ? 'turtle-top' : 'turtle-bottom';
+    case 'front-headlock':
+      return isController ? 'front-headlock-top' : 'front-headlock-bottom';
   }
 }
 

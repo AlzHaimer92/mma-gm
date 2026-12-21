@@ -3,9 +3,16 @@ import type { Fighter } from '@core/types/fighter';
 import { isAmateurFighter, promotionConfig } from '@core/world/regional';
 import { Link, useParams } from 'react-router-dom';
 import { DIVISION_BY_ID } from '@core/config/divisions';
-import { BUILDS } from '@core/config/builds';
-import { ageOn, daysBetween, formatDate, formatHeight, formatMoney, formatNumber, toDayNumber } from '@core/types/common';
-import { METHOD_LABEL, type FightResult } from '@core/types/fight';
+import { BUILDS, BUILD_LIST } from '@core/config/builds';
+import {
+  MAX_FAVORITE_SUBMISSIONS,
+  sanitizeFavoriteSubmissions,
+  SUBMISSION_BY_ID,
+  SUBMISSION_CATALOG,
+  SUBMISSION_CATEGORIES,
+} from '@core/config/submissions';
+import { ageOn, daysBetween, formatDate, formatHeight, formatMoney, formatNumber, toDayNumber, type BuildType } from '@core/types/common';
+import { METHOD_LABEL, type FightResult, type SubmissionName } from '@core/types/fight';
 import { ovrDisplayed, RATING_KEYS, RATING_LONG_LABEL } from '@core/types/fighter';
 import {
   deriveMovementStyle,
@@ -114,6 +121,8 @@ export function FighterPage() {
   const mutate = useGame((s) => s.mutate);
   const showToast = useGame((s) => s.showToast);
   const [socialLog, setSocialLog] = useState<string[]>([]);
+  const [editingFavSubs, setEditingFavSubs] = useState(false);
+  const [editingBuild, setEditingBuild] = useState(false);
   const fighter = fighterId ? save.fighters[fighterId] : null;
 
   if (!fighter) {
@@ -294,7 +303,14 @@ export function FighterPage() {
                 ['Reach', fighter.reachIn ? `${fighter.reachIn}"` : <span className="faint">Unknown</span>],
                 ['Leg reach', fighter.legReachIn ? `${fighter.legReachIn}"` : <span className="faint">Unknown</span>],
                 ['Stance', fighter.stance],
-                ['Build', BUILDS[fighter.build]?.label ?? fighter.build],
+                ['Build', isMine ? (
+                  <span key="build-edit" className="row tight" style={{ gap: 6, alignItems: 'center' }}>
+                    <span>{BUILDS[fighter.build]?.label ?? fighter.build}</span>
+                    <button type="button" className="small" onClick={() => setEditingBuild((v) => !v)}>
+                      {editingBuild ? 'Done' : 'Edit'}
+                    </button>
+                  </span>
+                ) : (BUILDS[fighter.build]?.label ?? fighter.build)],
                 ['Walking weight', `${Math.round(fighter.walkingWeightLb)} lb`],
                 ['Country', fighter.country],
                 ['Hometown', fighter.hometown ?? <span className="faint">Unknown</span>],
@@ -302,6 +318,31 @@ export function FighterPage() {
                 ['Octagon debut', fighter.octagonDebut ?? <span className="faint">Unknown</span>],
               ]}
             />
+            {isMine && editingBuild && (
+              <div className="mt" style={{ borderTop: '1px solid var(--border, #2b2b33)', paddingTop: 8 }}>
+                <label className="small" style={{ fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                  Body build
+                </label>
+                <select
+                  value={fighter.build}
+                  onChange={(e) => {
+                    const nextBuild = e.target.value as BuildType;
+                    if (!BUILDS[nextBuild]) return;
+                    void mutate((st) => {
+                      const target = st.fighters[fighter.id];
+                      if (target) target.build = nextBuild;
+                    });
+                  }}
+                >
+                  {BUILD_LIST.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="small dim mt">{BUILDS[fighter.build]?.description}</p>
+              </div>
+            )}
           </Panel>
 
           {fighter.officialStats && <OfficialStatsPanel stats={fighter.officialStats} fighterName={fighter.name} />}
@@ -386,6 +427,78 @@ export function FighterPage() {
             <p className="small faint mt">
               Style profiles describe choices and tendencies derived from the six ratings. They are not extra performance ratings.
             </p>
+            <div className="mt">
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <div className="small" style={{ fontWeight: 600 }}>
+                  Favorite submissions ({(fighter.favoriteSubmissions ?? []).length} / {MAX_FAVORITE_SUBMISSIONS})
+                </div>
+                {isMine && (
+                  <button
+                    type="button"
+                    className="small"
+                    onClick={() => setEditingFavSubs((v) => !v)}
+                  >
+                    {editingFavSubs ? 'Done' : 'Edit'}
+                  </button>
+                )}
+              </div>
+              {(fighter.favoriteSubmissions ?? []).length === 0 ? (
+                <p className="small faint">No favorite submissions selected.</p>
+              ) : (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
+                  {(fighter.favoriteSubmissions ?? []).map((id) => {
+                    const meta = SUBMISSION_BY_ID[id];
+                    return (
+                      <span className="tag" key={id} title={meta?.note}>
+                        {meta?.label ?? id}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {isMine && editingFavSubs && (
+                <div className="mt" style={{ borderTop: '1px solid var(--border, #2b2b33)', paddingTop: 8 }}>
+                  <p className="small faint" style={{ marginBottom: 6 }}>
+                    Select up to {MAX_FAVORITE_SUBMISSIONS} no-gi MMA submissions to prioritize when legal positions arise.
+                  </p>
+                  {SUBMISSION_CATEGORIES.map((cat) => (
+                    <div key={cat.id} style={{ marginBottom: 8 }}>
+                      <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>
+                        {cat.label}
+                      </div>
+                      <div className="row tight" style={{ flexWrap: 'wrap', gap: 4 }}>
+                        {SUBMISSION_CATALOG.filter((s) => s.category === cat.id).map((sub) => {
+                          const current = sanitizeFavoriteSubmissions(fighter.favoriteSubmissions);
+                          const active = current.includes(sub.id);
+                          const disabled = !active && current.length >= MAX_FAVORITE_SUBMISSIONS;
+                          return (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              className={active ? 'small primary' : 'small'}
+                              disabled={disabled}
+                              title={sub.note}
+                              onClick={() => {
+                                const next: SubmissionName[] = active
+                                  ? current.filter((x) => x !== sub.id)
+                                  : [...current, sub.id];
+                                void mutate((st) => {
+                                  const target = st.fighters[fighter.id];
+                                  if (target) target.favoriteSubmissions = sanitizeFavoriteSubmissions(next);
+                                });
+                                showToast(active ? `Removed ${sub.label}.` : `Added ${sub.label}.`);
+                              }}
+                            >
+                              {sub.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             {isMine && (
               <table className="mt">
                 <tbody>

@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { SnapshotFile } from './data/snapshot';
 import { Rng } from './rng';
-import { CURRENT_SCHEMA_VERSION, type SaveGame } from './types/save';
+import { SAVE_SCHEMA_VERSION, type SaveGame } from './types/save';
 import { addDays, daysBetween, type FighterId } from './types/common';
-import type { Bout, FightResult } from './types/fight';
+import { emptyStatLine, type Bout, type FightResult } from './types/fight';
 import { migrateSave } from './save/migrate';
 import { buildCreatedFighter, createNewGame } from './world/newgame';
 import { addSecondPlayerFighter, getPlayerFighterIds, switchActivePlayerFighter } from './world/player-roster';
@@ -69,17 +69,27 @@ function makeUpcomingEvent(save: SaveGame, daysAhead = 45) {
   save.events[id] = {
     id,
     name: `UFC Fight Night ${id}`,
-    shortName: 'UFN Test',
     date,
     city: 'Helsinki',
     country: 'Finland',
+    countryCode: 'FI',
     venue: 'Test Arena',
     tier: 'fight-night',
     status: 'announced',
     boutIds: [],
+    attendance: null,
+    drawScore: 0,
+    fightOfTheNightBoutId: null,
+    performanceBonusFighterIds: [],
+    bonusAmount: 0,
     plannedBouts: 10,
-    isLive: false,
-    broadcastNote: '',
+    plannedMain: 5,
+    plannedPrelim: 3,
+    plannedEarly: 2,
+    announcedBoutIds: [],
+    weighInBoutIds: [],
+    contestedBoutIds: [],
+    canceledBoutIds: [],
   };
   return save.events[id];
 }
@@ -103,7 +113,7 @@ describe('Realistic challenges, independent player careers, and improved inbox',
     me.ranking = null;
     me.isChampion = false;
     me.winStreak = 1;
-    me.record = { wins: 1, losses: 0, draws: 0, noContests: 0, koWins: 0, subWins: 0, decisionWins: 1 };
+    me.record = { wins: 1, losses: 0, draws: 0, noContests: 0 };
 
     const champId = save.rankings[me.divisionId].championId;
     expect(champId).toBeTruthy();
@@ -115,8 +125,8 @@ describe('Realistic challenges, independent player careers, and improved inbox',
     }
 
     const assessment = assessCallout(save, me.id, champId!, null);
-    expect(assessment.plausible).toBe(false);
-    expect(assessment.responseBias).toBe('negative');
+    expect(assessment.acceptanceChance).toBeLessThan(0.25);
+    expect(assessment.promotionInterest).toBeLessThan(0.45);
   });
 
   it('2. challenges prioritize same organization and block cross-org matchup interest', () => {
@@ -137,7 +147,7 @@ describe('Realistic challenges, independent player careers, and improved inbox',
     expect(save.fighters[targetId!].circuit).toBe('regional-eu');
 
     const crossOrg = assessCallout(save, me.id, ufcChampId, null);
-    expect(crossOrg.reasons.some((r) => /organization/i.test(r))).toBe(true);
+    expect(crossOrg.warnings.some((w) => /organization/i.test(w))).toBe(true);
 
     const interest = evaluateInterest(save, {
       id: 'int-cross-org',
@@ -147,13 +157,19 @@ describe('Realistic challenges, independent player careers, and improved inbox',
       source: 'callout',
       createdOn: save.date,
       expiresOn: addDays(save.date, 60),
+      requestedConditions: 'Cross-org test',
+      opponentResponse: 'accepted',
+      fanResponse: null,
+      promotionResponse: null,
       interestScore: 80,
       priority: 80,
-      opponentResponse: 'accepted',
+      rivalryEffect: 0,
       eligibility: 'eligible',
       blockers: [],
-      summary: 'Cross-org test',
+      linkedOfferId: null,
+      linkedBoutId: null,
       resolution: null,
+      lastReportedState: null,
     });
     expect(interest.blockers).toContain('different-organizations');
     expect(interest.eligibility).toBe('blocked');
@@ -188,12 +204,17 @@ describe('Realistic challenges, independent player careers, and improved inbox',
     me.isChampion = false;
 
     const divFighters = Object.values(save.fighters).filter(
-      (f) => f.id !== me.id && f.divisionId === me.divisionId && !f.circuit
+      (f) => f.id !== me.id && f.divisionId === me.divisionId && !f.circuit && f.id !== save.rankings[me.divisionId].championId
     );
     const [eligible, injured, booked, retired, inactive] = divFighters;
     for (const f of divFighters) {
       f.retired = true;
       f.activityStatus = 'retired';
+    }
+    const champ = save.fighters[save.rankings[me.divisionId].championId!];
+    if (champ) {
+      champ.retired = true;
+      champ.activityStatus = 'retired';
     }
     eligible.retired = false;
     eligible.activityStatus = 'active';
@@ -201,6 +222,7 @@ describe('Realistic challenges, independent player careers, and improved inbox',
     eligible.isChampion = false;
     eligible.nextBoutId = null;
     eligible.injuries = [];
+    eligible.medicalSuspension = null;
 
     injured.retired = false;
     injured.activityStatus = 'active';
@@ -209,14 +231,17 @@ describe('Realistic challenges, independent player careers, and improved inbox',
       {
         id: 'inj-test',
         type: 'torn ACL',
-        location: 'knee',
-        severity: 'major',
-        occurredOn: save.date,
-        expectedClearDate: addDays(save.date, 180),
-        trainingPenalty: 0.8,
-        blocksFighting: true,
-        recurrenceRisk: 0.3,
-        surgery: true,
+        area: 'knee',
+        severity: 4,
+        startedAt: save.date,
+        expectedReturn: addDays(save.date, 180),
+        actualReturn: null,
+        cause: 'training',
+        trainingCapacity: 0.2,
+        blocksCompetition: true,
+        recurrenceChance: 0.3,
+        treatment: 'surgery',
+        note: 'Test injury',
       },
     ];
 
@@ -248,20 +273,21 @@ describe('Realistic challenges, independent player careers, and improved inbox',
     expect(target.nextBoutId).toBeNull();
 
     // Duplicate open callout to the same fighter is blocked.
-    const dup = makeCallout(save, me.id, target.id, 'provocative', new Rng(23));
+    const dup = makeCallout(save, me.id, target.id, 'aggressive', new Rng(23));
     expect(dup).toBeNull();
     expect(openCallouts(save).filter((c) => c.fromId === me.id && c.toId === target.id)).toHaveLength(1);
   });
 
   it('6. Fighter 2 receives a contract offer while Fighter 1 is active (no silent auto-renew or release)', () => {
     const { save, f1Id, f2Id } = makeDualSave(1006);
+    expect(switchActivePlayerFighter(save, f1Id).ok).toBe(true);
     expect(save.player.fighterId).toBe(f1Id);
     const f2 = save.fighters[f2Id];
     f2.winStreak = 2;
     f2.lossStreak = 0;
     const oldContract = save.contracts[f2.contractId!]!;
     oldContract.status = 'expired';
-    oldContract.remainingFights = 0;
+    oldContract.fightsRemaining = 0;
 
     advance(save, { mode: 'week', stopOnDecision: false });
 
@@ -278,6 +304,7 @@ describe('Realistic challenges, independent player careers, and improved inbox',
 
   it('7. Fighter 2 fight offers are never auto-accepted or silently booked while Fighter 1 is active', () => {
     const { save, f1Id, f2Id } = makeDualSave(1007);
+    expect(switchActivePlayerFighter(save, f1Id).ok).toBe(true);
     expect(save.player.fighterId).toBe(f1Id);
     const f2 = save.fighters[f2Id];
     const opp = findAvailableOpponent(save, f2.divisionId, new Set([f1Id, f2Id]));
@@ -308,7 +335,7 @@ describe('Realistic challenges, independent player careers, and improved inbox',
     f1.lossStreak = 0;
     const oldContract = save.contracts[f1.contractId!]!;
     oldContract.status = 'expired';
-    oldContract.remainingFights = 0;
+    oldContract.fightsRemaining = 0;
 
     advance(save, { mode: 'week', stopOnDecision: false });
 
@@ -390,8 +417,8 @@ describe('Realistic challenges, independent player careers, and improved inbox',
       requiresAction: false,
       choices: [],
       linkedFighterId: opp.id,
-      linkedCalloutId: callout.id,
     });
+    calloutMsg.linkedCalloutId = callout.id;
     expect(messageRecipientId(save, calloutMsg)).toBe(f2Id);
 
     const socialItems = generateSocialItems(save, f2, new Rng(53));
@@ -415,6 +442,7 @@ describe('Realistic challenges, independent player careers, and improved inbox',
 
   it('11. legacy inbox messages without recipientFighterId still resolve safely', () => {
     const { save, f1Id, f2Id } = makeDualSave(1011);
+    expect(switchActivePlayerFighter(save, f1Id).ok).toBe(true);
     const legacy = addInboxMessage(save, {
       sender: 'system',
       senderName: 'Old News',
@@ -442,17 +470,25 @@ describe('Realistic challenges, independent player careers, and improved inbox',
       eventId: ev.id,
       date: ev.date,
       divisionId: me.divisionId,
+      contractedWeightLb: 155,
       fighterAId: me.id,
       fighterBId: opp.id,
       scheduledRounds: 3,
       isTitleFight: false,
       isInterimTitleFight: false,
+      titleIneligibleFighterIds: [],
       isMainEvent: false,
-      cardPosition: 3,
+      isCoMain: false,
+      cardSegment: 'prelim',
+      boutOrder: 3,
+      isCatchweight: false,
       status: 'scheduled',
       resultId: null,
-      purseA: 20000,
-      purseB: 20000,
+      bookedOn: save.date,
+      replacementHistory: [],
+      cancelReason: null,
+      purseA: { show: 20000, win: 20000 },
+      purseB: { show: 20000, win: 20000 },
       weighInA: null,
       weighInB: null,
       bookingReason: 'Test matchup',
@@ -523,17 +559,25 @@ describe('Realistic challenges, independent player careers, and improved inbox',
       eventId: ev.id,
       date: ev.date,
       divisionId: me.divisionId,
+      contractedWeightLb: 155,
       fighterAId: me.id,
       fighterBId: opp.id,
       scheduledRounds: 3,
       isTitleFight: false,
       isInterimTitleFight: false,
+      titleIneligibleFighterIds: [],
       isMainEvent: false,
-      cardPosition: 2,
+      isCoMain: false,
+      cardSegment: 'prelim',
+      boutOrder: 2,
+      isCatchweight: false,
       status: 'scheduled',
       resultId: null,
-      purseA: 20000,
-      purseB: 20000,
+      bookedOn: save.date,
+      replacementHistory: [],
+      cancelReason: null,
+      purseA: { show: 20000, win: 20000 },
+      purseB: { show: 20000, win: 20000 },
       weighInA: null,
       weighInB: null,
       bookingReason: 'Follow-up test',
@@ -542,7 +586,7 @@ describe('Realistic challenges, independent player careers, and improved inbox',
 
     // Seed an older resolved coach-tactics message with 'conv-coach-drill'.
     const prior = addInboxMessage(save, {
-      sender: 'coach',
+      sender: 'head-coach',
       senderName: 'Coach',
       subject: 'Prior camp note',
       body: 'Old advice.',
@@ -554,7 +598,7 @@ describe('Realistic challenges, independent player careers, and improved inbox',
     });
     prior.date = addDays(save.date, -45);
     prior.status = 'resolved';
-    prior.resolvedChoice = 'conv-coach-drill';
+    prior.selectedChoiceKey = 'conv-coach-drill';
 
     let nextCoach = null;
     for (let i = 0; i < 12 && !nextCoach; i++) {
@@ -600,6 +644,23 @@ describe('Realistic challenges, independent player careers, and improved inbox',
       delete m.recipientFighterId;
       delete m.conversationTopic;
     }
+    const zeroStats = {
+      ...emptyStatLine(),
+      sigStrikesAttempted: 20,
+      sigStrikesLanded: 10,
+      totalStrikesAttempted: 22,
+      totalStrikesLanded: 12,
+      headLanded: 6,
+      bodyLanded: 2,
+      legLanded: 2,
+      distanceLanded: 8,
+      clinchLanded: 1,
+      groundLanded: 1,
+      takedownsAttempted: 2,
+      takedownsLanded: 1,
+      controlSeconds: 60,
+    };
+    const zeroDmg = { head: 0, body: 0, legLeft: 0, legRight: 0, cut: 0, swelling: 0, balance: 0, joint: 0 };
     const result: FightResult = {
       boutId: 'bout-hist-1',
       eventId: ev.id,
@@ -610,30 +671,40 @@ describe('Realistic challenges, independent player careers, and improved inbox',
       scheduledRounds: 3,
       isTitleFight: false,
       isInterimTitleFight: false,
+      titleIneligibleFighterIds: [],
+      contractedWeightLb: 155,
       winnerId: f1.id,
       loserId: opp.id,
       method: 'decision-unanimous',
       endRound: 3,
-      endTimeSec: 300,
+      endTimeSeconds: 300,
       submissionName: null,
+      finishingStrike: null,
       scorecards: [],
       rounds: [],
       events: [],
-      recap: 'Test win',
-      dramaRating: 50,
-      fightOfTheNight: false,
+      totalsA: zeroStats,
+      totalsB: { ...zeroStats, sigStrikesLanded: 8, takedownsLanded: 0, controlSeconds: 20 },
+      pointDeductionsA: 0,
+      pointDeductionsB: 0,
+      finalDamageA: zeroDmg,
+      finalDamageB: zeroDmg,
+      finalStaminaA: 70,
+      finalStaminaB: 65,
+      longevityCostA: 0.2,
+      longevityCostB: 0.3,
+      injuriesA: [],
+      injuriesB: [],
       performanceBonusIds: [],
-      officials: null,
-      judgeDecisions: [],
-      statTotals: {
-        A: { sigStrLanded: 10, sigStrAttempted: 20, totalStrLanded: 12, totalStrAttempted: 22, tdLanded: 1, tdAttempted: 2, subAttempts: 0, knockdowns: 0, controlSec: 60 },
-        B: { sigStrLanded: 8, sigStrAttempted: 18, totalStrLanded: 10, totalStrAttempted: 20, tdLanded: 0, tdAttempted: 1, subAttempts: 0, knockdowns: 0, controlSec: 20 },
-      },
+      fightOfTheNight: false,
+      fightQuality: 50,
+      narrativeSummary: 'Test win',
+      seed: 1,
     };
     raw.history.results[result.boutId] = result;
 
     const migrated = migrateSave(raw);
-    expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
     expect(getPlayerFighterIds(migrated)).toEqual([f1Id, f2Id]);
     expect(migrated.fightOffers[offer.id]?.status).toBe('open');
     expect(migrated.contracts[f1.contractId!]).toBeTruthy();

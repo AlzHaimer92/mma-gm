@@ -1,5 +1,5 @@
 import { signatureBonusForAction } from '../config/backgrounds';
-import { buildSubmissionPickWeight } from '../config/builds';
+import { buildAiBias, buildSubmissionPickWeight } from '../config/builds';
 import { CALIBRATION as C } from '../config/calibration';
 import { clamp, Rng } from '../rng';
 import type { FightAction, StrikeAction, SubmissionName, WrestlingAction } from '../types/fight';
@@ -92,9 +92,11 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   aggression *= staminaFactor;
   side.aggression = clamp(aggression, 0.08, 1.6);
 
+  const bBias = buildAiBias(side.fighter.build);
   // Pace target. Five round fights force a lower early ceiling for anyone sensible.
   const paceCeiling = st.scheduledRounds === 5 && st.round <= 2 ? C.ai.fiveRoundPacing : 1;
-  side.paceTarget = clamp(side.plan.pace * paceCeiling * staminaFactor, 0.15, 1.3);
+  const endurancePaceBoost = side.fighter.build === 'endurance' && side.stamina > 30 ? 1.07 : 1;
+  side.paceTarget = clamp((side.plan.pace + (bBias.pace ?? 0)) * paceCeiling * staminaFactor * endurancePaceBoost, 0.15, 1.35);
 
   // Where does this fighter want the fight.
   // The submission matchup is part of what the mat offers. Leaving it out meant a far better
@@ -111,14 +113,37 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   // ground edge alone, against a fixed bar, left a much better grappler standing and trading
   // with an equal striker, so the grappling ratings hardly decided anything.
   side.styleEdge = myGroundEdge - myStandingEdge;
+  const primaryStyle = deriveFighterProfile(side.fighter).primary.key;
+  const isBjjSpecialist =
+    primaryStyle === 'bjj-finisher' ||
+    (side.base.submissions >= 72 && side.base.submissions >= side.base.striking - 6);
+  const isWrestlingSpecialist =
+    primaryStyle === 'elite-wrestler' ||
+    (side.base.wrestling >= 72 && side.base.wrestling >= side.base.striking - 6);
+  const isGrapplerArchetype =
+    isBjjSpecialist ||
+    isWrestlingSpecialist ||
+    side.base.grappling >= 74;
+  const iqRead = side.sub ? clamp(side.sub.fightIq / 100, 0.45, 1.05) : 0.7;
+  // A high-TDD striker deters sloppy shots from a weaker wrestler; strong BJJ specialists still look for entries.
+  const tddDeterrent =
+    opp.base.wrestling >= 78 && side.base.wrestling < opp.base.wrestling - 6
+      ? (isBjjSpecialist ? 0.05 : 0.11) * iqRead
+      : 0;
   let groundDesire = side.plan.takedown * 0.5 + side.plan.ground * 0.5;
-  groundDesire += clamp(side.styleEdge / C.ai.styleEdgeScale, -0.35, 0.45);
+  groundDesire += clamp(side.styleEdge / C.ai.styleEdgeScale, -0.35, 0.52);
+  if (isWrestlingSpecialist) groundDesire += 0.18;
+  else if (isBjjSpecialist) groundDesire += 0.17;
+  else if (isGrapplerArchetype) groundDesire += 0.11;
+  if (side.base.grappling >= 76 && side.base.submissions >= 72) groundDesire += 0.05;
+  groundDesire += ((bBias.takedown ?? 0) + (bBias.ground ?? 0)) * 0.45;
+  groundDesire -= tddDeterrent;
   if (side.plan.avoidStrength && myStandingEdge < myGroundEdge) groundDesire += 0.2;
   if (side.stamina < 40) groundDesire -= 0.25;
   if (hurt) groundDesire += 0.28;
-  side.wantsGround = groundDesire > 0.5 + (rng.next() - 0.5) * 0.12;
+  side.wantsGround = groundDesire > 0.46 + (rng.next() - 0.5) * 0.12;
 
-  let distanceDesire = side.plan.distance + clamp(side.reachAdvantage / 8, -0.25, 0.3);
+  let distanceDesire = side.plan.distance + (bBias.distance ?? 0) + clamp(side.reachAdvantage / 8, -0.25, 0.3);
   if (side.protectingLead) distanceDesire += 0.18;
   if (hurt) distanceDesire += 0.3;
   if (side.desperate) distanceDesire -= 0.24;
@@ -126,6 +151,8 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   // range, where no takedown is available, kept most grapplers striking all night.
   if (side.wantsGround) distanceDesire -= C.ai.grapplerCloseDistance;
   if (totalLegDamage(side.damage) > C.striking.legDamageMobilityThreshold) distanceDesire -= 0.2;
+  // Apply build pressure nudge softly alongside movement style preference.
+  if (bBias.pressure) side.aggression = clamp(side.aggression + bBias.pressure * 0.45, 0.1, 1.5);
   // Apply movement style preference scaled by footwork, speed, and fight IQ.
   const moveMeta = side.movementStyle ? MOVEMENT_STYLE_META[side.movementStyle] : null;
   if (moveMeta && side.sub) {
@@ -159,7 +186,7 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
       recordAdapt('respect-td-defense');
     }
     // Opponent struggling to stop takedowns: hunt more level changes.
-    if ((opp.oppTdLanded ?? 0) >= 2 && myGroundEdge >= myStandingEdge - 6) {
+    if ((side.oppTdLanded ?? 0) >= 2 && myGroundEdge >= myStandingEdge - 6) {
       side.wantsGround = true;
       distanceDesire -= 0.12 * read;
       recordAdapt('exploit-weak-tdd');
@@ -186,7 +213,7 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
 // Action menus
 // ---------------------------------------------------------------------------
 
-const PUNCHES_LONG: StrikeAction[] = ['jab', 'cross', 'body-jab-head-cross'];
+const PUNCHES_LONG: StrikeAction[] = ['jab', 'cross', 'jab-cross', 'body-jab-head-cross'];
 const PUNCHES_BOXING: StrikeAction[] = [
   'jab',
   'cross',
@@ -194,10 +221,18 @@ const PUNCHES_BOXING: StrikeAction[] = [
   'overhand',
   'body-punch',
   'combination',
+  'jab-cross',
+  'double-jab-cross',
   'jab-cross-hook',
   'jab-low-kick',
+  'jab-cross-low-kick',
+  'jab-cross-high-kick',
   'cross-lead-hook-rear-kick',
   'jab-body-shot-head-hook',
+  'hook-cross',
+  'body-hook-head-hook',
+  'jab-cross-uppercut',
+  'lead-hook-rear-straight',
   'feint-overhand',
   'body-jab-head-cross',
   'leg-kick-cross',
@@ -210,6 +245,10 @@ const PUNCHES_POCKET: StrikeAction[] = [
   'body-punch',
   'jab-cross-hook',
   'jab-body-shot-head-hook',
+  'hook-cross',
+  'body-hook-head-hook',
+  'jab-cross-uppercut',
+  'lead-hook-rear-straight',
   'uppercut-hook',
 ];
 
@@ -249,48 +288,72 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   const kickBias = (styleKey === 'kickboxer' ? 1.1 : styleKey === 'muay-thai' ? 1.06 : styleKey === 'boxer' ? 0.86 : 1) * (1 + (moveBias?.kicking ?? 0));
   const muayThaiClinchBias = (styleKey === 'muay-thai' ? 1.15 : 1) * (1 + (moveBias?.clinch ?? 0));
 
+  const isOutside =
+    side.movementStyle === 'mobile-outfighter' ||
+    side.movementStyle === 'lateral-mover' ||
+    side.movementStyle === 'angle-fighter' ||
+    side.plan.distance > 0.65;
+  const isPressure =
+    side.movementStyle === 'forward-pressure' ||
+    side.movementStyle === 'stationary-pressure' ||
+    side.plan.pressure > 0.65;
+  const buildBias = buildAiBias(side.fighter.build);
+  const comboBoost = 1 + (buildBias.combo ?? 0);
+  const speedIqBonus = (side.sub ? clamp((side.sub.speed + side.sub.accuracy + side.sub.fightIq) / 210, 0.75, 1.35) : 1) * comboBoost;
+  const powerBias = side.sub ? clamp(side.sub.power / 72, 0.75, 1.35) : 1;
+
   if (range === 'long') {
     for (const p of PUNCHES_LONG) {
-      const base = p === 'jab' ? 1.5 : p === 'body-jab-head-cross' ? 0.14 : 0.56;
+      const base = p === 'jab' ? 1.45 : p === 'jab-cross' ? 0.42 * speedIqBonus * (isOutside ? 1.2 : 1) : p === 'body-jab-head-cross' ? 0.18 : 0.56;
       opts.push({ item: p, weight: base * learnedMult(p) });
     }
+    opts.push({ item: 'double-jab-cross', weight: 0.2 * (isOutside ? 1.35 : 0.9) * speedIqBonus * learnedMult('double-jab-cross') });
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.35 * kickBias })));
   } else if (range === 'kick') {
     for (const p of PUNCHES_LONG) {
-      const base = p === 'jab' ? 1.2 : p === 'body-jab-head-cross' ? 0.14 : 0.76;
+      const base = p === 'jab' ? 1.15 : p === 'jab-cross' ? 0.48 * speedIqBonus : p === 'body-jab-head-cross' ? 0.18 : 0.72;
       opts.push({ item: p, weight: base * learnedMult(p) });
     }
     opts.push({ item: 'hook', weight: 0.22 });
-    opts.push({ item: 'jab-low-kick', weight: 0.05 * learnedMult('jab-low-kick') });
-    opts.push({ item: 'leg-kick-cross', weight: 0.05 * learnedMult('leg-kick-cross') });
-    opts.push({ item: 'cross-lead-hook-rear-kick', weight: 0.03 * learnedMult('cross-lead-hook-rear-kick') });
+    opts.push({ item: 'jab-low-kick', weight: 0.14 * learnedMult('jab-low-kick') });
+    opts.push({ item: 'jab-cross-low-kick', weight: 0.12 * kickBias * learnedMult('jab-cross-low-kick') });
+    opts.push({ item: 'jab-cross-high-kick', weight: 0.06 * kickBias * speedIqBonus * learnedMult('jab-cross-high-kick') });
+    opts.push({ item: 'leg-kick-cross', weight: 0.1 * learnedMult('leg-kick-cross') });
+    opts.push({ item: 'cross-lead-hook-rear-kick', weight: 0.08 * learnedMult('cross-lead-hook-rear-kick') });
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.15 * kickBias })));
   } else if (range === 'boxing') {
     const comboBudget = 0.75 + side.plan.pace * 0.6;
     for (const p of PUNCHES_BOXING) {
-      const base =
-        p === 'jab'
-          ? 1.25
-          : p === 'overhand'
-            ? 0.72
-            : p === 'feint-overhand'
-              ? 0.13
-              : p === 'combination'
-                ? comboBudget * 0.4
-                : p === 'jab-cross-hook' ||
-                    p === 'jab-low-kick' ||
-                    p === 'cross-lead-hook-rear-kick' ||
-                    p === 'jab-body-shot-head-hook' ||
-                    p === 'body-jab-head-cross' ||
-                    p === 'leg-kick-cross'
-                  ? comboBudget * 0.1
-                  : 0.85;
+      let base = 0.8;
+      if (p === 'jab') base = 1.2;
+      else if (p === 'overhand') base = 0.68 * powerBias;
+      else if (p === 'feint-overhand') base = 0.16 * powerBias;
+      else if (p === 'combination') base = comboBudget * 0.34;
+      else if (p === 'jab-cross') base = comboBudget * 0.3 * speedIqBonus * (isOutside ? 1.25 : 1);
+      else if (p === 'double-jab-cross') base = comboBudget * 0.18 * speedIqBonus * (isOutside ? 1.3 : 1);
+      else if (p === 'hook-cross' || p === 'lead-hook-rear-straight') base = comboBudget * 0.16 * powerBias * (isPressure ? 1.25 : 1);
+      else if (p === 'body-hook-head-hook') base = comboBudget * 0.14 * (isPressure ? 1.3 : 0.9) * (0.7 + side.plan.bodyAttack);
+      else if (p === 'jab-cross-uppercut') base = comboBudget * 0.14 * (isPressure ? 1.2 : 1);
+      else if (p === 'jab-cross-low-kick') base = comboBudget * 0.14 * kickBias;
+      else if (p === 'jab-cross-high-kick') base = comboBudget * 0.07 * kickBias * speedIqBonus;
+      else if (
+        p === 'jab-cross-hook' ||
+        p === 'jab-low-kick' ||
+        p === 'cross-lead-hook-rear-kick' ||
+        p === 'jab-body-shot-head-hook' ||
+        p === 'body-jab-head-cross' ||
+        p === 'leg-kick-cross'
+      ) {
+        base = comboBudget * 0.14;
+      }
       opts.push({
         item: p,
         weight:
           base *
           (p === 'body-punch' ? 0.6 + side.plan.bodyAttack : 1) *
-          (p === 'jab' || p === 'cross' || p === 'hook' || p === 'body-punch' || p === 'jab-cross-hook' ? boxerBias : 1) *
+          (p === 'jab' || p === 'cross' || p === 'hook' || p === 'body-punch' || p === 'jab-cross' || p === 'jab-cross-hook' || p === 'double-jab-cross'
+            ? boxerBias
+            : 1) *
           learnedMult(p),
       });
     }
@@ -299,12 +362,18 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   } else {
     const pocketComboBudget = 0.9 + side.plan.pace * 0.7;
     for (const p of PUNCHES_POCKET) {
-      const base =
-        p === 'combination'
-          ? pocketComboBudget * 0.4
-          : p === 'jab-cross-hook' || p === 'jab-body-shot-head-hook' || p === 'uppercut-hook'
-            ? pocketComboBudget * 0.2
-            : 1;
+      let base = 0.95;
+      if (p === 'combination') base = pocketComboBudget * 0.32;
+      else if (p === 'body-hook-head-hook' || p === 'hook-cross') base = pocketComboBudget * 0.24 * (isPressure ? 1.3 : 1);
+      else if (
+        p === 'jab-cross-hook' ||
+        p === 'jab-body-shot-head-hook' ||
+        p === 'jab-cross-uppercut' ||
+        p === 'lead-hook-rear-straight' ||
+        p === 'uppercut-hook'
+      ) {
+        base = pocketComboBudget * 0.22;
+      }
       opts.push({
         item: p,
         weight:
@@ -326,9 +395,9 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
 
   let target: 'head' | 'body' | 'leg' = 'head';
   if (name === 'low-kick' || name === 'calf-kick') target = 'leg';
-  else if (name === 'jab-low-kick' || name === 'leg-kick-cross') target = rng.chance(0.55) ? 'leg' : 'head';
+  else if (name === 'jab-low-kick' || name === 'jab-cross-low-kick' || name === 'leg-kick-cross') target = rng.chance(0.55) ? 'leg' : 'head';
   else if (name === 'body-kick' || name === 'body-punch') target = 'body';
-  else if (name === 'jab-body-shot-head-hook' || name === 'body-jab-head-cross') target = rng.chance(0.45) ? 'body' : 'head';
+  else if (name === 'jab-body-shot-head-hook' || name === 'body-jab-head-cross' || name === 'body-hook-head-hook') target = rng.chance(0.45) ? 'body' : 'head';
   else if (name === 'front-kick') target = rng.chance(0.55) ? 'body' : 'head';
   else if (rng.chance(clamp(side.plan.bodyAttack * 0.3, 0.03, 0.3))) target = 'body';
 
@@ -336,15 +405,22 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     name === 'jab'
       ? clamp(commit * 0.5, 0.05, 0.55)
       : name === 'combination' ||
+          name === 'jab-cross' ||
+          name === 'double-jab-cross' ||
           name === 'jab-cross-hook' ||
           name === 'jab-low-kick' ||
+          name === 'jab-cross-low-kick' ||
           name === 'cross-lead-hook-rear-kick' ||
           name === 'jab-body-shot-head-hook' ||
+          name === 'hook-cross' ||
+          name === 'body-hook-head-hook' ||
+          name === 'jab-cross-uppercut' ||
+          name === 'lead-hook-rear-straight' ||
           name === 'uppercut-hook' ||
           name === 'body-jab-head-cross' ||
           name === 'leg-kick-cross'
         ? clamp(commit * 0.75, 0.1, 0.85)
-        : name === 'spinning-kick' || name === 'spinning-elbow' || name === 'head-kick' || name === 'overhand' || name === 'feint-overhand'
+        : name === 'spinning-kick' || name === 'spinning-elbow' || name === 'head-kick' || name === 'jab-cross-high-kick' || name === 'overhand' || name === 'feint-overhand'
           ? clamp(0.6 + commit * 0.4, 0.4, 1)
           : clamp(commit, 0.08, 1);
 
@@ -354,11 +430,18 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
 function takedownOptions(st: FightState, side: SideState): Weighted<WrestlingAction>[] {
   const fromClinch = st.position.zone === 'clinch';
   const fence = st.position.clinchKind === 'fence';
-  const wrestlingSkill = side.base.wrestling / 100;
+  const opp = opponentOf(st, side);
+  const wrestlingSkill = Math.max(0.25, side.base.wrestling / 100);
+  const grapplingSkill = Math.max(0.25, side.base.grappling / 100);
+  const subSkill = side.base.submissions / 100;
+  const primaryStyle = side.styleKey ?? deriveFighterProfile(side.fighter).primary.key;
+  const isBjj = primaryStyle === 'bjj-finisher' || (side.base.submissions >= 72 && side.base.submissions >= side.base.wrestling - 4);
+  const isWrestler = primaryStyle === 'elite-wrestler' || (side.base.wrestling >= 74 && side.base.wrestling >= side.base.submissions - 2);
   const legDamage = totalLegDamage(side.damage);
   const shotPenalty = clamp(1 - legDamage / 50, 0.3, 1);
   const blocked = side.injuryEffects.some((i) => i.blocksTakedowns) ? 0.3 : 1;
   const pubPos = publicPosition(st.position, side.idx);
+  const iqFactor = side.sub ? clamp(side.sub.fightIq / 75, 0.7, 1.25) : 1;
   const tdMult = (td: WrestlingAction) => {
     let m = 1;
     if (signatureBonusForAction(side.fighter.signatureTechniques, td, pubPos)) m *= 1.28;
@@ -366,23 +449,51 @@ function takedownOptions(st: FightState, side: SideState): Weighted<WrestlingAct
     else if (side.lastFailedTd === td && (side.failedTdCount ?? 0) === 1) m *= 0.65;
     return m;
   };
+  // Guard pulls are only considered by genuine BJJ specialists who want the mat and have a submission edge
+  // (especially when out-wrestled or struggling to land shots, never blindly when way ahead).
+  const guardPullEligible =
+    isBjj &&
+    side.wantsGround &&
+    !side.protectingLead &&
+    side.base.submissions >= 68 &&
+    side.stamina > 24;
+  const outWrestledBonus = opp.base.wrestling >= side.base.wrestling + 8 ? 1.45 : 1;
+  const guardPullWeight = guardPullEligible
+    ? 0.28 * subSkill * iqFactor * outWrestledBonus * (side.styleEdge > 4 ? 1.2 : 0.8) * tdMult('guard-pull')
+    : 0;
+
   if (fromClinch) {
-    return [
-      { item: 'body-lock', weight: 1 * wrestlingSkill * blocked * tdMult('body-lock') },
-      { item: 'outside-trip', weight: 0.8 * wrestlingSkill * blocked * tdMult('outside-trip') },
-      { item: 'inside-trip', weight: 0.6 * wrestlingSkill * blocked * tdMult('inside-trip') },
-      { item: 'foot-sweep', weight: 0.4 * wrestlingSkill * blocked * tdMult('foot-sweep') },
-      { item: 'hip-throw', weight: 0.35 * wrestlingSkill * side.tendencies.riskTolerance * blocked * tdMult('hip-throw') },
-      { item: 'fence-takedown', weight: (fence ? 1.6 : 0.4) * wrestlingSkill * blocked * tdMult('fence-takedown') },
+    const opts: Weighted<WrestlingAction>[] = [
+      { item: 'body-lock', weight: (0.95 + (isWrestler ? 0.2 : 0)) * (wrestlingSkill * 0.65 + grapplingSkill * 0.35) * blocked * tdMult('body-lock') },
+      { item: 'outside-trip', weight: (0.78 + (isBjj ? 0.22 : 0)) * (wrestlingSkill * 0.45 + grapplingSkill * 0.55) * blocked * tdMult('outside-trip') },
+      { item: 'inside-trip', weight: (0.62 + (isBjj ? 0.16 : 0)) * (wrestlingSkill * 0.5 + grapplingSkill * 0.5) * blocked * tdMult('inside-trip') },
+      { item: 'foot-sweep', weight: 0.42 * grapplingSkill * blocked * tdMult('foot-sweep') },
+      { item: 'hip-throw', weight: 0.38 * grapplingSkill * Math.max(0.4, side.tendencies.riskTolerance) * blocked * tdMult('hip-throw') },
+      { item: 'fence-takedown', weight: (fence ? 1.85 : 0.4) * wrestlingSkill * blocked * tdMult('fence-takedown') },
     ];
+    if (guardPullWeight > 0) opts.push({ item: 'guard-pull', weight: guardPullWeight * 1.15 });
+    return opts;
   }
-  return [
-    { item: 'double-leg', weight: 1.1 * wrestlingSkill * shotPenalty * blocked * tdMult('double-leg') },
-    { item: 'single-leg', weight: 1.0 * wrestlingSkill * shotPenalty * blocked * tdMult('single-leg') },
-    { item: 'reactive-takedown', weight: 0.45 * side.tendencies.counter * wrestlingSkill * blocked * tdMult('reactive-takedown') },
-    { item: 'catch-kick-takedown', weight: 0.25 * side.tendencies.counter * wrestlingSkill * blocked * tdMult('catch-kick-takedown') },
-    { item: 'body-lock', weight: 0.4 * wrestlingSkill * blocked * tdMult('body-lock') },
+
+  const closeStanding = st.position.range === 'pocket' || st.position.range === 'boxing';
+  const opts: Weighted<WrestlingAction>[] = [
+    { item: 'double-leg', weight: (1.08 + (isWrestler ? 0.25 : 0)) * wrestlingSkill * shotPenalty * blocked * tdMult('double-leg') },
+    { item: 'single-leg', weight: (1.0 + (isBjj ? 0.18 : 0)) * (wrestlingSkill * 0.78 + grapplingSkill * 0.22) * shotPenalty * blocked * tdMult('single-leg') },
+    { item: 'reactive-takedown', weight: 0.48 * side.tendencies.counter * wrestlingSkill * blocked * tdMult('reactive-takedown') },
+    { item: 'catch-kick-takedown', weight: 0.28 * side.tendencies.counter * wrestlingSkill * blocked * tdMult('catch-kick-takedown') },
+    { item: 'body-lock', weight: (closeStanding ? 0.62 : 0.38) * (wrestlingSkill * 0.55 + grapplingSkill * 0.45) * blocked * tdMult('body-lock') },
   ];
+  if (closeStanding && (isWrestler || isBjj || side.base.grappling >= 72)) {
+    opts.push({ item: 'outside-trip', weight: 0.36 * grapplingSkill * blocked * tdMult('outside-trip') });
+    opts.push({ item: 'inside-trip', weight: 0.28 * grapplingSkill * blocked * tdMult('inside-trip') });
+    if (side.tendencies.riskTolerance > 0.45) {
+      opts.push({ item: 'hip-throw', weight: 0.2 * grapplingSkill * side.tendencies.riskTolerance * blocked * tdMult('hip-throw') });
+    }
+  }
+  if (guardPullWeight > 0 && closeStanding) {
+    opts.push({ item: 'guard-pull', weight: guardPullWeight });
+  }
+  return opts;
 }
 
 function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decision {
@@ -408,14 +519,39 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
   // The size of the grappling edge decides how hard a fighter chases the takedown, not only
   // whether they want it at all. One who does not want the mat still shoots now and then, and
   // less again when the mat favours the opponent: a striker does not shoot on a better grappler.
+  const styleKey = side.styleKey ?? deriveFighterProfile(side.fighter).primary.key;
+  const isBjjSpecialist = styleKey === 'bjj-finisher' || (side.base.submissions >= 72 && side.base.submissions >= side.base.striking - 6);
+  const isWrestlerSpecialist = styleKey === 'elite-wrestler' || (side.base.wrestling >= 72 && side.base.wrestling >= side.base.striking - 6);
+  const grapplingSpecialistBoost =
+    isWrestlerSpecialist
+      ? 1.32
+      : isBjjSpecialist
+        ? 1.3
+        : side.base.grappling >= 74
+          ? 1.18
+          : 1;
+  // Strong TDD strikers discourage blind low-percentage shoots, scaled by fight IQ.
+  const smartTddCheck =
+    opp.base.wrestling >= 78 && side.base.wrestling < opp.base.wrestling - 8 && !isBjjSpecialist
+      ? clamp(1 - ((side.sub?.fightIq ?? 60) / 100) * 0.28, 0.72, 0.92)
+      : 1;
+  const bjjFloor = isBjjSpecialist ? 0.14 : 0;
+  const bBiasStanding = buildAiBias(side.fighter.build);
   const takedownDesire =
     side.wantsGround && pos.range !== 'long'
-      ? (side.plan.takedown + clamp(side.styleEdge / C.ai.styleEdgeScale, 0, 0.5)) *
-        (1.1 + (side.desperate ? 0.4 : 0)) *
-        clamp(side.stamina / 55, 0.3, 1.2)
-      : side.plan.takedown * 0.25 * clamp(1 + side.styleEdge / C.ai.styleEdgeScale, C.ai.unwantedTakedownShare, 1);
+      ? (Math.max(side.plan.takedown + (bBiasStanding.takedown ?? 0), 0.38 + bjjFloor) + clamp(side.styleEdge / C.ai.styleEdgeScale, 0, 0.6)) *
+        (1.24 + (side.desperate ? 0.38 : 0)) *
+        grapplingSpecialistBoost *
+        smartTddCheck *
+        clamp(side.stamina / 55, 0.28, 1.2)
+      : (side.plan.takedown + Math.max(0, (bBiasStanding.takedown ?? 0) * 0.5)) *
+        0.22 *
+        clamp(1 + side.styleEdge / C.ai.styleEdgeScale, C.ai.unwantedTakedownShare, 1);
 
-  const clinchDesire = side.plan.clinch * (pos.range === 'pocket' || pos.range === 'boxing' ? 1.2 : 0.4);
+  const clinchDesire =
+    (side.plan.clinch + (bBiasStanding.clinch ?? 0)) *
+    (pos.range === 'pocket' || pos.range === 'boxing' ? 1.25 : 0.4) *
+    (side.wantsGround ? 1.26 : 1);
 
   // A fighter who wants the fight on the mat walks the opponent down to shooting range, harder
   // the better the ground is for him. Closing only as often as his habits said left a wrestler
@@ -423,23 +559,23 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
   const groundPull = side.wantsGround ? clamp(side.styleEdge / C.ai.styleEdgeScale, 0, 1) : 0;
 
   const opts: Weighted<Decision>[] = [
-    { item: chooseStandingStrike(st, side, rng), weight: C.ai.strikeChoiceWeight * (0.55 + side.paceTarget) * (side.plan.counter > 0.7 ? 0.82 : 1) },
+    { item: chooseStandingStrike(st, side, rng), weight: C.ai.strikeChoiceWeight * (0.55 + side.paceTarget) * (side.plan.counter + (bBiasStanding.counter ?? 0) > 0.7 ? 0.82 : 1) },
     {
       item: { action: { kind: 'movement', name: wantsCloser ? 'press-forward' : 'circle' }, power: 0, rangeIntent: wantsCloser ? -1 : 0 },
-      weight: wantsCloser ? 1.15 * (side.plan.pressure + groundPull * C.ai.grapplerClosePressure) : 0.42,
+      weight: wantsCloser ? 1.15 * (side.plan.pressure + Math.max(0, bBiasStanding.pressure ?? 0) + groundPull * C.ai.grapplerClosePressure) : 0.42 * (1 + Math.max(0, bBiasStanding.angleExit ?? 0)),
     },
     {
       item: { action: { kind: 'movement', name: 'retreat' }, power: 0, rangeIntent: 1 },
-      weight: wantsFurther ? 0.85 * side.plan.distance : 0.14,
+      weight: wantsFurther ? 0.85 * (side.plan.distance + Math.max(0, bBiasStanding.distance ?? 0)) : 0.14,
     },
-    { item: { action: { kind: 'movement', name: 'feint' }, power: 0 }, weight: 0.4 + side.plan.caution * 0.35 },
+    { item: { action: { kind: 'movement', name: 'feint' }, power: 0 }, weight: 0.4 + side.plan.caution * 0.35 + (bBiasStanding.counter ?? 0) * 0.4 },
     {
       item: { action: { kind: 'defense', name: 'level-change-feint' }, power: 0 },
-      weight: 0.24 * side.plan.takedown,
+      weight: 0.24 * (side.plan.takedown + Math.max(0, bBiasStanding.takedown ?? 0)),
     },
     {
       item: { action: { kind: 'defense', name: 'angle-exit' }, power: 0, rangeIntent: 1 },
-      weight: 0.24 * side.plan.distance,
+      weight: 0.24 * (side.plan.distance + Math.max(0, bBiasStanding.angleExit ?? 0) * 1.4),
     },
   ];
 
@@ -468,25 +604,33 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
   const fence = st.position.clinchKind === 'fence';
   const td = pickWeighted(rng, takedownOptions(st, side));
 
+  const clinchBuildBonus = side.fighter.build === 'clinch-fighter' ? 1.28 : 1;
   const opts: Weighted<Decision>[] = [
     {
       item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(0.4) ? 'body' : 'head', power: 0.5 },
-      weight: 1.0 * side.paceTarget,
+      weight: 1.0 * side.paceTarget * clinchBuildBonus,
     },
     {
       item: { action: { kind: 'strike', name: 'knee' }, target: rng.chance(0.55) ? 'body' : 'head', power: 0.75 },
-      weight: 0.7 * side.tendencies.clinch * (controlling ? 1.3 : 0.6),
+      weight: 0.7 * side.tendencies.clinch * (controlling ? 1.3 : 0.6) * clinchBuildBonus,
     },
     {
       item: { action: { kind: 'strike', name: 'elbow' }, target: 'head', power: 0.7 },
-      weight: 0.4 * side.tendencies.clinch * (controlling ? 1.2 : 0.5),
+      weight: 0.4 * side.tendencies.clinch * (controlling ? 1.2 : 0.5) * clinchBuildBonus,
     },
     {
       // A fighter who would rather not be on the mat with this opponent does not drag him there
       // from the clinch either. Shooting regardless gave a striker minutes of bottom position
       // under him and handed a better grappler the very fight he wanted.
       item: { action: { kind: 'wrestle', name: td }, power: 0.75 },
-      weight: 1.3 * side.plan.takedown * (controlling ? 1.3 : 0.55) * clamp(side.stamina / 50, 0.25, 1.2) * (side.wantsGround ? 1 : C.ai.unwantedTakedownShare),
+      weight:
+        1.58 *
+        Math.max(side.plan.takedown, side.base.submissions >= 74 || side.base.wrestling >= 74 ? 0.48 : 0) *
+        (controlling ? 1.38 : 0.62) *
+        (side.base.wrestling >= 72 || side.base.submissions >= 72 || side.base.grappling >= 74 ? 1.26 : 1) *
+        (side.fighter.build === 'wrestler' || side.fighter.build === 'clinch-fighter' ? 1.15 : 1) *
+        clamp(side.stamina / 50, 0.25, 1.2) *
+        (side.wantsGround ? 1 : C.ai.unwantedTakedownShare),
     },
     {
       item: { action: { kind: 'wrestle', name: 'underhook-defense' }, power: 0.3 },
@@ -514,37 +658,51 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
   return pickWeighted(rng, opts);
 }
 
-const GUARD_SUBMISSIONS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'guillotine', 'kimura', 'ezekiel-choke'];
-const TOP_SUBMISSIONS: SubmissionName[] = ['arm-triangle', 'armbar', 'darce-choke', 'anaconda-choke', 'kimura', 'americana', 'north-south-choke'];
-const BACK_SUBMISSIONS: SubmissionName[] = ['rear-naked-choke', 'armbar', 'twister'];
-const MOUNT_SUBMISSIONS: SubmissionName[] = ['armbar', 'arm-triangle', 'americana', 'triangle-choke', 'ezekiel-choke'];
-const LEG_SUBMISSIONS: SubmissionName[] = ['heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer', 'toe-hold'];
-const TURTLE_SUBMISSIONS: SubmissionName[] = ['rear-naked-choke', 'peruvian-necktie', 'darce-choke', 'anaconda-choke'];
+const GUARD_SUBMISSIONS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'baratoplata', 'gogoplata', 'guillotine', 'kimura', 'reverse-armbar', 'straight-armlock', 'wrist-lock', 'ezekiel-choke'];
+const OPEN_GUARD_SUBMISSIONS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'baratoplata', 'gogoplata', 'guillotine', 'kimura', 'reverse-armbar'];
+const BUTTERFLY_SUBMISSIONS: SubmissionName[] = ['guillotine', 'triangle-choke'];
+const TOP_SUBMISSIONS: SubmissionName[] = ['arm-triangle', 'armbar', 'straight-armlock', 'reverse-armbar', 'darce-choke', 'anaconda-choke', 'kimura', 'americana', 'north-south-choke', 'shoulder-choke', 'neck-crank', 'wrist-lock'];
+const NORTH_SOUTH_SUBMISSIONS: SubmissionName[] = ['north-south-choke', 'kimura', 'americana'];
+const BACK_SUBMISSIONS: SubmissionName[] = ['rear-naked-choke', 'armbar', 'neck-crank', 'wrist-lock', 'twister'];
+const MOUNT_SUBMISSIONS: SubmissionName[] = ['armbar', 's-mount-armbar', 'straight-armlock', 'arm-triangle', 'americana', 'triangle-choke', 'shoulder-choke', 'ezekiel-choke', 'wrist-lock'];
+const LEG_SUBMISSIONS: SubmissionName[] = ['heel-hook', 'inside-heel-hook', 'outside-heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer', 'toe-hold'];
+const TURTLE_SUBMISSIONS: SubmissionName[] = ['rear-naked-choke', 'peruvian-necktie', 'japanese-necktie', 'bulldog-choke', 'darce-choke', 'anaconda-choke'];
+const FRONT_HEADLOCK_SUBMISSIONS: SubmissionName[] = ['guillotine', 'darce-choke', 'anaconda-choke', 'japanese-necktie', 'peruvian-necktie', 'bulldog-choke'];
 
 /**
  * How often each submission is actually attempted relative to the others, from real fight
- * records. A uniform pick from the back made the twister as common as the rear naked choke,
- * so one of the rarest finishes in the sport was among the most common in the game.
+ * records.
  */
 const SUBMISSION_COMMONNESS: Record<SubmissionName, number> = {
   'rear-naked-choke': 1.0,
   guillotine: 0.6,
   'arm-triangle': 0.45,
   armbar: 0.4,
+  's-mount-armbar': 0.16,
   'triangle-choke': 0.35,
   'darce-choke': 0.3,
   kimura: 0.25,
   'anaconda-choke': 0.15,
   'heel-hook': 0.15,
+  'inside-heel-hook': 0.11,
+  'outside-heel-hook': 0.08,
   'north-south-choke': 0.1,
   americana: 0.08,
+  'straight-armlock': 0.1,
+  'reverse-armbar': 0.05,
+  'wrist-lock': 0.03,
   kneebar: 0.06,
   'ankle-lock': 0.06,
   'toe-hold': 0.05,
   'ezekiel-choke': 0.04,
   'neck-crank': 0.04,
   omoplata: 0.04,
+  baratoplata: 0.025,
+  gogoplata: 0.012,
   'peruvian-necktie': 0.04,
+  'japanese-necktie': 0.04,
+  'bulldog-choke': 0.06,
+  'buggy-choke': 0.015,
   'shoulder-choke': 0.04,
   'von-flue-choke': 0.03,
   'calf-slicer': 0.02,
@@ -552,38 +710,38 @@ const SUBMISSION_COMMONNESS: Record<SubmissionName, number> = {
 };
 
 /**
- * From back control the choke dominates far more than the general table implies: about
- * eighty five percent of attempts are the rear naked choke, the armbar is the main
- * alternative and the twister is a rarity.
+ * From back control the choke dominates far more than the general table implies.
  */
 const BACK_SUBMISSION_SHARE: Partial<Record<SubmissionName, number>> = {
-  'rear-naked-choke': 0.85,
-  armbar: 0.13,
+  'rear-naked-choke': 0.82,
+  armbar: 0.11,
+  'neck-crank': 0.04,
+  'wrist-lock': 0.01,
   twister: 0.02,
 };
 
-/** Picks the submission to attempt, weighted by how common it is. One draw, like a plain pick. */
+/** Picks the submission to attempt, strongly respecting favorite submissions when legally available. */
 function pickSubmission(rng: Rng, st: FightState, subs: SubmissionName[], side: SideState): SubmissionName {
   const fromBack = st.position.zone === 'ground' && st.position.ground === 'back';
-  const fromBottomGuard = st.position.zone === 'ground' && st.position.ground === 'guard' && st.position.controller !== side.idx;
+  const fromBottomGuard =
+    st.position.zone === 'ground' &&
+    (st.position.ground === 'guard' || st.position.ground === 'open-guard' || st.position.ground === 'butterfly-guard') &&
+    st.position.controller !== side.idx;
   const pubPos = publicPosition(st.position, side.idx);
+  const favorites = side.fighter.favoriteSubmissions ?? [];
   return rng.weighted(subs, (s) => {
     const base = fromBack ? BACK_SUBMISSION_SHARE[s] ?? SUBMISSION_COMMONNESS[s] : SUBMISSION_COMMONNESS[s];
     const sigBoost = signatureBonusForAction(side.fighter.signatureTechniques, s, pubPos) ? 1.32 : 1;
+    const favBoost = favorites.includes(s) ? 2.75 : 1;
     // Anti-spam: strongly penalize repeating the exact same failed submission without resetting.
     let spamPenalty = 1;
     if (side.lastFailedSub === s) {
       spamPenalty = (side.failedSubCount ?? 0) >= 2 ? 0.2 : 0.45;
     }
-    return Math.max(0.001, base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard) * sigBoost * spamPenalty);
+    return Math.max(0.001, base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard) * sigBoost * favBoost * spamPenalty);
   });
 }
 
-/**
- * How much more often a fighter goes for a submission when their submission game is better than
- * the opponent's defense. Without it a better finisher got no more chances than anyone else and a
- * Submissions edge barely changed results.
- */
 function submissionAppetite(st: FightState, side: SideState): number {
   const opp = opponentOf(st, side);
   const edge = effective(st, side, 'submission-offense') - effective(st, opp, 'submission-defense');
@@ -600,18 +758,26 @@ export function submissionsAvailable(st: FightState, side: SideState): Submissio
       return controlling ? BACK_SUBMISSIONS : [];
     case 'mount':
       return controlling ? MOUNT_SUBMISSIONS : [];
+    case 'north-south':
+      return controlling ? NORTH_SOUTH_SUBMISSIONS : ['buggy-choke'];
     case 'side-control':
-      return controlling ? TOP_SUBMISSIONS : ['von-flue-choke'];
+      return controlling ? TOP_SUBMISSIONS : ['von-flue-choke', 'buggy-choke'];
     case 'half-guard':
       return controlling ? ['kimura', 'darce-choke', 'arm-triangle'] : ['kimura', 'guillotine'];
     case 'guard':
       return controlling ? ['darce-choke', 'kimura'] : GUARD_SUBMISSIONS;
+    case 'open-guard':
+      return controlling ? [] : OPEN_GUARD_SUBMISSIONS;
+    case 'butterfly-guard':
+      return controlling ? [] : BUTTERFLY_SUBMISSIONS;
     case 'turtle':
       return controlling ? TURTLE_SUBMISSIONS : [];
+    case 'front-headlock':
+      return controlling ? FRONT_HEADLOCK_SUBMISSIONS : [];
     case 'leg-entanglement':
       return LEG_SUBMISSIONS;
     case 'scramble':
-      return ['guillotine'];
+      return ['guillotine', 'bulldog-choke'];
   }
 }
 
@@ -635,6 +801,16 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
     return pickWeighted(rng, opts);
   }
 
+  const favorites = side.fighter.favoriteSubmissions ?? [];
+  const hasFavHere = subs.some((s) => favorites.includes(s));
+  const favHuntMult = hasFavHere ? 1.55 : 1;
+  const antiStallMult = pos.inactivitySeconds > 12 ? 0.38 : 1;
+  const isGrapplerBuild = side.fighter.build === 'grappler';
+  const isWrestlerBuild = side.fighter.build === 'wrestler';
+  const groundSubBuildMult = isGrapplerBuild ? 1.22 : 1;
+  const groundTransBuildMult = isGrapplerBuild ? 1.18 : 1;
+  const groundHoldBuildMult = isWrestlerBuild ? 1.18 : isGrapplerBuild ? 0.85 : 1;
+
   if (controlling) {
     const dominant = value >= 0.66;
     opts.push({
@@ -643,39 +819,37 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
     });
     opts.push({
       item: { action: { kind: 'grapple', name: 'advance-position' }, power: 0.6 },
-      // Avoid blindly rushing to the back when already controlling side-control or mount.
+      // Avoid blindly rushing past positions when already holding a strong submission opportunity.
       weight:
-        value < 0.66
+        (value < 0.66
           ? 1.15 * (0.6 + side.base.grappling / 140)
           : value < 0.9
             ? 0.85 * (0.6 + side.base.grappling / 140)
-            : 0.1,
+            : 0.1) * (hasFavHere ? 0.78 : 1) * (pos.inactivitySeconds > 12 ? 1.35 : 1) * groundTransBuildMult,
     });
     opts.push({
       item: { action: { kind: 'grapple', name: 'hold-position' }, power: 0.2 },
-      weight: (side.protectingLead ? 1.5 : 0.55) * (1 + side.plan.ground * 0.7) * (side.stamina < 40 ? 1.8 : 1),
+      weight: (side.protectingLead ? 1.4 : 0.48) * (1 + side.plan.ground * 0.65) * (side.stamina < 40 ? 1.65 : 1) * antiStallMult * groundHoldBuildMult,
     });
-    // Attack valid submissions directly from half-guard, side-control, mount, or back instead of always chasing the back first.
+    // Attack valid submissions directly from guards, half-guard, side-control, north-south, front-headlock, mount, or back.
     if (subs.length > 0) {
       const subPosFactor =
-        pos.ground === 'back' || pos.ground === 'mount'
-          ? 1.4
-          : pos.ground === 'side-control'
-            ? 1.18
+        pos.ground === 'back' || pos.ground === 'mount' || pos.ground === 'leg-entanglement'
+          ? 1.24
+          : pos.ground === 'side-control' || pos.ground === 'north-south' || pos.ground === 'front-headlock'
+            ? 1.08
             : pos.ground === 'half-guard'
-              ? 0.92
-              : 0.8;
+              ? 0.86
+              : 0.74;
       opts.push({
         item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs, side), stage: 'entry' }, power: 0.75 },
-        weight: 0.074 * side.plan.submission * (0.5 + side.base.submissions / 110) * subPosFactor * submissionAppetite(st, side),
+        weight: 0.08 * side.plan.submission * (0.5 + side.base.submissions / 110) * subPosFactor * submissionAppetite(st, side) * favHuntMult * groundSubBuildMult,
       });
     }
     opts.push({
       item: { action: { kind: 'grapple', name: 'posture-up' }, power: 0.3 },
-      weight: pos.ground === 'guard' ? 0.6 : 0.1,
+      weight: pos.ground === 'guard' || pos.ground === 'open-guard' ? 0.58 : 0.1,
     });
-    // On top of a better grappler, the sooner a striker is back on the feet the better: every
-    // second there is a sweep or a submission he is likely to lose.
     if (!side.wantsGround || side.stamina < 25) {
       opts.push({
         item: { action: { kind: 'wrestle', name: 'stand-up' }, power: 0.5 },
@@ -684,35 +858,36 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
     }
   } else {
     const trapped = value >= 0.8;
+    const isGuardBottom = pos.ground === 'guard' || pos.ground === 'open-guard' || pos.ground === 'butterfly-guard' || pos.ground === 'half-guard';
     opts.push({
       item: { action: { kind: 'grapple', name: pos.ground === 'back' ? 'escape-back' : 'guard-recovery' }, power: 0.55 },
-      weight: (trapped ? 1.6 : 1.0) * (0.6 + side.base.grappling / 130),
+      weight: (trapped ? 1.6 : 1.0) * (0.6 + side.base.grappling / 130) * groundTransBuildMult,
     });
     opts.push({
       item: { action: { kind: 'grapple', name: 'sweep' }, power: 0.7 },
-      weight: (pos.ground === 'guard' || pos.ground === 'half-guard' ? 1.0 : 0.35) * (0.5 + side.base.grappling / 120),
+      weight: (isGuardBottom ? 1.08 : 0.35) * (0.5 + side.base.grappling / 120) * groundTransBuildMult,
     });
     opts.push({
       item: { action: { kind: 'wrestle', name: 'wall-walk' }, power: 0.55 },
-      weight: 0.75 * (0.5 + side.base.wrestling / 130),
+      weight: 0.75 * (0.5 + side.base.wrestling / 130) * (isWrestlerBuild ? 1.15 : 1),
     });
     opts.push({
       item: { action: { kind: 'grapple', name: 'reversal' }, power: 0.75 },
-      weight: 0.4 * (0.4 + side.base.wrestling / 130) * (side.desperate ? 1.6 : 1),
+      weight: 0.42 * (0.4 + side.base.wrestling / 130) * (side.desperate ? 1.6 : 1) * (isWrestlerBuild ? 1.12 : 1),
     });
     if (subs.length > 0) {
       opts.push({
         item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs, side), stage: 'entry' }, power: 0.7 },
-        weight: 0.09 * side.plan.submission * (0.4 + side.base.submissions / 100) * (trapped ? 0.5 : 1.2) * submissionAppetite(st, side),
+        weight: 0.095 * side.plan.submission * (0.4 + side.base.submissions / 100) * (trapped ? 0.5 : 1.25) * submissionAppetite(st, side) * favHuntMult * groundSubBuildMult,
       });
     }
     opts.push({
       item: { action: { kind: 'strike', name: 'ground-strike' }, target: 'head', power: 0.35 },
-      weight: pos.ground === 'guard' ? 0.3 : 0.08,
+      weight: isGuardBottom ? 0.28 : 0.08,
     });
     opts.push({
       item: { action: { kind: 'grapple', name: 'rest-in-position' }, power: 0.05 },
-      weight: side.stamina < 35 ? 1.0 : 0.2,
+      weight: (side.stamina < 35 ? 0.9 : 0.16) * antiStallMult,
     });
   }
   return pickWeighted(rng, opts);

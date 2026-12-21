@@ -16,29 +16,37 @@ export const STRIKE_NOUN: Record<StrikeAction, string[]> = {
   uppercut: ['uppercut', 'short uppercut', 'rising uppercut'],
   overhand: ['overhand', 'looping overhand', 'big right hand'],
   combination: ['combination', 'three piece', 'burst of punches', 'flurry'],
-  'body-punch': ['body shot', 'hook to the body', 'digging body punch'],
-  'low-kick': ['low kick', 'leg kick', 'thigh kick'],
-  'calf-kick': ['calf kick', 'kick to the lead calf', 'low inside kick'],
-  'body-kick': ['body kick', 'kick to the ribs', 'round kick to the body'],
-  'head-kick': ['head kick', 'high kick', 'kick upstairs'],
-  'front-kick': ['front kick', 'teep', 'push kick'],
-  'side-kick': ['side kick', 'oblique kick', 'stabbing side kick'],
-  'spinning-kick': ['spinning kick', 'spinning back kick', 'wheel kick'],
-  knee: ['knee', 'knee up the middle', 'driving knee'],
-  'flying-knee': ['flying knee', 'jumping knee'],
-  elbow: ['elbow', 'short elbow', 'slicing elbow'],
-  'spinning-elbow': ['spinning elbow', 'spinning back elbow'],
-  'clinch-strike': ['short strike', 'inside punch', 'close range shot'],
+  'body-punch': ['body shot', 'hook to the body', 'digging body punch', 'rip to the liver', 'short shot downstairs'],
+  'low-kick': ['low kick', 'leg kick', 'thigh kick', 'outside leg kick', 'chopping leg kick'],
+  'calf-kick': ['calf kick', 'kick to the lead calf', 'low inside kick', 'whipping calf kick'],
+  'body-kick': ['body kick', 'kick to the ribs', 'round kick to the body', 'heavy kick to the midsection'],
+  'head-kick': ['head kick', 'high kick', 'kick upstairs', 'whipping head kick'],
+  'front-kick': ['front kick', 'teep', 'push kick', 'snap kick up the middle'],
+  'side-kick': ['side kick', 'oblique kick', 'stabbing side kick', 'long side kick'],
+  'spinning-kick': ['spinning kick', 'spinning back kick', 'wheel kick', 'turning kick'],
+  knee: ['knee', 'knee up the middle', 'driving knee', 'sharp knee'],
+  'flying-knee': ['flying knee', 'jumping knee', 'leaping knee'],
+  elbow: ['elbow', 'short elbow', 'slicing elbow', 'sharp inside elbow'],
+  'spinning-elbow': ['spinning elbow', 'spinning back elbow', 'turning elbow'],
+  'clinch-strike': ['short strike', 'inside punch', 'close range shot', 'tight uppercut inside'],
   'ground-strike': ['ground strike', 'punch from the top', 'hammer fist'],
   'ground-elbow': ['elbow on the ground', 'short elbow from the top'],
-  'jab-cross-hook': ['jab, cross, hook', 'three-punch jab cross hook', 'clean jab-cross-hook'],
-  'jab-low-kick': ['jab to low kick', 'jab finished with a leg kick', 'step-in jab and low kick'],
-  'cross-lead-hook-rear-kick': ['cross, lead hook, rear kick', 'three-part kickboxing combo'],
-  'jab-body-shot-head-hook': ['jab, body shot, head hook', 'high-low-high combination'],
-  'feint-overhand': ['feint into an overhand', 'level-change feint and overhand'],
-  'uppercut-hook': ['uppercut-hook', 'rising uppercut into a hook'],
-  'body-jab-head-cross': ['body jab to head cross', 'jab downstairs, cross upstairs'],
-  'leg-kick-cross': ['leg kick into a cross', 'low kick followed by a straight right'],
+  'jab-cross': ['jab-cross', 'one-two combination', 'crisp jab and straight right', 'sharp one-two down the pipe'],
+  'double-jab-cross': ['double jab, cross', 'one-one-two', 'doubled-up jab into the right hand', 'pumping double jab behind a cross'],
+  'jab-cross-hook': ['jab, cross, hook', 'three-punch jab cross hook', 'clean jab-cross-hook', 'crisp three-punch sequence'],
+  'jab-low-kick': ['jab to low kick', 'jab finished with a leg kick', 'step-in jab and low kick', 'snap jab into the outside thigh kick'],
+  'jab-cross-low-kick': ['jab, cross, low kick', 'one-two into a leg kick', 'boxing-to-leg-kick combination', 'Dutch-style one-two low kick'],
+  'jab-cross-high-kick': ['jab, cross, high kick', 'one-two finished upstairs with the kick', 'punch-to-head-kick combination', 'hands high into the head kick'],
+  'cross-lead-hook-rear-kick': ['cross, lead hook, rear kick', 'three-part kickboxing combo', 'straight hand, hook, and booming kick', 'fluid kickboxing sequence'],
+  'jab-body-shot-head-hook': ['jab, body shot, head hook', 'high-low-high combination', 'jab downstairs to the ribs and back upstairs', 'level-changing three-piece'],
+  'hook-cross': ['hook-cross', 'short hook followed by the cross', 'two-piece hook and straight', 'compact hook into the rear hand'],
+  'body-hook-head-hook': ['body hook to head hook', 'liver hook upstairs to the chin', 'low-to-high hook combination', 'ripping double hook from body to head'],
+  'jab-cross-uppercut': ['jab, cross, uppercut', 'one-two into a rising uppercut', 'three-piece finished with the uppercut', 'straight punches split by the uppercut'],
+  'lead-hook-rear-straight': ['lead hook, rear straight', 'check hook into the straight hand', 'angled lead hook and cross', 'turning lead hook into the rear hand'],
+  'feint-overhand': ['feint into an overhand', 'level-change feint and overhand', 'fake shot into a heavy overhand'],
+  'uppercut-hook': ['uppercut-hook', 'rising uppercut into a hook', 'tight pocket uppercut and hook'],
+  'body-jab-head-cross': ['body jab to head cross', 'jab downstairs, cross upstairs', 'low jab drawing the hands into the cross'],
+  'leg-kick-cross': ['leg kick into a cross', 'low kick followed by a straight right', 'calf chop right into the cross'],
 };
 
 export const LAND_VERB = [
@@ -83,17 +91,18 @@ export const KNOCKDOWN_PHRASE = [
 ];
 
 export const TAKEDOWN_VERB: Record<WrestlingAction, string[]> = {
-  'single-leg': ['a single leg', 'a low single', 'the single'],
-  'double-leg': ['a double leg', 'a driving double', 'the double'],
-  'body-lock': ['a body lock', 'an over under lock', 'a waist lock'],
-  'outside-trip': ['an outside trip', 'an outside foot trip'],
-  'inside-trip': ['an inside trip', 'an inside leg trip'],
-  'foot-sweep': ['a foot sweep', 'a sweeping trip'],
-  'hip-throw': ['a hip throw', 'a headlock throw'],
-  'reactive-takedown': ['a reactive shot', 'a takedown off the strike'],
-  'catch-kick-takedown': ['a catch kick takedown', 'the caught kick'],
-  'fence-takedown': ['a takedown on the fence', 'the fence takedown'],
-  'mat-return': ['a mat return', 'the return to the mat'],
+  'single-leg': ['a single leg', 'a low single', 'the single-leg entry', 'a snatch single', 'the head-inside single'],
+  'double-leg': ['a double leg', 'a driving double', 'an explosive blast double', 'the power double'],
+  'body-lock': ['a body lock', 'an over-under body lock', 'a tight waist lock', 'a clasped body-lock drag'],
+  'outside-trip': ['an outside trip', 'an outside foot trip', 'a reaping outside trip', 'a heavy outside leg trip'],
+  'inside-trip': ['an inside trip', 'an inside leg trip', 'a slick inside reap', 'an inside hook trip'],
+  'foot-sweep': ['a foot sweep', 'a sweeping trip', 'a timed ankle sweep', 'a crisp reaping foot sweep'],
+  'hip-throw': ['a hip throw', 'a headlock hip throw', 'a high-amplitude hip throw', 'a big judo toss'],
+  'reactive-takedown': ['a reactive shot', 'a timed takedown underneath the strike', 'a duck-under reactive shot'],
+  'catch-kick-takedown': ['a catch-kick takedown', 'a takedown off the caught kick', 'a sweeping dump off the kick'],
+  'fence-takedown': ['a takedown against the cage', 'a cage-pinned takedown', 'a driving fence takedown', 'a wall-assisted drag down'],
+  'mat-return': ['a mat return', 'a lift and mat return', 'the forceful return to the canvas'],
+  'guard-pull': ['a guard pull', 'a deliberate pull to guard', 'a tight collar-and-wrist guard pull'],
   sprawl: ['a sprawl'],
   whizzer: ['a whizzer'],
   'underhook-defense': ['underhook defense'],
@@ -111,18 +120,26 @@ export const POSITION_NAME: Record<FightPosition, string> = {
   'takedown-attempt': 'a takedown scramble',
   scramble: 'a scramble',
   knockdown: 'the canvas',
-  'top-guard': 'guard',
-  'bottom-guard': 'guard',
+  'top-guard': 'closed guard',
+  'bottom-guard': 'closed guard',
+  'top-open-guard': 'open guard',
+  'bottom-open-guard': 'open guard',
+  'top-butterfly-guard': 'butterfly guard',
+  'bottom-butterfly-guard': 'butterfly guard',
   'top-half-guard': 'half guard',
   'bottom-half-guard': 'half guard',
   'top-side-control': 'side control',
   'bottom-side-control': 'side control',
+  'top-north-south': 'north-south',
+  'bottom-north-south': 'north-south',
   'top-mount': 'mount',
   'bottom-mount': 'mount',
   'back-control': 'back control',
   'back-taken': 'back control',
   'turtle-top': 'the turtle',
   'turtle-bottom': 'the turtle',
+  'front-headlock-top': 'a front headlock',
+  'front-headlock-bottom': 'a front headlock',
   'leg-entanglement': 'a leg entanglement',
   'standing-reset': 'a standing reset',
 };
@@ -248,12 +265,16 @@ export function submissionLabel(name: SubmissionName): string {
 
 /** Ground strikes named by where they come from, so a run of ground and pound reads as a place. */
 export const GROUND_STRIKE_FROM: Partial<Record<FightPosition, string>> = {
-  'top-guard': 'inside the guard',
+  'top-guard': 'inside closed guard',
+  'top-open-guard': 'over the open guard',
+  'top-butterfly-guard': 'against butterfly guard',
   'top-half-guard': 'from half guard',
   'top-side-control': 'from side control',
+  'top-north-south': 'from north-south',
   'top-mount': 'from mount',
   'back-control': 'from the back',
   'turtle-top': 'on the turtle',
+  'front-headlock-top': 'from the front headlock',
   knockdown: 'on the canvas',
 };
 
@@ -288,17 +309,257 @@ export const SUBMISSION_SECURED_PHRASE = [
   'adjusts the angle on the {sub} to cut off the escape',
 ];
 
+export const TAKEDOWN_COMPLETED = [
+  '{a} hits {td} and puts {d} on the mat.',
+  '{tdCap} from {a}, and the fight hits the canvas.',
+  '{a} finishes {td} cleanly into {pos}.',
+  '{a} looks to take the fight down, lands {td}, and settles into {pos}.',
+  '{a} changes levels, drives through {td}, and drags {d} into {pos}.',
+];
+
+export const TAKEDOWN_CAGE_COMPLETED = [
+  '{a} pins {d} on the fence, finishes {td}, and drags them down into {pos}.',
+  'With {d} backed against the cage, {a} hits {td} and dumps them into {pos}.',
+  '{a} uses the fence to complete {td} and puts {d} on the canvas in {pos}.',
+];
+
+export const TAKEDOWN_TRIP_COMPLETED = [
+  '{a} off-balances {d}, snaps {td}, and puts them flat on the mat in {pos}.',
+  'Slick timing from {a} with {td}, cutting the legs out from under {d} into {pos}.',
+  '{a} clears the hips and lands {td} to drag {d} down into {pos}.',
+];
+
+export const TAKEDOWN_THROW_COMPLETED = [
+  '{a} loads the hips and launches {d} with {td}, landing in {pos}.',
+  'Big amplitude! {a} sends {d} airborne with {td} and follows into {pos}.',
+  '{a} plants the feet, turns through {td}, and slams {d} down into {pos}.',
+];
+
+export const CHAIN_WRESTLING_PHRASE: Record<string, string[]> = {
+  'chain-double-to-single': [
+    '{d} shuts down {td}, so {a} keeps chain wrestling and switches immediately to a single leg.',
+    'The first entry on {td} stalls out, and {a} transitions smoothly into a single leg.',
+    '{a} refuses to reset after {td} is stuffed, chasing straight onto a single leg.',
+  ],
+  'chain-single-to-body-lock': [
+    '{d} defends {td}, so {a} steps up the chain into a tight body lock.',
+    'Unable to finish {td}, {a} climbs straight to the hips to clasp a body lock.',
+  ],
+  'chain-single-to-trip': [
+    '{d} hops and fights off {td}, so {a} chains straight into a leg trip.',
+    '{a} uses the defense on {td} to shift weight and look for the trip.',
+  ],
+  'chain-body-lock-to-trip': [
+    '{d} bases wide against {td}, so {a} immediately attacks the legs with a trip.',
+    '{a} keeps the chain moving off {td} and drops down toward an inside or outside trip.',
+  ],
+  'chain-to-fence-td': [
+    '{d} staves off {td} against the fence, so {a} readjusts and drives for a cage takedown.',
+    'Keeping heavy wall pressure after {td} fails, {a} chains right back into another cage entry.',
+  ],
+  'chain-td-to-fence-clinch': [
+    '{d} stuffs {td}, but {a} stays stuck to the hips and drives them to the fence clinch.',
+    '{a} turns the stuffed {td} into cage control, walking {d} back onto the wall.',
+  ],
+};
+
+export const GUARD_PULL_PHRASE = {
+  completed: [
+    '{a} sits under the hips and pulls {d} straight into {pos}.',
+    'Trusting the jiu-jitsu off the back, {a} pulls {d} down into {pos}.',
+    '{a} invites the ground fight and smoothly pulls {pos}.',
+  ],
+  awkward: [
+    '{a} jumps to pull guard, ends up slightly flattened, and settles into {pos}.',
+    '{a} pulls the fight to the canvas, though {d} follows heavily into {pos}.',
+  ],
+  threat: [
+    '{a} snaps {d} down into {pos} and immediately starts hunting the hips and wrists.',
+    'Textbook guard pull by {a} into {pos}, already creating dangerous submission angles.',
+  ],
+  denied: [
+    '{a} tries to pull guard, but {d} bases wide and keeps the fight standing.',
+    '{d} refuses to follow {a} to the mat, shutting down the guard pull.',
+  ],
+};
+
+export type SubmissionFamily = 'choke' | 'crank' | 'arm-lock' | 'shoulder-lock' | 'wrist-lock' | 'leg-lock';
+
+export const SUBMISSION_FAMILY_MAP: Record<SubmissionName, SubmissionFamily> = {
+  'rear-naked-choke': 'choke',
+  guillotine: 'choke',
+  'arm-triangle': 'choke',
+  'triangle-choke': 'choke',
+  'darce-choke': 'choke',
+  'anaconda-choke': 'choke',
+  'north-south-choke': 'choke',
+  'ezekiel-choke': 'choke',
+  'japanese-necktie': 'choke',
+  'peruvian-necktie': 'choke',
+  'von-flue-choke': 'choke',
+  'shoulder-choke': 'choke',
+  'bulldog-choke': 'choke',
+  'buggy-choke': 'choke',
+  gogoplata: 'choke',
+  'neck-crank': 'crank',
+  twister: 'crank',
+  armbar: 'arm-lock',
+  's-mount-armbar': 'arm-lock',
+  'reverse-armbar': 'arm-lock',
+  'straight-armlock': 'arm-lock',
+  kimura: 'shoulder-lock',
+  americana: 'shoulder-lock',
+  omoplata: 'shoulder-lock',
+  baratoplata: 'shoulder-lock',
+  'wrist-lock': 'wrist-lock',
+  'heel-hook': 'leg-lock',
+  'inside-heel-hook': 'leg-lock',
+  'outside-heel-hook': 'leg-lock',
+  kneebar: 'leg-lock',
+  'ankle-lock': 'leg-lock',
+  'toe-hold': 'leg-lock',
+  'calf-slicer': 'leg-lock',
+};
+
+export const SUBMISSION_FAMILY_ENTRY: Record<SubmissionFamily, string[]> = {
+  choke: [
+    'wraps up {sub} under the chin',
+    'threads the arm for {sub}',
+    'locks hands around the neck for {sub}',
+    'slips into {sub}',
+  ],
+  crank: [
+    'torques the head and spine looking for {sub}',
+    'clamps across the jaw and spine for {sub}',
+    'wrenches into {sub}',
+  ],
+  'arm-lock': [
+    'isolates the arm and drops into {sub}',
+    'clears the elbow line for {sub}',
+    'swings the hips out to attack {sub}',
+    'attacks the extended arm with {sub}',
+  ],
+  'shoulder-lock': [
+    'catches the wrist and hunts the shoulder with {sub}',
+    'figure-fours the arm to threaten {sub}',
+    'pries the shoulder out of position with {sub}',
+    'pivots wide to set up {sub}',
+  ],
+  'wrist-lock': [
+    'traps the hand and snaps into {sub}',
+    'catches the bent wrist for {sub}',
+  ],
+  'leg-lock': [
+    'dives beneath the hips to isolate the leg for {sub}',
+    'scoops the ankle and hunts {sub}',
+    'threads the legs inside and attacks {sub}',
+    'reaps the knee line looking for {sub}',
+  ],
+};
+
+export const SUBMISSION_FAMILY_SECURED: Record<SubmissionFamily, string[]> = {
+  choke: [
+    'has {sub} deeply locked across the neck and {d} is running out of air',
+    'sinks {sub} tight under the chin, cutting off the blood flow',
+    'flattens out on {sub} and puts enormous squeeze on {d}',
+    'locks the grip on {sub} and forces {d} to fight the hands desperately',
+  ],
+  crank: [
+    'puts brutal spinal pressure on with {sub} and {d} grimaces',
+    'locks {sub} deep and bends {d} awkwardly out of alignment',
+  ],
+  'arm-lock': [
+    'has the wrist pinned and extends the hips on {sub}',
+    'breaks the grip and pulls the arm straight on {sub}',
+    'drives the knees together on {sub} and puts the elbow in danger',
+  ],
+  'shoulder-lock': [
+    'rotates the shoulder past its comfort zone with {sub}',
+    'has {sub} cranked high behind the back and {d} is trapped',
+    'secures the figure-four on {sub} and leans into the torque',
+  ],
+  'wrist-lock': [
+    'pins the forearm tight and compresses the joint with {sub}',
+  ],
+  'leg-lock': [
+    'captures the heel line tightly with {sub} and starts rotating',
+    'has {sub} deeply wedged with {d} unable to clear the knee',
+    'bridges hard into {sub} with serious pressure on the lower leg',
+  ],
+};
+
+export const SUBMISSION_FAMILY_ESCAPE: Record<SubmissionFamily, string[]> = {
+  choke: [
+    'peels the top hand away and clears the chin from the choke',
+    'turns into the pressure, opens space, and slips the head free',
+    'wins the hand fight and breaks the squeeze',
+    'tucks the chin and shucks the choking arm off',
+  ],
+  crank: [
+    'relieves the twist and fights back to neutral alignment',
+    'drives the shoulders down to break free of the crank',
+  ],
+  'arm-lock': [
+    'clasps the hands together, stacks up, and frees the elbow',
+    'hitches the arm out and escapes before the joint hyperextends',
+    'turns the thumb out and slides the arm free',
+  ],
+  'shoulder-lock': [
+    'hides the hand behind the hip and rolls out of the shoulder lock',
+    'breaks the figure-four grip and squares back up',
+    'postures tall and drags the shoulder free',
+  ],
+  'wrist-lock': [
+    'rolls the forearm free before the wrist gives way',
+  ],
+  'leg-lock': [
+    'boots the foot down, clears the knee line, and spins free',
+    'peels the leg wedge open and gets the ankle out safely',
+    'back-steps away and shuts down the leg attack',
+  ],
+};
+
+export const SUBMISSION_FAMILY_CHAIN: string[] = [
+  'smoothly chains off the defended attempt into {sub}',
+  'uses the defense to pivot straight into {sub}',
+  'never pauses on the escape and transitions directly into {sub}',
+  'turns the failed attack into an immediate {sub} threat',
+];
+
+export const COUNTER_STRIKE_LEAD = [
+  'Right off the counter, ',
+  'Catching them coming in, ',
+  'Timing the reply cleanly, ',
+  'Making them pay on the exchange, ',
+];
+
+export const BODY_SHOT_FOLLOW = [
+  'That will test the gas tank.',
+  'Heavy investment downstairs.',
+  'Right into the midsection.',
+];
+
+export const KICK_COMBO_VERBS = [
+  'chains punches into',
+  'finishes the exchange with',
+  'sets up and whips',
+  'goes upstairs and downstairs with',
+];
+
 export const TAKEDOWN_STUFFED = [
   '{a} shoots {td} and {d} stuffs it.',
-  '{d} sprawls on {td} from {a}.',
+  '{d} sprawls hard on {td} from {a}.',
   '{a} goes for {td} and {d} is not going anywhere.',
-  '{d} reads {td} from {a} and shuts it down.',
+  '{d} reads {td} from {a} and shuts it down cleanly.',
+  '{d} digs the underhook, kills the angle, and stops {td} from {a}.',
+  'No chance on {td} there as {d} stays tall and defends.',
 ];
 
 export const TAKEDOWN_PARTIAL = [
-  '{a} gets in on {td} and {d} defends it to the fence.',
+  '{a} gets in on {td} and {d} defends it back to the fence.',
   '{a} gets in deep on {td} but {d} stays upright.',
-  '{a} has hold of {td} and {d} balances on one leg.',
+  '{a} has hold of {td} and {d} balances stubbornly on one leg.',
+  '{a} forces {td} into a heavy grappling exchange against {d}.',
 ];
 
 /** The call when the referee or the doctor ends it. {a} is the winner, {d} the other fighter. */

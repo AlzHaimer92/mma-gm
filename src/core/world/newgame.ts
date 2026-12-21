@@ -577,6 +577,7 @@ export interface CreateFighterInput {
   fightingBackground?: FightingBackgroundId | null;
   personalityTraits?: PersonalityTrait[];
   signatureTechniques?: string[];
+  favoriteSubmissions?: import('../types/fight').SubmissionName[];
   subAttributes?: SubAttributes;
   movementStyle?: MovementStyle;
 }
@@ -807,6 +808,7 @@ export function buildCreatedFighter(input: CreateFighterInput, seed: number, tod
     development: createdDevelopment(rng, ratings, input.age, preset),
     fightingBackground: input.fightingBackground ?? null,
     signatureTechniques: (input.signatureTechniques ?? []).slice(0, 3),
+    favoriteSubmissions: (input.favoriteSubmissions ?? []).slice(0, 4),
     residenceCountry: input.country,
     mood: { mood: 'motivated', intensity: 60, reason: 'Fresh start to a pro career.', updatedOn: today },
     personality:

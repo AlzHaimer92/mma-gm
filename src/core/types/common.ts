@@ -80,7 +80,13 @@ export type BuildType =
   | 'rangy'
   | 'supple'
   | 'powerful'
-  | 'heavy-frame';
+  | 'heavy-frame'
+  | 'explosive'
+  | 'endurance'
+  | 'wrestler'
+  | 'grappler'
+  | 'clinch-fighter'
+  | 'agile';
 
 /**
  * Roster relationship with the promotion. The richer display status, which also covers

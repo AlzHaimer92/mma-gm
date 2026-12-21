@@ -327,7 +327,7 @@ describe('Continuation Update: Rivalries, messages, and reply tones', () => {
 describe('Continuation Update: Submissions, striking diversity, and grounded commentary', () => {
   it('defines position, control, skill, and counter transitions for every submission', () => {
     const subs = Object.keys(SUBMISSION_REQUIREMENTS) as SubmissionName[];
-    expect(subs.length).toBe(22);
+    expect(subs.length).toBe(33);
     for (const sub of subs) {
       const req = SUBMISSION_REQUIREMENTS[sub];
       expect(req).toBeDefined();

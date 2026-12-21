@@ -14,16 +14,24 @@ export type FightPosition =
   | 'knockdown'
   | 'top-guard'
   | 'bottom-guard'
+  | 'top-open-guard'
+  | 'bottom-open-guard'
+  | 'top-butterfly-guard'
+  | 'bottom-butterfly-guard'
   | 'top-half-guard'
   | 'bottom-half-guard'
   | 'top-side-control'
   | 'bottom-side-control'
+  | 'top-north-south'
+  | 'bottom-north-south'
   | 'top-mount'
   | 'bottom-mount'
   | 'back-control'
   | 'back-taken'
   | 'turtle-top'
   | 'turtle-bottom'
+  | 'front-headlock-top'
+  | 'front-headlock-bottom'
   | 'leg-entanglement'
   | 'standing-reset';
 
@@ -40,16 +48,24 @@ export const CLINCH_POSITIONS: FightPosition[] = ['open-clinch', 'fence-clinch']
 export const GROUND_POSITIONS: FightPosition[] = [
   'top-guard',
   'bottom-guard',
+  'top-open-guard',
+  'bottom-open-guard',
+  'top-butterfly-guard',
+  'bottom-butterfly-guard',
   'top-half-guard',
   'bottom-half-guard',
   'top-side-control',
   'bottom-side-control',
+  'top-north-south',
+  'bottom-north-south',
   'top-mount',
   'bottom-mount',
   'back-control',
   'back-taken',
   'turtle-top',
   'turtle-bottom',
+  'front-headlock-top',
+  'front-headlock-bottom',
   'leg-entanglement',
 ];
 
@@ -75,10 +91,18 @@ export type StrikeAction =
   | 'clinch-strike'
   | 'ground-strike'
   | 'ground-elbow'
+  | 'jab-cross'
+  | 'double-jab-cross'
   | 'jab-cross-hook'
   | 'jab-low-kick'
+  | 'jab-cross-low-kick'
+  | 'jab-cross-high-kick'
   | 'cross-lead-hook-rear-kick'
   | 'jab-body-shot-head-hook'
+  | 'hook-cross'
+  | 'body-hook-head-hook'
+  | 'jab-cross-uppercut'
+  | 'lead-hook-rear-straight'
   | 'feint-overhand'
   | 'uppercut-hook'
   | 'body-jab-head-cross'
@@ -111,7 +135,8 @@ export type WrestlingAction =
   | 'whizzer'
   | 'underhook-defense'
   | 'stand-up'
-  | 'wall-walk';
+  | 'wall-walk'
+  | 'guard-pull';
 
 export type GrapplingAction =
   | 'pass-guard'
@@ -136,6 +161,8 @@ export type SubmissionName =
   | 'kimura'
   | 'americana'
   | 'heel-hook'
+  | 'inside-heel-hook'
+  | 'outside-heel-hook'
   | 'kneebar'
   | 'ankle-lock'
   | 'darce-choke'
@@ -145,9 +172,18 @@ export type SubmissionName =
   | 'calf-slicer'
   | 'shoulder-choke'
   | 'peruvian-necktie'
+  | 'japanese-necktie'
+  | 'bulldog-choke'
+  | 'buggy-choke'
+  | 'gogoplata'
   | 'twister'
   | 'north-south-choke'
   | 'omoplata'
+  | 'baratoplata'
+  | 'straight-armlock'
+  | 'reverse-armbar'
+  | 's-mount-armbar'
+  | 'wrist-lock'
   | 'toe-hold'
   | 'ezekiel-choke';
 

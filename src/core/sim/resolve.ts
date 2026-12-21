@@ -1,9 +1,16 @@
 import {
+  buildBurstStaminaMultiplier,
+  buildBurstTimingBonus,
+  buildChainWrestlingBonus,
+  buildClinchControlBonus,
   buildEscapeBonus,
+  buildGrappleTransitionBonus,
   buildGuardRetentionBonus,
+  buildMobilitySlipBonus,
   buildSubmissionDefenseBonus,
   buildSubmissionSetupBonus,
 } from '../config/builds';
+import { isLegLockSubmission } from '../config/submissions';
 import { signatureBonusForAction } from '../config/backgrounds';
 import { CALIBRATION as C } from '../config/calibration';
 import { clamp, Rng, sigmoid } from '../rng';
@@ -211,7 +218,7 @@ function importanceOf(result: FightActionResult, damage: DamageDelta, tags: stri
 // Striking
 // ---------------------------------------------------------------------------
 
-export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decision): ResolveOutcome {
+export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decision, extraTags?: string[]): ResolveOutcome {
   const st = ctx.st;
   const defender = opponentOf(st, attacker);
   const action = dec.action as Extract<FightAction, { kind: 'strike' }>;
@@ -222,7 +229,12 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   const power = dec.power;
   const stateBefore = publicPosition(st.position, attacker.idx);
 
-  const cost = C.stamina.costs[prof.cost] * (1 + power * 0.8) * attacker.plan.staminaMult;
+  const isBurstStrike = isCombination(name) || power >= 0.75 || Boolean(extraTags?.includes('counter'));
+  const cost =
+    C.stamina.costs[prof.cost] *
+    (1 + power * 0.8) *
+    attacker.plan.staminaMult *
+    buildBurstStaminaMultiplier(attacker.fighter.build, isBurstStrike);
   const spent = spendStamina(attacker, cost);
 
   // Accuracy contest. Technique difficulty and commitment both reduce the chance to land.
@@ -232,8 +244,10 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   // good striker on his back shut out the ground and pound of a much better grappler, and a
   // takedown won the grappler almost nothing.
   const share = groundShare(st, C.grappling.groundStrikeGrapplingShare);
-  const atkStrike = effective(st, attacker, 'strike-offense', { bonus: -prof.difficulty - power * 5 });
-  const defStrike = effective(st, defender, 'strike-defense');
+  const clinchStrikeEdge = zone === 'clinch' ? buildClinchControlBonus(attacker.fighter.build) : 0;
+  const burstBonus = buildBurstTimingBonus(attacker.fighter.build, isBurstStrike);
+  const atkStrike = effective(st, attacker, 'strike-offense', { bonus: -prof.difficulty - power * 5 + burstBonus + clinchStrikeEdge });
+  const defStrike = effective(st, defender, 'strike-defense', { bonus: zone === 'distance' ? buildMobilitySlipBonus(defender.fighter.build) : 0 });
   const atkGround = share > 0 ? groundRole(st, attacker, -prof.difficulty - power * 5) : 0;
   const defGround = share > 0 ? groundRole(st, defender) : 0;
   const atk = atkStrike * (1 - share) + atkGround * share;
@@ -249,6 +263,7 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   let result: FightActionResult;
   let quality = 1;
   const tags: string[] = sigStrike ? [zone, 'signature'] : [zone];
+  if (extraTags?.length) tags.push(...extraTags);
 
   if (roll < landChance * 0.72) {
     result = 'clean-land';
@@ -272,6 +287,10 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     }
   }
 
+  if (isBurstStrike && attacker.fighter.build === 'explosive' && result === 'clean-land') {
+    tags.push('explosive-burst');
+  }
+
   // Two different questions. A blocked shot still connects with the guard and does its small
   // blocked damage, but stat keepers and judges do not count it as landed: counting it inflated
   // accuracy to about seventy percent and let a fighter whose punches all hit gloves win rounds.
@@ -280,6 +299,23 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   const significant = zone === 'distance' || power >= 0.35;
   recordStrike(attacker, scored, significant, prof.strikeCount, target, zone);
   if (isCombination(name) && scored) bump(attacker, 'combinations');
+  if (isCombination(name) && (result === 'blocked' || result === 'slipped')) {
+    tags.push('combo-interrupted');
+  }
+  if (
+    isCombination(name) &&
+    scored &&
+    zone === 'distance' &&
+    st.position.zone === 'standing' &&
+    ((attacker.sub?.footwork ?? 50) >= 62 ||
+      attacker.fighter.build === 'agile' ||
+      attacker.movementStyle === 'mobile-outfighter' ||
+      attacker.movementStyle === 'lateral-mover' ||
+      attacker.movementStyle === 'angle-fighter') &&
+    ctx.rng.chance(0.32)
+  ) {
+    tags.push('angle-exit');
+  }
 
   let damage = emptyDelta();
   const finish: ResolveOutcome['finish'] = NO_FINISH;
@@ -410,7 +446,7 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
       power: clamp(0.5 + defender.tendencies.counter * 0.4, 0.3, 1),
     };
     bump(defender, 'counters');
-    const out = resolveStrike(ctx, defender, counterDec);
+    const out = resolveStrike(ctx, defender, counterDec, ['counter']);
     return { timeUsed: timeUsed + out.timeUsed, finish: out.finish };
   }
 
@@ -433,6 +469,7 @@ const TAKEDOWN_DIFFICULTY: Partial<Record<WrestlingAction, number>> = {
   'catch-kick-takedown': -5,
   'fence-takedown': -2,
   'mat-return': -4,
+  'guard-pull': 1,
 };
 
 export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decision): ResolveOutcome {
@@ -441,7 +478,73 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
   const action = dec.action as Extract<FightAction, { kind: 'wrestle' }>;
   const name = action.name;
   const stateBefore = publicPosition(st.position, attacker.idx);
+
+  // Guard pull is a deliberate BJJ entry to bottom guard, not an offensive wrestling takedown.
+  if (name === 'guard-pull') {
+    const spent = spendStamina(attacker, C.stamina.costs.takedownAttempt * 0.55 * attacker.plan.staminaMult);
+    const timeUsed = C.timeCost.takedownAttempt * (0.75 + ctx.rng.next() * 0.35);
+    const pullAtk = effective(st, attacker, 'submission-offense', { bonus: (attacker.base.grappling - 65) * 0.35 });
+    const pullDef = effective(st, defender, 'takedown-defense', { bonus: st.position.zone === 'clinch' ? -4 : 2 });
+    const pullP = clamp(0.46 + sigmoid((pullAtk - pullDef) / C.grappleSpread) * 0.42, 0.25, 0.88);
+    const tags: string[] = ['guard-pull'];
+    const sigPull = signatureBonusForAction(attacker.fighter.signatureTechniques, name, stateBefore);
+    if (sigPull) tags.push('signature');
+
+    let result: FightActionResult;
+    if (ctx.rng.chance(pullP)) {
+      result = 'completed';
+      st.position.zone = 'ground';
+      // Defender is on top, attacker pulls straight into preferred bottom guard.
+      st.position.controller = defender.idx;
+      st.position.downedIdx = null;
+      st.position.heldSeconds = 1;
+      st.position.inactivitySeconds = 0;
+      const qualityRoll = ctx.rng.next();
+      const bjjEdge = (attacker.base.submissions + attacker.base.grappling) / 2;
+      if (qualityRoll < 0.14 && bjjEdge < 74) {
+        st.position.ground = 'half-guard';
+        tags.push('guard-pull-awkward');
+      } else if (qualityRoll < 0.48) {
+        st.position.ground = 'guard';
+      } else if (qualityRoll < 0.78) {
+        st.position.ground = 'open-guard';
+      } else {
+        st.position.ground = 'butterfly-guard';
+      }
+      if ((attacker.chainDepth ?? 0) === 0 && bjjEdge >= 76 && ctx.rng.chance(0.2)) {
+        tags.push('guard-pull-threat');
+      }
+    } else {
+      result = 'stuffed';
+      tags.push('guard-pull-denied');
+      if (st.position.zone === 'standing') {
+        st.position.range = 'boxing';
+      }
+    }
+
+    ctx.push({
+      round: st.round,
+      clockSecondsRemaining: Math.max(0, Math.round(st.clock - timeUsed)),
+      actorId: attacker.id,
+      defenderId: defender.id,
+      stateBefore,
+      action: { kind: 'wrestle', name: 'guard-pull' },
+      result,
+      stateAfter: publicPosition(st.position, attacker.idx),
+      damage: emptyDelta(),
+      staminaCost: spent,
+      scoreImpact: result === 'completed' ? 0.2 : 0,
+      importance: result === 'completed' ? 'notable' : 'minor',
+      tags,
+    });
+    return { timeUsed, finish: NO_FINISH };
+  }
+
   const tags: string[] = ['takedown-attempt'];
+  if (st.position.zone === 'clinch' && st.position.clinchKind === 'fence') tags.push('cage');
+  if (name === 'outside-trip' || name === 'inside-trip' || name === 'foot-sweep') tags.push('trip');
+  if (name === 'hip-throw') tags.push('throw');
+  if ((attacker.chainDepth ?? 0) > 0) tags.push('chain-wrestling');
 
   const spent = spendStamina(attacker, C.stamina.costs.takedownAttempt * attacker.plan.staminaMult);
   spendStamina(defender, C.stamina.costs.takedownDefense * 0.7);
@@ -453,8 +556,8 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
   const clinchShare = st.position.zone === 'clinch' ? C.wrestling.clinchTakedownShare : 0;
   const atkTd = effective(st, attacker, 'takedown-offense', { bonus: -difficulty + fenceBonus });
   const defTd = effective(st, defender, 'takedown-defense');
-  const atkClinch = clinchShare > 0 ? effective(st, attacker, 'clinch', { bonus: -difficulty + fenceBonus }) : 0;
-  const defClinch = clinchShare > 0 ? effective(st, defender, 'clinch') : 0;
+  const atkClinch = clinchShare > 0 ? effective(st, attacker, 'clinch', { bonus: -difficulty + fenceBonus + buildClinchControlBonus(attacker.fighter.build) }) : 0;
+  const defClinch = clinchShare > 0 ? effective(st, defender, 'clinch', { bonus: buildClinchControlBonus(defender.fighter.build) }) : 0;
   const atk = (atkTd * (1 - clinchShare) + atkClinch * clinchShare) * C.wrestling.entryWeight;
   const def = defTd * (1 - clinchShare) + defClinch * clinchShare;
   const sigTd = signatureBonusForAction(attacker.fighter.signatureTechniques, name, stateBefore);
@@ -483,7 +586,13 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
     st.position.heldSeconds = 0;
     st.position.inactivitySeconds = 0;
     const dominant = ctx.rng.chance(C.wrestling.dominantLandingChance * (1 + (attacker.base.grappling - 65) / 120));
-    st.position.ground = dominant ? (ctx.rng.chance(0.6) ? 'side-control' : 'half-guard') : ctx.rng.chance(0.72) ? 'guard' : 'half-guard';
+    if (dominant) {
+      const domRoll = ctx.rng.next();
+      st.position.ground = domRoll < 0.5 ? 'side-control' : domRoll < 0.85 ? 'half-guard' : 'north-south';
+    } else {
+      const guardRoll = ctx.rng.next();
+      st.position.ground = guardRoll < 0.42 ? 'guard' : guardRoll < 0.65 ? 'open-guard' : guardRoll < 0.8 ? 'butterfly-guard' : 'half-guard';
+    }
     // A takedown lands a fighter on the mat, not under the man who shot. A clearly better
     // grappler often comes up into a scramble on the way down, so being taken down by a worse
     // grappler does not hand him minutes of top position the way it hands them to anyone else.
@@ -534,36 +643,87 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
     defender.oppTdDefended = (defender.oppTdDefended ?? 0) + 1;
   }
 
-  // Opportunistic timing intercept: defender catches a sloppy shot with a knee/kick or punishes entry.
+  // Opportunistic timing intercept: defender catches a sloppy shot with a knee/punch or punishes entry.
   const canChain = (attacker.chainDepth ?? 0) < 1;
   const timedIntercept =
     result === 'stuffed' &&
     canChain &&
     st.position.zone === 'standing' &&
-    defender.sub &&
-    defender.sub.timing >= 62 &&
-    ctx.rng.chance(clamp(0.08 + (defender.sub.timing + defender.sub.reaction - 120) * 0.0025, 0.04, 0.22));
-  if (timedIntercept) tags.push('timing-td-intercept');
+    (defender.sub?.timing ?? defender.base.striking) >= 62 &&
+    ctx.rng.chance(
+      clamp(
+        0.08 +
+          (((defender.sub?.timing ?? defender.base.striking) + (defender.sub?.reaction ?? defender.base.striking) - 120) *
+            0.0028),
+        0.04,
+        0.26
+      )
+    );
+  if (timedIntercept) {
+    tags.push('timing-td-intercept');
+    const interceptDmg = emptyDelta();
+    interceptDmg.head = 2.2 + Math.max(0, defender.base.striking - 60) * 0.08;
+    addDamage(attacker.damage, interceptDmg);
+  }
 
-  // Smarter technique chaining (hard-capped to 1 chained follow-up; zero infinite loops).
-  let chainToSingle = false;
-  if (result === 'stuffed' && name === 'double-leg' && canChain && st.position.zone === 'standing') {
-    const chainSkill = attacker.sub ? clamp((attacker.sub.fightIq + attacker.sub.clinchControl) / 200, 0.2, 0.75) : 0.35;
-    if (ctx.rng.chance(0.26 * chainSkill)) {
-      chainToSingle = true;
-      tags.push('chain-double-to-single');
-    } else if (ctx.rng.chance(0.22)) {
-      st.position.zone = 'clinch';
-      st.position.clinchKind = 'fence';
-      st.position.controller = attacker.idx;
-      tags.push('chain-td-to-fence-clinch');
+  // Smarter chain wrestling (hard-capped to 1 chained follow-up; zero infinite loops).
+  let chainAction: WrestlingAction | null = null;
+  if (result === 'stuffed' && canChain && !timedIntercept && attacker.stamina > 30) {
+    const iqAndClinch = attacker.sub
+      ? clamp((attacker.sub.fightIq + attacker.sub.clinchControl) / 200, 0.2, 0.8)
+      : clamp(attacker.base.wrestling / 115, 0.2, 0.72);
+    const wrestlingFactor = clamp((attacker.base.wrestling - 50) / 45, 0.15, 1.0);
+    const buildChainBonus = buildChainWrestlingBonus(attacker.fighter.build);
+    const chainProb = (base: number) => clamp(base * iqAndClinch * (0.55 + wrestlingFactor * 0.55) + buildChainBonus, 0.05, 0.4);
+
+    if (name === 'double-leg' && st.position.zone === 'standing') {
+      if (ctx.rng.chance(chainProb(0.32))) {
+        chainAction = 'single-leg';
+        tags.push('chain-double-to-single');
+      } else if (ctx.rng.chance(0.24)) {
+        st.position.zone = 'clinch';
+        st.position.clinchKind = 'fence';
+        st.position.controller = attacker.idx;
+        tags.push('chain-td-to-fence-clinch');
+      }
+    } else if (name === 'single-leg' && st.position.zone === 'standing') {
+      if (ctx.rng.chance(chainProb(0.28))) {
+        const rollNext = ctx.rng.next();
+        if (rollNext < 0.45) {
+          chainAction = 'body-lock';
+          tags.push('chain-single-to-body-lock');
+        } else {
+          chainAction = rollNext < 0.75 ? 'outside-trip' : 'inside-trip';
+          tags.push('chain-single-to-trip');
+        }
+        st.position.zone = 'clinch';
+        st.position.clinchKind = ctx.rng.chance(0.45) ? 'fence' : 'open';
+        st.position.controller = attacker.idx;
+      } else if (ctx.rng.chance(0.22)) {
+        st.position.zone = 'clinch';
+        st.position.clinchKind = 'fence';
+        st.position.controller = attacker.idx;
+        tags.push('chain-td-to-fence-clinch');
+      }
+    } else if (name === 'body-lock' && (st.position.zone === 'clinch' || st.position.zone === 'standing')) {
+      if (ctx.rng.chance(chainProb(0.26))) {
+        if (st.position.zone === 'clinch' && st.position.clinchKind === 'fence') {
+          chainAction = 'fence-takedown';
+          tags.push('chain-to-fence-td');
+        } else {
+          chainAction = ctx.rng.chance(0.55) ? 'outside-trip' : 'inside-trip';
+          tags.push('chain-body-lock-to-trip');
+          st.position.zone = 'clinch';
+          st.position.controller = attacker.idx;
+        }
+      }
     }
   }
 
   // A shot stuffed by a dangerous submission artist leaves the neck behind.
   const frontHeadlock =
     result === 'stuffed' &&
-    !chainToSingle &&
+    !chainAction &&
     st.position.zone !== 'ground' &&
     ctx.rng.chance(counterSubmissionChance(st, defender, attacker, C.submission.counterOnStuffedChance));
 
@@ -583,18 +743,31 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
     tags,
   });
 
-  if (chainToSingle) {
+  if (chainAction) {
+    spendStamina(attacker, C.stamina.costs.takedownAttempt * 0.35);
     attacker.chainDepth = (attacker.chainDepth ?? 0) + 1;
-    const chained = resolveTakedown(ctx, attacker, { action: { kind: 'wrestle', name: 'single-leg' }, power: 0.65 });
+    const chained = resolveTakedown(ctx, attacker, { action: { kind: 'wrestle', name: chainAction }, power: 0.65 });
     attacker.chainDepth = Math.max(0, (attacker.chainDepth ?? 1) - 1);
     return { timeUsed: timeUsed + chained.timeUsed, finish: chained.finish };
   }
 
   if (frontHeadlock) {
-    st.position.zone = 'clinch';
-    st.position.clinchKind = 'open';
+    st.position.zone = 'ground';
+    st.position.ground = 'front-headlock';
     st.position.controller = defender.idx;
-    const subName: SubmissionName = ctx.rng.chance(0.7) ? 'guillotine' : 'darce-choke';
+    st.position.heldSeconds = 1;
+    const fhlPool: SubmissionName[] = ['guillotine', 'darce-choke', 'anaconda-choke', 'japanese-necktie', 'peruvian-necktie'];
+    const favFhl = (defender.fighter.favoriteSubmissions ?? []).filter((s) => fhlPool.includes(s));
+    const subName: SubmissionName =
+      favFhl.length > 0 && ctx.rng.chance(0.68)
+        ? ctx.rng.pick(favFhl)
+        : ctx.rng.chance(0.55)
+          ? 'guillotine'
+          : ctx.rng.chance(0.65)
+            ? 'darce-choke'
+            : ctx.rng.chance(0.6)
+              ? 'anaconda-choke'
+              : 'japanese-necktie';
     const counter = resolveSubmission(ctx, defender, { action: { kind: 'submission', name: subName, stage: 'entry' }, power: 0.7 });
     return { timeUsed: timeUsed + counter.timeUsed, finish: counter.finish };
   }
@@ -618,13 +791,17 @@ function counterSubmissionChance(st: FightState, hunter: SideState, victim: Side
 
 const ADVANCE_CHAIN: Record<GroundPosition, GroundPosition> = {
   guard: 'half-guard',
+  'open-guard': 'half-guard',
+  'butterfly-guard': 'half-guard',
   'half-guard': 'side-control',
   'side-control': 'mount',
+  'north-south': 'mount',
   mount: 'back',
   back: 'back',
   turtle: 'back',
+  'front-headlock': 'turtle',
   'leg-entanglement': 'side-control',
-  scramble: 'guard',
+  scramble: 'open-guard',
 };
 
 export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision): ResolveOutcome {
@@ -647,9 +824,17 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
   switch (name) {
     case 'advance-position': {
       const spent = spendStamina(actor, C.stamina.costs.scramble * 0.8);
-      const next = ADVANCE_CHAIN[pos.ground];
+      let next = ADVANCE_CHAIN[pos.ground];
+      const wasGuard = pos.ground === 'guard' || pos.ground === 'open-guard' || pos.ground === 'butterfly-guard' || pos.ground === 'half-guard';
+      if (pos.ground === 'guard' && ctx.rng.chance(0.38)) next = 'open-guard';
+      else if ((pos.ground === 'open-guard' || pos.ground === 'butterfly-guard') && ctx.rng.chance(0.32)) next = 'side-control';
+      else if (pos.ground === 'side-control' && ctx.rng.chance(0.36)) next = 'north-south';
+      else if (pos.ground === 'north-south' && ctx.rng.chance(0.35)) next = 'back';
+      else if (pos.ground === 'front-headlock' && ctx.rng.chance(0.4)) next = 'back';
+      else if (pos.ground === 'front-headlock' && ctx.rng.chance(0.4)) next = 'side-control';
+      else if (pos.ground === 'turtle' && ctx.rng.chance(0.28)) next = 'front-headlock';
       const resistance = GROUND_VALUE[pos.ground] * 8;
-      const atk = effective(st, actor, atkDomain, { bonus: -resistance });
+      const atk = effective(st, actor, atkDomain, { bonus: -resistance + buildGrappleTransitionBonus(actor.fighter.build) });
       const retentionBonus = controlling ? buildGuardRetentionBonus(defender.fighter.build, pos.ground) : 0;
       const def = effective(st, defender, defDomain, { bonus: retentionBonus });
       const p = clamp(C.grappling.advanceBase + sigmoid((atk - def) / C.grappleSpread) * C.grappling.advanceScale, 0.05, 0.82);
@@ -659,23 +844,31 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
         pos.inactivitySeconds = 0;
         result = 'completed';
         tags.push('advance');
+        if (wasGuard && (next === 'side-control' || next === 'north-south' || next === 'mount')) tags.push('guard-pass');
+        else if (next === 'side-control' || next === 'mount' || next === 'back') tags.push('underhook');
         scoreImpact = 1.6;
-      } else if (ctx.rng.chance(0.14)) {
+      } else if (ctx.rng.chance(0.16)) {
         pos.ground = 'scramble';
         result = 'escaped';
         tags.push('scramble');
       } else {
         result = 'defended';
         // Passing the guard of a real submission artist is where arms and necks get caught.
-        const inGuard = pos.ground === 'guard' || pos.ground === 'half-guard';
+        const inGuard =
+          pos.ground === 'guard' ||
+          pos.ground === 'open-guard' ||
+          pos.ground === 'butterfly-guard' ||
+          pos.ground === 'half-guard';
         if (inGuard && ctx.rng.chance(counterSubmissionChance(st, defender, actor, C.submission.counterOnPassChance))) {
           const guardPool =
-            pos.ground === 'guard' && defender.fighter.build === 'supple'
+            (pos.ground === 'guard' || pos.ground === 'open-guard' || pos.ground === 'butterfly-guard') &&
+            defender.fighter.build === 'supple'
               ? SUPPLE_GUARD_COUNTERS
-              : pos.ground === 'guard'
+              : pos.ground === 'guard' || pos.ground === 'open-guard' || pos.ground === 'butterfly-guard'
                 ? GUARD_COUNTERS
                 : HALF_GUARD_COUNTERS;
-          counterSub = ctx.rng.pick(guardPool);
+          const favCounters = (defender.fighter.favoriteSubmissions ?? []).filter((s) => guardPool.includes(s));
+          counterSub = favCounters.length > 0 && ctx.rng.chance(0.65) ? ctx.rng.pick(favCounters) : ctx.rng.pick(guardPool);
         }
       }
       void spent;
@@ -700,25 +893,27 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
     case 'sweep':
     case 'reversal': {
       const spent = spendStamina(actor, C.stamina.costs.scramble * (name === 'reversal' ? 1.2 : 1));
-      const atk = effective(st, actor, 'ground-offense');
+      const atk = effective(st, actor, 'ground-offense', { bonus: buildGrappleTransitionBonus(actor.fighter.build) });
       const def = effective(st, defender, 'ground-defense');
-      const base = name === 'sweep' ? C.grappling.sweepBase : C.grappling.sweepBase * 0.75;
-      // Turning over a man who is on top is hard unless the guard is clearly the better game. At
-      // parity, without this difficulty, a worse grappler swept a better one about as often as the
-      // reverse, and top position changed hands so freely that out grappling the opponent hardly
-      // decided who held it.
-      const p = clamp(base + sigmoid((atk - def - C.grappling.sweepDifficulty) / C.grappleSpread) * C.grappling.sweepScale, 0.02, 0.7);
+      const base =
+        name === 'sweep'
+          ? C.grappling.sweepBase * (pos.ground === 'butterfly-guard' ? 1.18 : 1)
+          : C.grappling.sweepBase * 0.75;
+      // Turning over a man who is on top is hard unless the guard is clearly the better game.
+      const p = clamp(base + sigmoid((atk - def - C.grappling.sweepDifficulty) / C.grappleSpread) * C.grappling.sweepScale, 0.02, 0.72);
       if (ctx.rng.chance(p)) {
+        const likesLegLocks = (actor.fighter.favoriteSubmissions ?? []).some(isLegLockSubmission);
         const legHunt =
-          (pos.ground === 'guard' || pos.ground === 'half-guard') &&
-          actor.base.submissions >= 62 &&
-          ctx.rng.chance(0.08 + actor.tendencies.submissionHunt * 0.14);
+          (pos.ground === 'guard' || pos.ground === 'open-guard' || pos.ground === 'butterfly-guard' || pos.ground === 'half-guard') &&
+          actor.base.submissions >= (likesLegLocks ? 56 : 62) &&
+          ctx.rng.chance((likesLegLocks ? 0.28 : 0.08) + actor.tendencies.submissionHunt * 0.14);
         pos.controller = actor.idx;
-        pos.ground = legHunt ? 'leg-entanglement' : name === 'reversal' ? 'half-guard' : 'guard';
+        pos.ground = legHunt ? 'leg-entanglement' : name === 'reversal' ? 'half-guard' : ctx.rng.chance(0.55) ? 'guard' : 'open-guard';
         pos.heldSeconds = 0;
         pos.inactivitySeconds = 0;
         result = 'reversed';
         tags.push(legHunt ? 'leg-entry' : 'sweep');
+        if (!legHunt && ctx.rng.chance(0.35)) tags.push('underhook');
         bump(actor, 'reversals');
         scoreImpact = legHunt ? 1.8 : 2.2;
       } else {
@@ -734,29 +929,42 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
       const atk = effective(st, actor, 'ground-defense', { bonus: escapeBonus });
       const def = effective(st, defender, 'ground-offense');
       const difficulty = GROUND_VALUE[pos.ground] * 10;
-      const p = clamp(sigmoid((atk - def - difficulty + 6) / C.grappleSpread) * 0.7, 0.03, 0.72);
+      const p = clamp(sigmoid((atk - def - difficulty + 6) / C.grappleSpread) * 0.72, 0.03, 0.74);
       if (ctx.rng.chance(p)) {
         const downgrade: Record<GroundPosition, GroundPosition> = {
           back: 'turtle',
           mount: 'half-guard',
+          'north-south': 'side-control',
           'side-control': 'half-guard',
-          'half-guard': 'guard',
+          'half-guard': 'butterfly-guard',
+          'butterfly-guard': 'open-guard',
+          'open-guard': 'guard',
           guard: 'guard',
-          turtle: 'guard',
-          'leg-entanglement': 'guard',
-          scramble: 'guard',
+          turtle: 'front-headlock',
+          'front-headlock': 'open-guard',
+          'leg-entanglement': 'open-guard',
+          scramble: 'open-guard',
         };
         const next = downgrade[pos.ground];
-        if (next === pos.ground && pos.ground === 'guard') {
+        if (pos.ground === 'side-control' && ctx.rng.chance(0.35)) {
+          pos.ground = 'butterfly-guard';
+          tags.push('escape');
+        } else if (pos.ground === 'north-south' && ctx.rng.chance(0.4)) {
+          pos.ground = 'open-guard';
+          tags.push('escape');
+        } else if (pos.ground === 'half-guard' && ctx.rng.chance(0.5)) {
+          pos.ground = 'guard';
+          tags.push('escape');
+        } else if (next === pos.ground && pos.ground === 'guard') {
           pos.ground = 'scramble';
           tags.push('scramble');
         } else {
           pos.ground = next;
+          tags.push('escape');
         }
         pos.heldSeconds = 0;
         pos.inactivitySeconds = 0;
         result = 'escaped';
-        tags.push('escape');
         scoreImpact = 0.9;
       } else {
         result = 'defended';
@@ -785,15 +993,24 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
       const def = effective(st, defender, 'scramble');
       timeUsed = C.timeCost.scramble;
       if (ctx.rng.chance(clamp(sigmoid((atk - def) / C.grappleSpread), 0.08, 0.9))) {
-        const legEntry = actor.base.submissions >= 65 && ctx.rng.chance(0.06 + actor.tendencies.submissionHunt * 0.1);
+        const likesLegLocks = (actor.fighter.favoriteSubmissions ?? []).some(isLegLockSubmission);
+        const legEntry =
+          actor.base.submissions >= (likesLegLocks ? 56 : 65) &&
+          ctx.rng.chance((likesLegLocks ? 0.2 : 0.06) + actor.tendencies.submissionHunt * 0.1);
         pos.controller = actor.idx;
-        pos.ground = legEntry ? 'leg-entanglement' : ctx.rng.chance(0.45) ? 'half-guard' : 'guard';
+        pos.ground = legEntry
+          ? 'leg-entanglement'
+          : ctx.rng.chance(0.32)
+            ? 'half-guard'
+            : ctx.rng.chance(0.55)
+              ? 'open-guard'
+              : 'front-headlock';
         result = 'completed';
         if (legEntry) tags.push('leg-entry');
         scoreImpact = 0.8;
       } else {
         pos.controller = defender.idx;
-        pos.ground = ctx.rng.chance(0.45) ? 'half-guard' : 'guard';
+        pos.ground = ctx.rng.chance(0.45) ? 'half-guard' : ctx.rng.chance(0.55) ? 'guard' : 'open-guard';
         result = 'defended';
       }
       pos.heldSeconds = 0;
@@ -830,9 +1047,9 @@ export function resolveGrapple(ctx: ResolveCtx, actor: SideState, dec: Decision)
   return { timeUsed, finish: NO_FINISH };
 }
 
-const GUARD_COUNTERS: SubmissionName[] = ['triangle-choke', 'armbar', 'guillotine', 'kimura'];
-const SUPPLE_GUARD_COUNTERS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'guillotine', 'kimura'];
-const HALF_GUARD_COUNTERS: SubmissionName[] = ['kimura', 'guillotine'];
+const GUARD_COUNTERS: SubmissionName[] = ['triangle-choke', 'armbar', 'guillotine', 'kimura', 'reverse-armbar', 'baratoplata', 'wrist-lock'];
+const SUPPLE_GUARD_COUNTERS: SubmissionName[] = ['triangle-choke', 'armbar', 'omoplata', 'gogoplata', 'baratoplata', 'guillotine', 'kimura', 'reverse-armbar'];
+const HALF_GUARD_COUNTERS: SubmissionName[] = ['kimura', 'guillotine', 'darce-choke', 'straight-armlock'];
 
 /** Stand up and wall walk share a resolution path but differ in cost and difficulty. */
 export function resolveStandUp(ctx: ResolveCtx, actor: SideState, dec: Decision): ResolveOutcome {
@@ -902,6 +1119,8 @@ const SUBMISSION_DIFFICULTY: Record<SubmissionName, number> = {
   kimura: 2,
   americana: 4,
   'heel-hook': 1,
+  'inside-heel-hook': 0.5,
+  'outside-heel-hook': 2.5,
   kneebar: 4,
   'ankle-lock': 5,
   'darce-choke': 4,
@@ -911,9 +1130,18 @@ const SUBMISSION_DIFFICULTY: Record<SubmissionName, number> = {
   'calf-slicer': 8,
   'shoulder-choke': 5,
   'peruvian-necktie': 7,
+  'japanese-necktie': 6,
+  'bulldog-choke': 5.5,
+  'buggy-choke': 10,
+  gogoplata: 10,
   twister: 11,
   'north-south-choke': 5,
   omoplata: 6,
+  baratoplata: 7.5,
+  'straight-armlock': 3.5,
+  'reverse-armbar': 6,
+  's-mount-armbar': 0.5,
+  'wrist-lock': 8.5,
   'toe-hold': 6,
   'ezekiel-choke': 7,
 };
@@ -927,6 +1155,8 @@ export const SUBMISSION_LABEL: Record<SubmissionName, string> = {
   kimura: 'kimura',
   americana: 'americana',
   'heel-hook': 'heel hook',
+  'inside-heel-hook': 'inside heel hook',
+  'outside-heel-hook': 'outside heel hook',
   kneebar: 'kneebar',
   'ankle-lock': 'ankle lock',
   'darce-choke': "d'arce choke",
@@ -936,14 +1166,41 @@ export const SUBMISSION_LABEL: Record<SubmissionName, string> = {
   'calf-slicer': 'calf slicer',
   'shoulder-choke': 'shoulder choke',
   'peruvian-necktie': 'peruvian necktie',
+  'japanese-necktie': 'japanese necktie',
+  'bulldog-choke': 'bulldog choke',
+  'buggy-choke': 'buggy choke',
+  gogoplata: 'gogoplata',
   twister: 'twister',
   'north-south-choke': 'north south choke',
   omoplata: 'omoplata',
+  baratoplata: 'baratoplata',
+  'straight-armlock': 'straight armlock',
+  'reverse-armbar': 'reverse armbar',
+  's-mount-armbar': 's-mount armbar',
+  'wrist-lock': 'wrist lock',
   'toe-hold': 'toe hold',
   'ezekiel-choke': 'ezekiel choke',
 };
 
-const JOINT_LOCKS: SubmissionName[] = ['armbar', 'kimura', 'americana', 'heel-hook', 'kneebar', 'ankle-lock', 'calf-slicer', 'omoplata', 'twister', 'toe-hold'];
+const JOINT_LOCKS: SubmissionName[] = [
+  'armbar',
+  's-mount-armbar',
+  'reverse-armbar',
+  'straight-armlock',
+  'kimura',
+  'americana',
+  'wrist-lock',
+  'heel-hook',
+  'inside-heel-hook',
+  'outside-heel-hook',
+  'kneebar',
+  'ankle-lock',
+  'calf-slicer',
+  'omoplata',
+  'baratoplata',
+  'twister',
+  'toe-hold',
+];
 
 export interface SubmissionRequirement {
   zones: ('ground' | 'clinch')[];
@@ -959,27 +1216,54 @@ export interface SubmissionRequirement {
 
 export const SUBMISSION_REQUIREMENTS: Record<SubmissionName, SubmissionRequirement> = {
   'rear-naked-choke': { zones: ['ground'], ground: ['back', 'turtle'], role: 'controller', minSkill: 42, minControlSeconds: 3, counterPosition: 'guard' },
-  guillotine: { zones: ['clinch', 'ground'], ground: ['guard', 'half-guard', 'scramble'], role: 'either', minSkill: 44, minControlSeconds: 0, counterPosition: 'side-control' },
+  guillotine: { zones: ['clinch', 'ground'], ground: ['guard', 'open-guard', 'butterfly-guard', 'half-guard', 'front-headlock', 'scramble'], role: 'either', minSkill: 44, minControlSeconds: 0, counterPosition: 'side-control' },
   'arm-triangle': { zones: ['ground'], ground: ['mount', 'half-guard', 'side-control'], role: 'controller', minSkill: 52, minControlSeconds: 4, counterPosition: 'half-guard' },
-  'triangle-choke': { zones: ['ground'], ground: ['guard', 'mount'], role: 'either', minSkill: 50, minControlSeconds: 2, counterPosition: 'side-control' },
-  armbar: { zones: ['ground'], ground: ['guard', 'mount', 'side-control', 'back'], role: 'either', minSkill: 46, minControlSeconds: 2, counterPosition: 'guard' },
-  kimura: { zones: ['ground'], ground: ['guard', 'half-guard', 'side-control'], role: 'either', minSkill: 48, minControlSeconds: 2, counterPosition: 'half-guard' },
-  americana: { zones: ['ground'], ground: ['side-control', 'mount'], role: 'controller', minSkill: 48, minControlSeconds: 4, counterPosition: 'half-guard' },
+  'triangle-choke': { zones: ['ground'], ground: ['guard', 'open-guard', 'butterfly-guard', 'mount'], role: 'either', minSkill: 50, minControlSeconds: 2, counterPosition: 'side-control' },
+  armbar: { zones: ['ground'], ground: ['guard', 'open-guard', 'mount', 'side-control', 'back'], role: 'either', minSkill: 46, minControlSeconds: 2, counterPosition: 'guard' },
+  's-mount-armbar': { zones: ['ground'], ground: ['mount'], role: 'controller', minSkill: 56, minControlSeconds: 4, counterPosition: 'guard' },
+  'reverse-armbar': { zones: ['ground'], ground: ['guard', 'open-guard', 'side-control'], role: 'either', minSkill: 60, minControlSeconds: 2, counterPosition: 'half-guard' },
+  'straight-armlock': { zones: ['ground'], ground: ['guard', 'side-control', 'mount'], role: 'either', minSkill: 54, minControlSeconds: 2, counterPosition: 'half-guard' },
+  kimura: { zones: ['ground'], ground: ['guard', 'open-guard', 'half-guard', 'side-control', 'north-south'], role: 'either', minSkill: 48, minControlSeconds: 2, counterPosition: 'half-guard' },
+  americana: { zones: ['ground'], ground: ['side-control', 'north-south', 'mount'], role: 'controller', minSkill: 48, minControlSeconds: 4, counterPosition: 'half-guard' },
+  'wrist-lock': { zones: ['ground'], ground: ['guard', 'side-control', 'mount', 'back'], role: 'either', minSkill: 66, minControlSeconds: 2, counterPosition: 'guard' },
   'heel-hook': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 66, minControlSeconds: 2, counterPosition: 'side-control' },
+  'inside-heel-hook': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 68, minControlSeconds: 2, counterPosition: 'side-control' },
+  'outside-heel-hook': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 66, minControlSeconds: 2, counterPosition: 'half-guard' },
   kneebar: { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 62, minControlSeconds: 2, counterPosition: 'half-guard' },
   'ankle-lock': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 54, minControlSeconds: 1, counterPosition: 'guard' },
-  'darce-choke': { zones: ['clinch', 'ground'], ground: ['side-control', 'half-guard', 'guard', 'turtle'], role: 'controller', minSkill: 58, minControlSeconds: 2, counterPosition: 'half-guard' },
-  'anaconda-choke': { zones: ['ground'], ground: ['side-control', 'turtle'], role: 'controller', minSkill: 60, minControlSeconds: 2, counterPosition: 'scramble' },
+  'darce-choke': { zones: ['clinch', 'ground'], ground: ['side-control', 'half-guard', 'guard', 'turtle', 'front-headlock'], role: 'controller', minSkill: 58, minControlSeconds: 2, counterPosition: 'half-guard' },
+  'anaconda-choke': { zones: ['ground'], ground: ['side-control', 'turtle', 'front-headlock'], role: 'controller', minSkill: 60, minControlSeconds: 2, counterPosition: 'scramble' },
   'von-flue-choke': { zones: ['ground'], ground: ['side-control'], role: 'either', minSkill: 60, minControlSeconds: 4, counterPosition: 'guard' },
   'neck-crank': { zones: ['ground'], ground: ['back', 'side-control'], role: 'controller', minSkill: 52, minControlSeconds: 3, counterPosition: 'guard' },
   'calf-slicer': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 74, minControlSeconds: 3, counterPosition: 'half-guard' },
   'shoulder-choke': { zones: ['ground'], ground: ['side-control', 'mount'], role: 'controller', minSkill: 58, minControlSeconds: 4, counterPosition: 'half-guard' },
-  'peruvian-necktie': { zones: ['ground'], ground: ['turtle'], role: 'controller', minSkill: 68, minControlSeconds: 2, counterPosition: 'scramble' },
+  'peruvian-necktie': { zones: ['ground'], ground: ['turtle', 'front-headlock'], role: 'controller', minSkill: 68, minControlSeconds: 2, counterPosition: 'scramble' },
+  'japanese-necktie': { zones: ['ground'], ground: ['turtle', 'front-headlock'], role: 'controller', minSkill: 64, minControlSeconds: 2, counterPosition: 'scramble' },
+  'bulldog-choke': { zones: ['ground'], ground: ['turtle', 'front-headlock', 'scramble'], role: 'controller', minSkill: 58, minControlSeconds: 1, counterPosition: 'guard' },
+  'buggy-choke': { zones: ['ground'], ground: ['side-control', 'north-south'], role: 'bottom', minSkill: 72, minControlSeconds: 3, counterPosition: 'mount' },
+  gogoplata: { zones: ['ground'], ground: ['guard', 'open-guard'], role: 'bottom', minSkill: 74, minControlSeconds: 3, counterPosition: 'side-control' },
   twister: { zones: ['ground'], ground: ['back'], role: 'controller', minSkill: 78, minControlSeconds: 5, counterPosition: 'scramble' },
-  'north-south-choke': { zones: ['ground'], ground: ['side-control'], role: 'controller', minSkill: 64, minControlSeconds: 5, counterPosition: 'guard' },
-  omoplata: { zones: ['ground'], ground: ['guard'], role: 'bottom', minSkill: 60, minControlSeconds: 2, counterPosition: 'side-control' },
+  'north-south-choke': { zones: ['ground'], ground: ['north-south', 'side-control'], role: 'controller', minSkill: 64, minControlSeconds: 4, counterPosition: 'guard' },
+  omoplata: { zones: ['ground'], ground: ['guard', 'open-guard'], role: 'bottom', minSkill: 60, minControlSeconds: 2, counterPosition: 'side-control' },
+  baratoplata: { zones: ['ground'], ground: ['guard', 'open-guard'], role: 'bottom', minSkill: 68, minControlSeconds: 2, counterPosition: 'side-control' },
   'toe-hold': { zones: ['ground'], ground: ['leg-entanglement'], role: 'either', minSkill: 64, minControlSeconds: 2, counterPosition: 'half-guard' },
   'ezekiel-choke': { zones: ['ground'], ground: ['mount', 'guard'], role: 'either', minSkill: 62, minControlSeconds: 4, counterPosition: 'half-guard' },
+};
+
+/** Realistic no-gi follow-up submission chains triggered when an initial hold is defended. */
+const SUBMISSION_CHAINS: Partial<Record<SubmissionName, SubmissionName[]>> = {
+  'triangle-choke': ['armbar', 'omoplata', 'gogoplata'],
+  armbar: ['triangle-choke', 'omoplata', 'straight-armlock'],
+  's-mount-armbar': ['triangle-choke', 'arm-triangle'],
+  kimura: ['armbar', 'straight-armlock', 'baratoplata'],
+  omoplata: ['triangle-choke', 'baratoplata', 'armbar'],
+  guillotine: ['darce-choke', 'anaconda-choke', 'japanese-necktie'],
+  'darce-choke': ['anaconda-choke', 'japanese-necktie'],
+  'anaconda-choke': ['darce-choke', 'peruvian-necktie'],
+  'heel-hook': ['kneebar', 'toe-hold', 'ankle-lock'],
+  'inside-heel-hook': ['kneebar', 'toe-hold', 'outside-heel-hook'],
+  'outside-heel-hook': ['ankle-lock', 'toe-hold', 'kneebar'],
+  kneebar: ['ankle-lock', 'toe-hold', 'heel-hook'],
 };
 
 /**
@@ -1003,6 +1287,7 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
     scoreImpact: number,
     damage = emptyDelta()
   ): void => {
+    const chainTag = (attacker.chainDepth ?? 0) > 0 ? ['chain'] : [];
     ctx.push({
       round: st.round,
       clockSecondsRemaining: Math.max(0, Math.round(st.clock - timeUsed)),
@@ -1015,8 +1300,8 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
       damage,
       staminaCost: 0,
       scoreImpact,
-      importance: importanceOf(result, damage, tags),
-      tags: ['submission', ...tags],
+      importance: importanceOf(result, damage, [...tags, ...chainTag]),
+      tags: ['submission', ...chainTag, ...tags],
     });
   };
 
@@ -1101,6 +1386,27 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
   );
   if (!ctx.rng.chance(securedP)) {
     emit('defense', 'escaped', ['escaped'], 0.8);
+    // Skilled grapplers can chain straight into a legal follow-up submission (hard-capped to depth 1).
+    const chainCandidates = (SUBMISSION_CHAINS[name] ?? []).filter((cand) => {
+      const creq = SUBMISSION_REQUIREMENTS[cand];
+      if (!creq) return false;
+      const cz = pos.zone !== 'standing' && creq.zones.includes(pos.zone);
+      const cp = pos.zone !== 'ground' || creq.ground.includes(pos.ground);
+      const cr = pos.zone !== 'ground' || creq.role === 'either' || (creq.role === 'controller' ? isController : !isController);
+      return cz && cp && cr && attacker.base.submissions >= Math.max(48, creq.minSkill - 6);
+    });
+    if ((attacker.chainDepth ?? 0) < 1 && chainCandidates.length > 0 && attacker.stamina > 32) {
+      const chainChance = clamp(0.09 + (attacker.base.submissions - 60) * 0.0045, 0.05, 0.24);
+      if (ctx.rng.chance(chainChance)) {
+        const favChains = (attacker.fighter.favoriteSubmissions ?? []).filter((s) => chainCandidates.includes(s));
+        const nextSub = favChains.length > 0 && ctx.rng.chance(0.65) ? ctx.rng.pick(favChains) : ctx.rng.pick(chainCandidates);
+        spendStamina(attacker, C.stamina.costs.submissionAttempt * 0.6);
+        attacker.chainDepth = (attacker.chainDepth ?? 0) + 1;
+        const chained = resolveSubmission(ctx, attacker, { action: { kind: 'submission', name: nextSub, stage: 'entry' }, power: 0.72 });
+        attacker.chainDepth = Math.max(0, (attacker.chainDepth ?? 1) - 1);
+        return { timeUsed: timeUsed + chained.timeUsed, finish: chained.finish };
+      }
+    }
     if (ctx.rng.chance(positionLoss * 1.4)) {
       if (pos.zone === 'ground') {
         pos.controller = defender.idx;

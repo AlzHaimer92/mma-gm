@@ -515,9 +515,9 @@ export function makeCallout(save: SaveGame, fromId: FighterId, toId: FighterId, 
       c.toId === toId &&
       (c.status === 'open' || daysBetween(c.madeOn, save.date) < 14)
   );
-  if (existing) return existing;
+  if (existing) return null;
   const id = `callout-${fromId}-${toId}-${save.date}`;
-  if (s[id]) return s[id];
+  if (s[id]) return null;
 
   // The pronouns belong to the fighter being called out.
   const text = fillPronouns(rng.pick(CALLOUT_TEXT[tone]).replace(/\{to\}/g, to.name), pronouns(to));

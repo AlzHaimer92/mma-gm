@@ -41,7 +41,7 @@ const AGE_CURVES: Record<RatingKey, AgeCurve> = {
 };
 
 /** Base weekly rating movement at full training input and unlimited room. */
-const BASE_WEEKLY_GAIN = 0.064;
+const BASE_WEEKLY_GAIN = 0.05;
 
 /** Base weekly decline at one year past the curve peak. */
 const BASE_WEEKLY_DECLINE = 0.016;
@@ -76,12 +76,9 @@ function ageMultiplier(key: RatingKey, age: number, profile: Fighter['developmen
   const peak = curve.peak + (profile.peakAge - 29.5);
   if (age <= peak) {
     // Growth capacity tapers as the peak approaches rather than stopping abruptly.
-    const base = clamp(1 - Math.pow(clamp((age - 18) / Math.max(1, peak - 18), 0, 1), 2.1) * 0.6, 0.25, 1.1);
-    // A teenager improves faster than anybody. The curve used to flatten below eighteen, so a
-    // fighter who started at sixteen developed exactly as slowly as an adult, which is the opposite
-    // of how a young fighter actually grows. Nobody in the main roster is this young, so this only
-    // shapes careers that start on the regional circuit.
-    const youth = age < 21 ? 1 + (21 - age) * 0.18 : 1;
+    const base = clamp(1 - Math.pow(clamp((age - 18) / Math.max(1, peak - 18), 0, 1), 1.85) * 0.68, 0.2, 1.05);
+    // A teenager improves faster than anybody, while still taking multiple years to reach elite levels.
+    const youth = age < 21 ? 1 + (21 - age) * 0.12 : 1;
     return base * youth;
   }
   return 0;
@@ -131,7 +128,7 @@ export function developWeek(
 
     const totalFights = fighter.record.wins + fighter.record.losses + fighter.record.draws;
     const experienceFactor = clamp(1 + Math.min(totalFights, 20) * 0.008, 1, 1.16);
-    const highRatingTaper = current >= 78 ? clamp(1 - (current - 78) * 0.032, 0.35, 1) : 1;
+    const highRatingTaper = current >= 74 ? clamp(1 - (current - 74) * 0.036, 0.3, 1) : 1;
 
     if (room > 0) {
       delta +=

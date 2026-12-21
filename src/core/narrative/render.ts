@@ -4,9 +4,12 @@ import type { FightEvent, FightResult, RoundResult, RoundStatLine } from '../typ
 import { SUBMISSION_LABEL } from '../sim/resolve';
 import {
   BLOCK_VERB,
+  BODY_SHOT_FOLLOW,
+  CHAIN_WRESTLING_PHRASE,
   CLEAN_ADVERB,
   CONTROL_PHRASE,
   CORNER_ADVICE,
+  COUNTER_STRIKE_LEAD,
   FEELING_OUT,
   FIGHT_START,
   FINISH_CALL,
@@ -15,7 +18,9 @@ import {
   GROUND_NOUN,
   GROUND_STRIKE_FROM,
   GROUND_STRIKE_VERB,
+  GUARD_PULL_PHRASE,
   HURT_PHRASE,
+  KICK_COMBO_VERBS,
   KNOCKDOWN_FOLLOW,
   KNOCKDOWN_PHRASE,
   LAND_VERB,
@@ -28,15 +33,21 @@ import {
   REFEREE_PHRASE,
   SLIP_VERB,
   STRIKE_NOUN,
-  SUBMISSION_ENTRY_VERB,
+  SUBMISSION_FAMILY_CHAIN,
+  SUBMISSION_FAMILY_ENTRY,
+  SUBMISSION_FAMILY_ESCAPE,
+  SUBMISSION_FAMILY_MAP,
+  SUBMISSION_FAMILY_SECURED,
   STUN_FOLLOW,
   STUN_STATE,
-  SUBMISSION_ESCAPE_PHRASE,
-  SUBMISSION_SECURED_PHRASE,
   SUBMISSION_TAP_PHRASE,
   SUBMISSION_TECHNICAL_PHRASE,
+  TAKEDOWN_CAGE_COMPLETED,
+  TAKEDOWN_COMPLETED,
   TAKEDOWN_PARTIAL,
   TAKEDOWN_STUFFED,
+  TAKEDOWN_THROW_COMPLETED,
+  TAKEDOWN_TRIP_COMPLETED,
   TAKEDOWN_VERB,
 } from './lexicon';
 
@@ -71,7 +82,7 @@ class AntiRepeat {
   private recent = new Map<string, string[]>();
   private window: number;
 
-  constructor(window = 6) {
+  constructor(window = 9) {
     this.window = window;
   }
 
@@ -181,7 +192,7 @@ export class FightNarrator {
 
   private remember(text: string): void {
     this.recentSentences.push(text);
-    if (this.recentSentences.length > 8) this.recentSentences.shift();
+    if (this.recentSentences.length > 14) this.recentSentences.shift();
   }
 
   private renderRaw(e: FightEvent): string | null {
@@ -279,21 +290,45 @@ export class FightNarrator {
       // A noun such as "kick to the ribs" already names its target, so appending the
       // target clause again would read as a duplication.
       const nounNamesTarget = /\bto the\b|\bbody\b|\bleg\b|\bcalf\b|\bhead\b|\bhigh\b|upstairs/.test(noun);
+      const angleExit = e.tags.includes('angle-exit') ? ' and angles out' : '';
+      const isCounter = e.tags.includes('counter');
+      const isKickCombo = name.includes('kick') && name.includes('-');
+      const kickVerb = isKickCombo ? this.anti.pick(this.rng, 'kick-combo-verb', KICK_COMBO_VERBS) : verb;
+      const bodyFollow =
+        e.target === 'body' && e.importance !== 'trivial' && this.rng.chance(0.28)
+          ? ` ${this.anti.pick(this.rng, 'body-follow', BODY_SHOT_FOLLOW)}`
+          : '';
+      const lead = isCounter
+        ? this.anti.pick(this.rng, 'counter-lead', COUNTER_STRIKE_LEAD)
+        : e.tags.includes('explosive-burst')
+          ? 'In an explosive burst, '
+          : '';
       const structures = [
-        `${actor} ${verb} ${aNoun}.`,
-        nounNamesTarget ? `${actor} ${verb} the ${noun}.` : `${actor} ${verb} the ${noun} to ${area}.`,
-        `${capitalize(aNoun)} from ${actor} lands ${this.anti.pick(this.rng, 'clean', CLEAN_ADVERB)}.`,
-        `${target} eats ${aNoun}.`,
+        `${lead}${actor} ${kickVerb} ${aNoun}${angleExit}.${bodyFollow}`,
+        nounNamesTarget
+          ? `${lead}${actor} ${kickVerb} the ${noun}${angleExit}.${bodyFollow}`
+          : `${lead}${actor} ${kickVerb} the ${noun} to ${area}${angleExit}.${bodyFollow}`,
+        `${lead}${lead ? aNoun : capitalize(aNoun)} from ${actor} lands ${this.anti.pick(this.rng, 'clean', CLEAN_ADVERB)}${angleExit}.${bodyFollow}`,
+        `${lead}${target} eats ${aNoun}.${bodyFollow}`,
       ];
-      return this.rng.pick(structures);
+      const chosen = this.anti.pick(this.rng, `strike-struct-${e.target ?? 'head'}`, structures);
+      return chosen;
     }
     if (e.result === 'partial-land') {
-      return `${actor} ${this.anti.pick(this.rng, 'partial', PARTIAL_VERB)} ${aNoun}${from ? ` ${from}` : ''}.`;
+      const angleExit = e.tags.includes('angle-exit') ? ', then pivots off the center line' : '';
+      const counterLead = e.tags.includes('counter') ? this.anti.pick(this.rng, 'counter-lead', COUNTER_STRIKE_LEAD) : '';
+      return `${counterLead}${actor} ${this.anti.pick(this.rng, 'partial', PARTIAL_VERB)} ${aNoun}${from ? ` ${from}` : ''}${angleExit}.`;
     }
     if (e.result === 'blocked') {
+      if (e.tags.includes('combo-interrupted')) {
+        return `${target} shells up and interrupts the ${noun} from ${actor}.`;
+      }
       return e.importance === 'trivial' && this.rng.chance(0.55) ? null : `The ${noun} from ${actor} ${this.anti.pick(this.rng, 'block', BLOCK_VERB)}.`;
     }
     if (e.result === 'slipped') {
+      if (e.tags.includes('combo-interrupted')) {
+        return `${target} slips off the line and breaks up the ${noun} from ${actor}.`;
+      }
       return this.rng.chance(0.5) ? null : `${actor} throws the ${noun} and it ${this.anti.pick(this.rng, 'slip', SLIP_VERB)}.`;
     }
     return this.rng.chance(0.62) ? null : `${actor} ${this.anti.pick(this.rng, 'miss', MISS_VERB)} ${aNoun}.`;
@@ -316,19 +351,43 @@ export class FightNarrator {
           : `${actor} tries to tie up and ${target} circles away.`;
     }
     const td = this.anti.pick(this.rng, `td-${name}`, TAKEDOWN_VERB[name] ?? ['a takedown']);
+    const posAfter = POSITION_NAME[e.stateAfter];
+    if (name === 'guard-pull') {
+      if (e.result === 'completed') {
+        const bank = e.tags.includes('guard-pull-threat')
+          ? GUARD_PULL_PHRASE.threat
+          : e.tags.includes('guard-pull-awkward')
+            ? GUARD_PULL_PHRASE.awkward
+            : GUARD_PULL_PHRASE.completed;
+        return fillNames(this.anti.pick(this.rng, 'guard-pull-ok', bank), actor, target, { pos: posAfter });
+      }
+      return fillNames(this.anti.pick(this.rng, 'guard-pull-no', GUARD_PULL_PHRASE.denied), actor, target);
+    }
     if (e.result === 'completed') {
-      const structures = [
-        `${actor} hits ${td} and puts ${target} on the mat.`,
-        `${td.charAt(0).toUpperCase()}${td.slice(1)} from ${actor}, and the fight is on the ground.`,
-        `${actor} finishes ${td} into ${POSITION_NAME[e.stateAfter]}.`,
-      ];
-      return this.rng.pick(structures);
+      const tdCap = capitalize(td);
+      if (e.tags.includes('throw')) {
+        return fillNames(this.anti.pick(this.rng, 'td-throw', TAKEDOWN_THROW_COMPLETED), actor, target, { td, tdCap, pos: posAfter });
+      }
+      if (e.tags.includes('trip')) {
+        return fillNames(this.anti.pick(this.rng, 'td-trip', TAKEDOWN_TRIP_COMPLETED), actor, target, { td, tdCap, pos: posAfter });
+      }
+      if (e.tags.includes('cage') || e.stateBefore === 'fence-clinch' || name === 'fence-takedown') {
+        return fillNames(this.anti.pick(this.rng, 'td-cage', TAKEDOWN_CAGE_COMPLETED), actor, target, { td, tdCap, pos: posAfter });
+      }
+      return fillNames(this.anti.pick(this.rng, 'td-done', TAKEDOWN_COMPLETED), actor, target, { td, tdCap, pos: posAfter });
     }
     if (e.result === 'partial') {
       return fillNames(this.anti.pick(this.rng, 'td-partial', TAKEDOWN_PARTIAL), actor, target, { td });
     }
     if (e.tags.includes('counter-position')) {
-      return `${actor} shoots ${td} and ${target} turns it around.`;
+      return `${actor} shoots ${td} and ${target} turns it around into ${posAfter}.`;
+    }
+    if (e.tags.includes('timing-td-intercept')) {
+      return `${target} times ${td} from ${actor}, stuffs it, and makes them pay on the entry.`;
+    }
+    const chainTag = e.tags.find((t) => CHAIN_WRESTLING_PHRASE[t]);
+    if (chainTag) {
+      return fillNames(this.anti.pick(this.rng, `chain-${chainTag}`, CHAIN_WRESTLING_PHRASE[chainTag]), actor, target, { td });
     }
     return fillNames(this.anti.pick(this.rng, 'td-stuffed', TAKEDOWN_STUFFED), actor, target, { td });
   }
@@ -337,37 +396,50 @@ export class FightNarrator {
     if (e.action.kind !== 'grapple') return null;
     const posAfter = POSITION_NAME[e.stateAfter];
     switch (e.action.name) {
-      case 'advance-position':
-        return e.result === 'completed'
-          ? `${actor} passes into ${posAfter}.`
-          : this.rng.chance(0.6)
-            ? null
-            : `${actor} works for the pass and ${target} holds the frames.`;
+      case 'advance-position': {
+        if (e.result === 'completed') {
+          if (e.tags.includes('underhook')) return `${actor} digs an underhook and advances to ${posAfter}.`;
+          if (e.tags.includes('guard-pass')) return `${actor} clears the legs and passes into ${posAfter}.`;
+          return `${actor} transitions into ${posAfter}.`;
+        }
+        if (e.result === 'escaped') {
+          return `${actor} forces the pass and ${target} scrambles out into ${posAfter}.`;
+        }
+        return this.rng.chance(0.55)
+          ? null
+          : `${actor} works to pass from ${POSITION_NAME[e.stateBefore]} and ${target} maintains the frames.`;
+      }
       case 'hold-position':
         return this.rng.chance(0.55) ? null : `${actor} ${this.anti.pick(this.rng, 'control', CONTROL_PHRASE)} from ${posAfter}.`;
       case 'rest-in-position':
         return this.rng.chance(0.7) ? null : `${actor} stalls out the position and catches a breath.`;
       case 'sweep':
         if (e.result === 'reversed' && e.tags?.includes('leg-entry')) {
-          return `${actor} dives underneath and traps the legs in an entanglement.`;
+          return `${actor} dives underneath from ${POSITION_NAME[e.stateBefore]} and isolates the legs in an entanglement.`;
         }
-        return e.result === 'reversed' ? `${actor} sweeps and comes up on top.` : this.rng.chance(0.6) ? null : `${actor} looks for the sweep and cannot get the angle.`;
+        if (e.result === 'reversed' && e.tags?.includes('underhook')) {
+          return `${actor} wins the underhook battle, sweeps ${target}, and takes top position in ${posAfter}.`;
+        }
+        return e.result === 'reversed' ? `${actor} sweeps from ${POSITION_NAME[e.stateBefore]} and comes up on top in ${posAfter}.` : this.rng.chance(0.6) ? null : `${actor} looks for the sweep and cannot get the angle.`;
       case 'reversal':
-        return e.result === 'reversed' ? `${actor} reverses the position.` : null;
+        return e.result === 'reversed' ? `${actor} reverses the position into ${posAfter}.` : null;
       case 'guard-recovery':
         return e.result === 'escaped'
           ? e.stateAfter === 'scramble'
             ? `${actor} fights the hips free and it turns into a scramble.`
-            : `${actor} recovers to ${posAfter}.`
+            : `${actor} recovers ${posAfter}.`
           : this.rng.chance(0.6) ? null : `${actor} tries to reset the guard and cannot.`;
       case 'escape-back':
         return e.result === 'escaped' ? `${actor} peels the hooks off and escapes to ${posAfter}.` : `${actor} fights the hands with the back taken.`;
       case 'take-back':
-        return e.result === 'completed' ? `${actor} takes the back.` : null;
+        return e.result === 'completed' ? `${actor} works to the hooks and takes the back.` : null;
       case 'scramble-reset':
-        return e.result === 'completed' ? `${actor} wins the scramble and lands on top.` : `The scramble goes ${target}'s way.`;
+        if (e.result === 'completed' && e.tags?.includes('leg-entry')) {
+          return `${actor} wins the scramble and drops straight into a leg entanglement.`;
+        }
+        return e.result === 'completed' ? `${actor} wins the scramble and lands on top in ${posAfter}.` : `The scramble goes ${target}'s way into ${posAfter}.`;
       case 'posture-up':
-        return this.rng.chance(0.7) ? null : `${actor} postures up inside the guard.`;
+        return this.rng.chance(0.7) ? null : `${actor} postures up inside ${POSITION_NAME[e.stateBefore]}.`;
       case 'turtle-transition':
         return `${actor} turns to the turtle.`;
       default:
@@ -378,19 +450,36 @@ export class FightNarrator {
   private renderSubmission(e: FightEvent, actor: string, target: string): string | null {
     if (e.action.kind !== 'submission') return null;
     const label = SUBMISSION_LABEL[e.action.name];
+    const subArt = withArticle(label);
+    const family = SUBMISSION_FAMILY_MAP[e.action.name];
+    const isChain = e.tags.includes('chain');
+    const posBefore = POSITION_NAME[e.stateBefore];
+    const fromClause = posBefore && e.stateBefore !== 'standing-reset' ? ` from ${posBefore}` : '';
     switch (e.action.stage) {
       case 'entry':
-        return e.result === 'completed'
-          ? `${actor} ${this.anti.pick(this.rng, 'sub-entry', SUBMISSION_ENTRY_VERB)} ${withArticle(label)}.`
-          : this.rng.chance(0.5)
-            ? null
-            : `${actor} reaches for ${withArticle(label)} and cannot get it locked.`;
-      case 'secured':
-        return `${actor} ${fillNames(this.anti.pick(this.rng, 'sub-secured', SUBMISSION_SECURED_PHRASE), actor, target, { sub: label }, false)}.`;
-      case 'defense':
-        return `${target} ${this.anti.pick(this.rng, 'sub-escape', SUBMISSION_ESCAPE_PHRASE)}.`;
+        if (e.result === 'completed') {
+          if (isChain) {
+            const chainLine = this.anti.pick(this.rng, 'sub-chain', SUBMISSION_FAMILY_CHAIN);
+            return `${actor} ${fillNames(chainLine, actor, target, { sub: subArt }, false)}${fromClause}.`;
+          }
+          const entryLine = this.anti.pick(this.rng, `sub-entry-${family}`, SUBMISSION_FAMILY_ENTRY[family]);
+          return `${actor} ${fillNames(entryLine, actor, target, { sub: subArt }, false)}${fromClause}.`;
+        }
+        return this.rng.chance(0.45)
+          ? null
+          : isChain
+            ? `${actor} tries to chain into ${subArt}${fromClause}, but ${target} stays ahead of it.`
+            : `${actor} looks for ${subArt}${fromClause}, but ${target} shuts down the setup.`;
+      case 'secured': {
+        const securedLine = this.anti.pick(this.rng, `sub-secured-${family}`, SUBMISSION_FAMILY_SECURED[family]);
+        return `${actor} ${fillNames(securedLine, actor, target, { sub: `the ${label}` }, false)}.`;
+      }
+      case 'defense': {
+        const escapeLine = this.anti.pick(this.rng, `sub-escape-${family}`, SUBMISSION_FAMILY_ESCAPE[family]);
+        return `${target} ${escapeLine}.`;
+      }
       case 'adjustment':
-        return `${target} rides out the ${label} and survives.`;
+        return `${target} rides out the ${label}${fromClause} and survives the attack.`;
       case 'resolution':
         return e.result === 'technical-submission'
           ? `${target} ${this.anti.pick(this.rng, 'tech-sub', SUBMISSION_TECHNICAL_PHRASE)}. The ${label} is the finish.`

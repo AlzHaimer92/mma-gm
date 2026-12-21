@@ -705,6 +705,7 @@ const MIGRATION_26: Migration = {
     for (const f of Object.values(save.fighters ?? {})) {
       if (!f.subAttributes) f.subAttributes = deriveSubAttributes(f);
       if (!f.movementStyle) f.movementStyle = deriveMovementStyle(f);
+      if (!f.favoriteSubmissions) f.favoriteSubmissions = [];
     }
   },
 };
@@ -730,6 +731,8 @@ function repairRealRosterData(save: SaveGame): void {
     if (f.wear) f.longevity = longevityFromWear(f.wear);
     // Georgia's name bank carried the code BR2, which is not a country code.
     if (f.countryCode === 'BR2') f.countryCode = 'GE';
+    // Favorite submissions is optional on older saves; default cleanly to an empty list.
+    if (!f.favoriteSubmissions) f.favoriteSubmissions = [];
   }
   for (const g of Object.values(save.gyms ?? {})) {
     if (g.countryCode === 'BR2') g.countryCode = 'GE';
