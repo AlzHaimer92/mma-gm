@@ -106,7 +106,32 @@ export type StrikeAction =
   | 'feint-overhand'
   | 'uppercut-hook'
   | 'body-jab-head-cross'
-  | 'leg-kick-cross';
+  | 'leg-kick-cross'
+  | 'leading-side-kick'
+  | 'jeet-tek'
+  | 'jab-cross-body-hook'
+  | 'double-jab-rear-uppercut'
+  | 'lead-hook-cross-lead-hook'
+  | 'jab-slip-counter-cross'
+  | 'lead-uppercut-rear-hook-cross'
+  | 'double-jab-lead-hook-cross'
+  | 'jab-body-kick'
+  | 'teep-cross-low-kick'
+  | 'body-hook-head-kick'
+  | 'jab-rear-knee'
+  | 'cross-lead-hook-body-kick'
+  | 'teep-rear-roundhouse'
+  | 'lead-hook-uppercut-low-kick'
+  | 'straight-lead-cross-side-kick'
+  | 'stop-kick-intercepting-cross'
+  | 'hand-trap-lead-hook'
+  | 'backfist-lead-low-kick'
+  | 'side-step-counter-hook-cross'
+  | 'straight-lead-leading-side-kick'
+  | 'jeet-tek-lead-cross'
+  | 'leading-side-kick-cross'
+  | 'stop-kick-side-step-hook'
+  | 'straight-lead-hook-leading-side-kick';
 
 export type DefensiveAction =
   | 'shell'
@@ -496,6 +521,8 @@ export interface FightResult {
   fightQuality: number;
   narrativeSummary: string;
   seed: number;
+  /** Simulated pre/in/post-fight gestures (strictly those that occurred). */
+  gestures?: import('../sim/corner-and-gestures').FightGestureRecord[];
   /**
    * Each side's place in the division's rankings when the bout started: 0 for the champion, the
    * rank for a ranked fighter, null for an unranked one. Kept on the result because the upset

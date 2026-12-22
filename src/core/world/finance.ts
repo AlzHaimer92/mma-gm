@@ -149,6 +149,67 @@ export function financeState(save: SaveGame): FinanceState {
   return save.finance;
 }
 
+/**
+ * Returns the isolated FinanceState owned by a specific fighter.
+ * The active player fighter's slice shares the same object reference as `save.finance`
+ * so legacy callers and tests inspecting `save.finance` always read the active fighter's books.
+ */
+export function financeStateFor(save: SaveGame, fighterId: FighterId): FinanceState {
+  if (!save.financeByFighter) save.financeByFighter = {};
+  const activeId = save.player?.activeFighterId ?? save.player?.fighterId ?? null;
+  if (fighterId === activeId) {
+    const base = financeState(save);
+    if (!save.financeByFighter[fighterId]) {
+      save.financeByFighter[fighterId] = base;
+    } else if (save.financeByFighter[fighterId] !== base) {
+      save.finance = save.financeByFighter[fighterId];
+    }
+    return save.financeByFighter[fighterId];
+  }
+  if (!save.financeByFighter[fighterId]) {
+    save.financeByFighter[fighterId] = {
+      cash: 0,
+      careerEarnings: 0,
+      careerExpenses: 0,
+      debt: 0,
+      monthlyExpenses: 0,
+      lastMonthlyOn: null,
+      kindTotals: {},
+    };
+  }
+  return save.financeByFighter[fighterId];
+}
+
+/** Points `save.finance` and `save.player.balance` at the currently active player fighter's books. */
+export function syncActiveFinancePointer(save: SaveGame, previousActiveId?: FighterId | null): void {
+  if (!save.financeByFighter) save.financeByFighter = {};
+  if (previousActiveId && save.finance && !save.financeByFighter[previousActiveId]) {
+    save.financeByFighter[previousActiveId] = save.finance;
+  }
+  const activeId = save.player?.activeFighterId ?? save.player?.fighterId ?? null;
+  if (!activeId) return;
+  if (!save.financeByFighter[activeId]) {
+    // Only inherit save.finance if no other fighter owns it yet.
+    const ownedByOther = Object.entries(save.financeByFighter).some(
+      ([id, state]) => id !== activeId && state === save.finance
+    );
+    save.financeByFighter[activeId] =
+      save.finance && !ownedByOther
+        ? save.finance
+        : {
+            cash: 0,
+            careerEarnings: 0,
+            careerExpenses: 0,
+            debt: 0,
+            monthlyExpenses: 0,
+            lastMonthlyOn: null,
+            kindTotals: {},
+          };
+  }
+  save.finance = save.financeByFighter[activeId];
+  save.player.balance = save.finance.cash;
+}
+
 /** Records money moving, exactly once, and keeps the balances consistent with it. */
 /**
  * Pays a bonus award through the ledger.
@@ -236,7 +297,7 @@ export function record(
   const entry: LedgerEntry = { id, date: save.date, fighterId, direction, kind, amount: rounded, note, boutId };
   entries.push(entry);
 
-  const finance = financeState(save);
+  const finance = financeStateFor(save, fighterId);
   if (direction === 'in') {
     finance.cash += rounded;
     finance.careerEarnings += rounded;
@@ -246,7 +307,11 @@ export function record(
   }
   finance.debt = Math.max(0, -finance.cash);
   addKindTotal(finance, fighterId, direction, kind, rounded);
-  save.player.balance = finance.cash;
+  const activeId = save.player?.activeFighterId ?? save.player?.fighterId ?? null;
+  if (fighterId === activeId) {
+    save.finance = finance;
+    save.player.balance = finance.cash;
+  }
   return entry;
 }
 
@@ -362,15 +427,16 @@ export function generateSponsorOffer(save: SaveGame, fighter: Fighter, rng: Rng)
   // economy until this check existed.
   if (fighter.circuit?.endsWith(':am')) return null;
   const appeal = sponsorAppealOf(fighter);
-  if (appeal < 12) return null;
+  const pitchActive = Boolean(fighter.careerBoosts?.sponsorPitchUntil && fighter.careerBoosts.sponsorPitchUntil >= save.date);
+  if (appeal < (pitchActive ? 6 : 12)) return null;
   const mine = sponsorsFor(save, fighter.id);
   const active = mine.filter((s) => s.status === 'active');
   const pending = mine.filter((s) => s.status === 'offered');
   // Offers still waiting for an answer take a slot too. Counting only signed deals let three or
   // four offers stack up and all be signed, which went straight past the cap.
   if (active.length + pending.length >= SPONSOR_DEAL_CAP) return null;
-  const network = sponsorNetworkFactor(managerFor(save, fighter.id));
-  if (!rng.chance(clamp((appeal / 260) * network, 0.02, 0.35))) return null;
+  const network = sponsorNetworkFactor(managerFor(save, fighter.id)) * (pitchActive ? 1.75 : 1);
+  if (!rng.chance(clamp(((appeal + (pitchActive ? 18 : 0)) / 260) * network, 0.02, 0.55))) return null;
 
   const live = [...active, ...pending];
   const usedNames = new Set(live.map((s) => s.name));
@@ -783,7 +849,7 @@ export function monthlyExpensesFor(save: SaveGame, fighter: Fighter): { kind: Ex
 
 /** Applies one month of recurring costs, at most once per calendar month. */
 export function applyMonthlyExpenses(save: SaveGame, fighter: Fighter): number {
-  const finance = financeState(save);
+  const finance = financeStateFor(save, fighter.id);
   const month = save.date.slice(0, 7);
   if (finance.lastMonthlyOn && finance.lastMonthlyOn.slice(0, 7) === month) return 0;
   finance.lastMonthlyOn = save.date;
@@ -943,10 +1009,14 @@ export function openingBalanceFor(save: SaveGame, fighter: Fighter): number {
 /** Sets the opening balance. Not routed through record(), because savings are not earnings. */
 export function seedOpeningBalance(save: SaveGame, fighter: Fighter): number {
   const amount = openingBalanceFor(save, fighter);
-  const finance = financeState(save);
+  const finance = financeStateFor(save, fighter.id);
   finance.cash = amount;
   finance.debt = 0;
-  save.player.balance = finance.cash;
+  const activeId = save.player?.activeFighterId ?? save.player?.fighterId ?? null;
+  if (fighter.id === activeId) {
+    save.finance = finance;
+    save.player.balance = finance.cash;
+  }
   if (amount > 0) {
     if (!save.counters) save.counters = {};
     save.counters.ledger = (save.counters.ledger ?? ledger(save).length) + 1;
@@ -980,7 +1050,7 @@ export interface FinanceSummary {
 }
 
 export function summarize(save: SaveGame, fighterId: FighterId): FinanceSummary {
-  const finance = financeState(save);
+  const finance = financeStateFor(save, fighterId);
   // Built from the running totals rather than by summing the ledger, because the ledger only
   // keeps recent detail. Summing it made the breakdown quietly disagree with the career totals
   // printed directly above it once a career passed the prune threshold.

@@ -218,6 +218,7 @@ export function generateFighter(rng: Rng, opts: GenerateFighterOptions): Fighter
     ratings,
     ratingConfidence: uniformConfidence('medium'),
     pot: 0,
+    fixedPot: Math.round(clamp(development.hiddenCeiling, Math.max(55, opts.targetOvr), 99)),
     potConfidence: 'low',
     // Set from the wear below. Longevity used to be drawn here on its own, and the first weekly
     // health pass replaced it with the value the wear implies, so it moved for no reason. The

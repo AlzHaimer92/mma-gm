@@ -60,6 +60,35 @@ export const STRIKE_PROFILE: Record<StrikeAction, StrikeProfile> = {
   'uppercut-hook': { difficulty: 4, damage: 1.02, knockdown: 1.12, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.4, strikeCount: 2, cut: 0.9, label: 'uppercut hook' },
   'body-jab-head-cross': { difficulty: 1.5, damage: 0.88, knockdown: 0.85, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.05, strikeCount: 2, cut: 0.65, label: 'body jab head cross' },
   'leg-kick-cross': { difficulty: 2.5, damage: 0.92, knockdown: 0.78, cost: 'kick', time: 'strikeCombination', counterExposure: 1.15, strikeCount: 2, cut: 0.45, label: 'leg kick cross' },
+  // Bruce Lee / JKD signature kicks
+  'leading-side-kick': { difficulty: 3.2, damage: 1.32, knockdown: 0.95, cost: 'kick', time: 'strikeSingle', counterExposure: 0.92, strikeCount: 1, cut: 0.25, label: 'Leading Side Kick' },
+  'jeet-tek': { difficulty: 2.2, damage: 0.82, knockdown: 0.45, cost: 'kick', time: 'strikeSingle', counterExposure: 0.72, strikeCount: 1, cut: 0.15, label: 'Jeet Tek' },
+  // Boxing combos
+  'jab-cross-body-hook': { difficulty: 2.8, damage: 0.98, knockdown: 0.88, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.24, strikeCount: 3, cut: 0.65, label: 'jab, cross, body hook' },
+  'double-jab-rear-uppercut': { difficulty: 3.5, damage: 1.06, knockdown: 1.22, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.28, strikeCount: 3, cut: 0.8, label: 'double jab, rear uppercut' },
+  'lead-hook-cross-lead-hook': { difficulty: 3.6, damage: 1.1, knockdown: 1.28, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.38, strikeCount: 3, cut: 0.95, label: 'lead hook, cross, lead hook' },
+  'jab-slip-counter-cross': { difficulty: 2.6, damage: 1.02, knockdown: 1.15, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 0.88, strikeCount: 2, cut: 0.8, label: 'jab, slip, counter cross' },
+  'lead-uppercut-rear-hook-cross': { difficulty: 4.4, damage: 1.14, knockdown: 1.32, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.44, strikeCount: 3, cut: 0.95, label: 'lead uppercut, rear hook, cross' },
+  'double-jab-lead-hook-cross': { difficulty: 4.0, damage: 1.1, knockdown: 1.18, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.32, strikeCount: 4, cut: 0.95, label: 'double jab, lead hook, rear cross' },
+  // Kickboxing & Muay Thai combos
+  'jab-body-kick': { difficulty: 2.2, damage: 1.08, knockdown: 0.42, cost: 'kick', time: 'strikeCombination', counterExposure: 1.18, strikeCount: 2, cut: 0.35, label: 'jab, body kick' },
+  'teep-cross-low-kick': { difficulty: 3.2, damage: 1.04, knockdown: 0.65, cost: 'kick', time: 'strikeCombination', counterExposure: 1.12, strikeCount: 3, cut: 0.4, label: 'teep, cross, low kick' },
+  'body-hook-head-kick': { difficulty: 7.8, damage: 1.48, knockdown: 2.15, cost: 'kick', time: 'strikeCombination', counterExposure: 1.72, strikeCount: 2, cut: 1.15, label: 'body hook, head kick' },
+  'jab-rear-knee': { difficulty: 3.0, damage: 1.2, knockdown: 1.28, cost: 'knee', time: 'strikeCombination', counterExposure: 1.22, strikeCount: 2, cut: 1.1, label: 'jab, rear knee' },
+  'cross-lead-hook-body-kick': { difficulty: 4.6, damage: 1.16, knockdown: 1.05, cost: 'kick', time: 'strikeCombination', counterExposure: 1.42, strikeCount: 3, cut: 0.6, label: 'cross, lead hook, body kick' },
+  'teep-rear-roundhouse': { difficulty: 4.0, damage: 1.18, knockdown: 0.85, cost: 'kick', time: 'strikeCombination', counterExposure: 1.34, strikeCount: 2, cut: 0.45, label: 'teep, rear roundhouse' },
+  'lead-hook-uppercut-low-kick': { difficulty: 4.2, damage: 1.12, knockdown: 1.08, cost: 'kick', time: 'strikeCombination', counterExposure: 1.38, strikeCount: 3, cut: 0.65, label: 'lead hook, rear uppercut, low kick' },
+  // Jeet Kune Do combos
+  'straight-lead-cross-side-kick': { difficulty: 3.5, damage: 1.08, knockdown: 0.96, cost: 'kick', time: 'strikeCombination', counterExposure: 1.02, strikeCount: 3, cut: 0.55, label: 'straight lead, cross, side kick' },
+  'stop-kick-intercepting-cross': { difficulty: 2.5, damage: 1.0, knockdown: 1.06, cost: 'kick', time: 'strikeCombination', counterExposure: 0.86, strikeCount: 2, cut: 0.5, label: 'Jeet Tek, intercepting cross' },
+  'hand-trap-lead-hook': { difficulty: 2.8, damage: 0.98, knockdown: 0.96, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.05, strikeCount: 3, cut: 0.78, label: 'hand trap, straight lead, lead hook' },
+  'backfist-lead-low-kick': { difficulty: 3.0, damage: 0.96, knockdown: 0.68, cost: 'kick', time: 'strikeCombination', counterExposure: 1.08, strikeCount: 3, cut: 0.55, label: 'backfist, straight lead, low kick' },
+  'side-step-counter-hook-cross': { difficulty: 2.9, damage: 1.08, knockdown: 1.2, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 0.92, strikeCount: 2, cut: 0.82, label: 'side step, counter hook, cross' },
+  'straight-lead-leading-side-kick': { difficulty: 2.8, damage: 1.16, knockdown: 0.98, cost: 'kick', time: 'strikeCombination', counterExposure: 0.9, strikeCount: 2, cut: 0.45, label: 'straight lead, Leading Side Kick' },
+  'jeet-tek-lead-cross': { difficulty: 3.0, damage: 1.04, knockdown: 1.02, cost: 'kick', time: 'strikeCombination', counterExposure: 0.9, strikeCount: 3, cut: 0.55, label: 'Jeet Tek, straight lead, rear cross' },
+  'leading-side-kick-cross': { difficulty: 3.0, damage: 1.2, knockdown: 1.08, cost: 'kick', time: 'strikeCombination', counterExposure: 0.94, strikeCount: 2, cut: 0.5, label: 'Leading Side Kick, rear cross' },
+  'stop-kick-side-step-hook': { difficulty: 3.0, damage: 1.02, knockdown: 0.98, cost: 'kick', time: 'strikeCombination', counterExposure: 0.88, strikeCount: 2, cut: 0.52, label: 'Jeet Tek, side step, counter hook' },
+  'straight-lead-hook-leading-side-kick': { difficulty: 3.6, damage: 1.18, knockdown: 1.08, cost: 'kick', time: 'strikeCombination', counterExposure: 0.98, strikeCount: 3, cut: 0.62, label: 'straight lead, lead hook, Leading Side Kick' },
 };
 
 export const KICK_ACTIONS: StrikeAction[] = [
@@ -69,6 +98,8 @@ export const KICK_ACTIONS: StrikeAction[] = [
   'head-kick',
   'front-kick',
   'side-kick',
+  'leading-side-kick',
+  'jeet-tek',
   'spinning-kick',
 ];
 
@@ -89,6 +120,29 @@ export const COMBINATION_ACTIONS: StrikeAction[] = [
   'uppercut-hook',
   'body-jab-head-cross',
   'leg-kick-cross',
+  'jab-cross-body-hook',
+  'double-jab-rear-uppercut',
+  'lead-hook-cross-lead-hook',
+  'jab-slip-counter-cross',
+  'lead-uppercut-rear-hook-cross',
+  'double-jab-lead-hook-cross',
+  'jab-body-kick',
+  'teep-cross-low-kick',
+  'body-hook-head-kick',
+  'jab-rear-knee',
+  'cross-lead-hook-body-kick',
+  'teep-rear-roundhouse',
+  'lead-hook-uppercut-low-kick',
+  'straight-lead-cross-side-kick',
+  'stop-kick-intercepting-cross',
+  'hand-trap-lead-hook',
+  'backfist-lead-low-kick',
+  'side-step-counter-hook-cross',
+  'straight-lead-leading-side-kick',
+  'jeet-tek-lead-cross',
+  'leading-side-kick-cross',
+  'stop-kick-side-step-hook',
+  'straight-lead-hook-leading-side-kick',
 ];
 
 export function isCombination(a: StrikeAction): boolean {

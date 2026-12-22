@@ -93,6 +93,7 @@ export const MOVEMENT_STYLES = [
   'stance-switcher',
   'stationary-pressure',
   'mobile-outfighter',
+  'jkd-intercepting',
 ] as const;
 
 export type MovementStyle = (typeof MOVEMENT_STYLES)[number];
@@ -155,6 +156,12 @@ export const MOVEMENT_STYLE_META: Record<MovementStyle, MovementStyleMeta> = {
     label: 'Mobile Outfighter',
     description: 'Uses high-tempo darts, bouncing footwork, and long strikes to fight at the edge of range.',
     aiBias: { pressure: -0.1, counter: 0.1, distance: 0.16, lateral: 0.22, pocket: -0.12, kicking: 0.1, clinch: -0.1 },
+  },
+  'jkd-intercepting': {
+    key: 'jkd-intercepting',
+    label: 'Jeet Kune Do – Intercepting Movement',
+    description: 'Nopea ja taloudellinen liikkumistyyli, jossa ottelija hallitsee etäisyyttä, hakee sopivia kulmia ja pyrkii katkaisemaan vastustajan hyökkäykset ennen niiden toteutumista.',
+    aiBias: { pressure: 0.02, counter: 0.22, distance: 0.14, lateral: 0.18, pocket: -0.04, kicking: 0.06, clinch: -0.04 },
   },
 };
 
@@ -290,6 +297,16 @@ export function deriveSubAttributes(input: SubAttributeDerivationInput, seedOver
     addBias('takedownDefense', 1);
     addBias('clinchControl', 1);
     addBias('timing', 1);
+  } else if (bg === 'jkd') {
+    // Modest, balanced JKD leanings (never overpowering): timing, speed, accuracy, footwork, reaction, fight IQ.
+    addBias('timing', 2.5);
+    addBias('speed', 2);
+    addBias('accuracy', 2);
+    addBias('footwork', 2);
+    addBias('reaction', 2);
+    addBias('fightIq', 1.5);
+    addBias('topControl', -2);
+    addBias('bottomGame', -1.5);
   }
 
   // Tendency nudges keep sub-attributes faithful to how the fighter actually fights.
@@ -346,6 +363,7 @@ export function deriveMovementStyle(input: SubAttributeDerivationInput): Movemen
   const style = input.preferredStyle ?? null;
 
   if (stance === 'switch') return 'stance-switcher';
+  if (bg === 'jkd') return 'jkd-intercepting';
   if (style === 'technical-counter' || counter >= 0.68) return 'counter-striker';
   if (bg === 'karate' || bg === 'taekwondo' || (range >= 0.66 && kicking >= 0.6)) return 'mobile-outfighter';
   if (style === 'pressure-knockout' || (pressure >= 0.68 && pocket >= 0.62)) return 'forward-pressure';
@@ -462,6 +480,7 @@ function inferStyleKeyForWeights(input: SubAttributeDerivationInput): FightingSt
   if (input.preferredStyle && STYLE_OVR_WEIGHTS[input.preferredStyle]) return input.preferredStyle;
   const bg = input.fightingBackground;
   if (bg === 'boxing') return 'boxer';
+  if (bg === 'jkd') return 'technical-counter';
   if (bg === 'kickboxing' || bg === 'dutch-kickboxing' || bg === 'karate' || bg === 'taekwondo') return 'kickboxer';
   if (bg === 'muay-thai') return 'muay-thai';
   if (bg === 'wrestling' || bg === 'freestyle-wrestling' || bg === 'greco-roman-wrestling' || bg === 'catch-wrestling' || bg === 'sambo' || bg === 'combat-sambo' || bg === 'judo') return 'elite-wrestler';

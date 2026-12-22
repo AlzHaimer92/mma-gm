@@ -13,6 +13,7 @@ import type { PersonalCoachSpecialty } from '../world/personal-coach';
  */
 
 export const NICK_DIAZ_ACADEMY_ID: GymId = 'gym-nick-diaz-academy';
+export const DRAGONS_WAY_ACADEMY_ID: GymId = 'gym-dragons-way-academy';
 
 export interface GymLocationOverride {
   match: RegExp;
@@ -104,6 +105,7 @@ export const FLAGSHIP_GYM_OVERRIDES: GymLocationOverride[] = [
   { match: /^mma masters/i, city: 'Miami', country: 'United States', countryCode: 'US' },
   { match: /^team ferreira bjj/i, city: 'Pharr', country: 'United States', countryCode: 'US' },
   { match: /^nick diaz academy/i, city: 'Stockton', country: 'United States', countryCode: 'US', specializations: ['submissions', 'striking'] },
+  { match: /^dragon's way martial arts academy/i, city: 'Hong Kong', country: 'China', countryCode: 'CN', specializations: ['striking', 'cardio'] },
   { match: /^helsinki|gb gym/i, city: 'Helsinki', country: 'Finland', countryCode: 'FI' },
   { match: /^tampere|sigma jiu/i, city: 'Tampere', country: 'Finland', countryCode: 'FI' },
   { match: /^finnfighters|turku/i, city: 'Turku', country: 'Finland', countryCode: 'FI' },
@@ -289,6 +291,59 @@ export function ensureGymLocationsAndNickDiazAcademy(save: SaveGame): void {
       recentResults: { wins: 0, losses: 0 },
     };
     save.gyms[NICK_DIAZ_ACADEMY_ID] = academy;
+  }
+
+  // Ensure Dragon's Way Martial Arts Academy (Hong Kong, China) exists once with its JKD Head Coach (OVR 95).
+  if (!save.gyms[DRAGONS_WAY_ACADEMY_ID]) {
+    const jkdHeadId = 'staff-dragons-way-head-coach';
+    const jkdHead: GymStaff = {
+      id: jkdHeadId,
+      name: 'Sifu Raymond Cheung',
+      role: 'head-coach',
+      quality: 95,
+      develops: 'striking',
+      salary: 185000,
+      loyalty: 96,
+      hiredOn: save.date,
+      reputation: 95,
+    };
+    if (!save.staff[jkdHead.id]) save.staff[jkdHead.id] = jkdHead;
+
+    const dragonsWay: Gym = {
+      id: DRAGONS_WAY_ACADEMY_ID,
+      name: "Dragon's Way Martial Arts Academy",
+      country: 'China',
+      countryCode: 'CN',
+      city: 'Hong Kong',
+      reputation: 90,
+      facilities: 88,
+      capacity: 26,
+      staffIds: [jkdHeadId],
+      fighterIds: [],
+      trainingPartners: {
+        striking: 94,
+        grappling: 80,
+        wrestling: 76,
+        submissions: 78,
+        cardio: 90,
+        durability: 84,
+      },
+      balance: 480000,
+      monthlyCosts: 42000,
+      revenueSharePct: 9,
+      culture: 92,
+      safety: 82,
+      hardSparringTendency: 52,
+      specializations: ['striking', 'cardio'],
+      championsProduced: 0,
+      rankedProduced: 3,
+      founded: '2012-01-01',
+      isPlayerControlled: false,
+      isReal: true,
+      note: 'Hong Kong specialist academy devoted to Jeet Kune Do: intercepting timing, economical footwork, hand trapping, and adaptable MMA integration. Head Coach: Sifu Raymond Cheung (JKD, OVR 95).',
+      recentResults: { wins: 0, losses: 0 },
+    };
+    save.gyms[DRAGONS_WAY_ACADEMY_ID] = dragonsWay;
   }
 }
 
@@ -523,5 +578,17 @@ export const REAL_HIREABLE_COACHES: RealPersonalCoachSeed[] = [
     homeCountry: 'New Zealand',
     affiliatedGymMatch: /city kickboxing/i,
     summary: 'Modern feint-heavy kickboxing coach designing intelligent range traps, calf kicks, and disciplined counter game plans.',
+  },
+  {
+    id: 'pcoach-daniel-leung-jkd',
+    name: 'Sifu Daniel Leung',
+    specialty: 'jkd',
+    level: 82,
+    experienceYears: 16,
+    monthlyFee: 6800,
+    homeCity: 'Hong Kong',
+    homeCountry: 'China',
+    affiliatedGymMatch: /dragon's way/i,
+    summary: 'Jeet Kune Do specialist coaching intercepting timing, straight lead mechanics, trapping entries, and economical footwork for MMA.',
   },
 ];

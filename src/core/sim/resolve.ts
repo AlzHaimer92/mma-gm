@@ -253,8 +253,41 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   const atk = atkStrike * (1 - share) + atkGround * share;
   const def = (defStrike * (1 - share) + defGround * share) * C.striking.defenseWeight;
   const sigStrike = signatureBonusForAction(attacker.fighter.signatureTechniques, name, stateBefore);
+
+  // Bruce Lee / JKD signature kicks: modest, skill-scaled situational bonus (never automatic or overpowered).
+  const isLeadingSideKick =
+    name === 'leading-side-kick' ||
+    name === 'straight-lead-leading-side-kick' ||
+    name === 'leading-side-kick-cross' ||
+    name === 'straight-lead-hook-leading-side-kick';
+  const isJeetTek =
+    name === 'jeet-tek' ||
+    name === 'stop-kick-intercepting-cross' ||
+    name === 'jeet-tek-lead-cross' ||
+    name === 'stop-kick-side-step-hook';
+  const oppPressuring =
+    defender.aggression > 0.68 ||
+    defender.movementStyle === 'forward-pressure' ||
+    defender.movementStyle === 'stationary-pressure' ||
+    defender.plan.pressure > 0.6;
+  let jkdBonus = 0;
+  if (isLeadingSideKick) {
+    const jkdSkill = attacker.sub
+      ? (attacker.sub.speed + attacker.sub.timing + attacker.sub.accuracy + attacker.sub.footwork) / 4
+      : attacker.base.striking;
+    jkdBonus = clamp(((jkdSkill - 55) / 45) * 4, -1, 4.5) + (attacker.fighter.fightingBackground === 'jkd' ? 2.5 : 0);
+  } else if (isJeetTek) {
+    const jtSkill = attacker.sub
+      ? (attacker.sub.speed + attacker.sub.timing + attacker.sub.reaction) / 3
+      : attacker.base.striking;
+    jkdBonus =
+      clamp(((jtSkill - 55) / 45) * 4, -1, 4.5) +
+      (attacker.fighter.fightingBackground === 'jkd' ? 2.2 : 0) +
+      (oppPressuring ? 2.8 : 0);
+  }
+
   const landChance = clamp(
-    sigmoid((atk - def) / C.actionSpread) * C.striking.landScale * (sigStrike ? sigStrike.multiplier : 1),
+    sigmoid((atk + jkdBonus - def) / C.actionSpread) * C.striking.landScale * (sigStrike ? sigStrike.multiplier : 1),
     0.03,
     0.93
   );
@@ -287,6 +320,9 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     }
   }
 
+  if (isLeadingSideKick) tags.push('leading-side-kick');
+  if (isJeetTek) tags.push('jeet-tek', 'stop-kick');
+
   if (isBurstStrike && attacker.fighter.build === 'explosive' && result === 'clean-land') {
     tags.push('explosive-burst');
   }
@@ -298,9 +334,21 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   const scored = result === 'clean-land' || result === 'partial-land';
   const significant = zone === 'distance' || power >= 0.35;
   recordStrike(attacker, scored, significant, prof.strikeCount, target, zone);
-  if (isCombination(name) && scored) bump(attacker, 'combinations');
-  if (isCombination(name) && (result === 'blocked' || result === 'slipped')) {
-    tags.push('combo-interrupted');
+  attacker.lastStrikeThrown = name;
+  if (isCombination(name)) {
+    if (result === 'clean-land') {
+      bump(attacker, 'combinations');
+      tags.push('combo-clean');
+    } else if (result === 'partial-land') {
+      bump(attacker, 'combinations');
+      tags.push('combo-partial');
+      if (prof.strikeCount >= 2) {
+        const landedCount = Math.max(1, Math.min(prof.strikeCount - 1, Math.floor(prof.strikeCount * 0.6)));
+        tags.push(`combo-landed:${landedCount}/${prof.strikeCount}`);
+      }
+    } else if (result === 'blocked' || result === 'slipped') {
+      tags.push('combo-interrupted');
+    }
   }
   if (
     isCombination(name) &&
@@ -322,8 +370,33 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
 
   if (connects && quality > 0) {
     damage = computeDamage(ctx, attacker, defender, name, target, power, quality);
+    if (isLeadingSideKick && scored && target === 'body') {
+      damage.body *= 1.18;
+    }
     addDamage(defender.damage, damage);
     if (damage.cut > 0) tags.push('cut');
+  }
+
+  // Leading Side Kick pushes advancing opponents outward and disrupts posture on real contact.
+  if (isLeadingSideKick && scored && st.position.zone === 'standing') {
+    tags.push('disrupt');
+    defender.damage.balance += result === 'clean-land' ? 7 : 3;
+    if (st.position.range === 'pocket') st.position.range = 'boxing';
+    else if (st.position.range === 'boxing') st.position.range = 'kick';
+    else if (st.position.range === 'kick') st.position.range = 'long';
+    if (result === 'clean-land' && ctx.rng.chance(0.34)) {
+      defender.stunSecondsRemaining = Math.max(defender.stunSecondsRemaining, 1.8);
+    }
+  }
+
+  // Jeet Tek (Stop Kick) halts forward pressure and opens a brief intercepting window.
+  if (isJeetTek && scored && st.position.zone === 'standing') {
+    if (oppPressuring) tags.push('intercept');
+    defender.damage.balance += result === 'clean-land' ? 6 : 3;
+    attacker.unansweredAgainst = 0;
+    if (oppPressuring && result === 'clean-land') {
+      defender.stunSecondsRemaining = Math.max(defender.stunSecondsRemaining, 1.4);
+    }
   }
 
   if (result === 'clean-land') {

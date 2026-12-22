@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { CORNER_INSTRUCTION_KEYS, CORNER_INSTRUCTION_META, type CornerInstructionKey } from '@core/sim/corner-and-gestures';
 import { DIVISION_BY_ID } from '@core/config/divisions';
 import { ageOn, formatClock, formatDate, formatHeight, formatMoney } from '@core/types/common';
 import { isChampionshipBout, isFinish, METHOD_LABEL, type Bout, type FightResult, type RoundStatLine } from '@core/types/fight';
@@ -133,6 +134,9 @@ export function FightPage() {
   const [announceStep, setAnnounceStep] = useState(0);
   const setFightPlayback = useGame((s) => s.setFightPlayback);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const fullCardMode = searchParams.get('card') === '1';
+  const [cornerCall, setCornerCall] = useState<Record<number, CornerInstructionKey>>({});
   // Where the page scrolls once the fight starts: the commentary for a replay, the result for an
   // instant reveal. Nothing moved before, so the player was left looking at the hype timeline.
   const scrollTarget = useRef<'playback' | 'result' | null>(null);
@@ -450,6 +454,36 @@ export function FightPage() {
       </div>
 
       {event && (() => {
+        if (fullCardMode) {
+          const orderedCard = event.boutIds
+            .map((id) => save.bouts[id])
+            .filter((x): x is Bout => Boolean(x) && x.status !== 'canceled')
+            .sort((x, y) => x.boutOrder - y.boutOrder);
+          const idx = orderedCard.findIndex((x) => x.id === bout.id);
+          const nextBout = idx >= 0 && idx < orderedCard.length - 1 ? orderedCard[idx + 1] : null;
+          const prevBout = idx > 0 ? orderedCard[idx - 1] : null;
+          return (
+            <Panel title={`Full card broadcast · Bout ${idx + 1} of ${orderedCard.length} (${bout.cardSegment.replace('-', ' ')})`}>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                {prevBout && (
+                  <Link className="btn small" to={`/fight/${prevBout.id}?card=1`}>
+                    Previous: {save.fighters[prevBout.fighterAId]?.lastName} vs {save.fighters[prevBout.fighterBId]?.lastName}
+                  </Link>
+                )}
+                <Link className="btn small" to={`/event/${event.id}`}>
+                  Full card overview
+                </Link>
+                {nextBout ? (
+                  <Link className="btn small primary" to={`/fight/${nextBout.id}?card=1`} style={{ marginLeft: 'auto' }}>
+                    Next bout: {save.fighters[nextBout.fighterAId]?.lastName} vs {save.fighters[nextBout.fighterBId]?.lastName} ({nextBout.isMainEvent ? 'Main Event' : nextBout.isCoMain ? 'Co-Main' : nextBout.cardSegment})
+                  </Link>
+                ) : (
+                  <span className="tag good" style={{ marginLeft: 'auto' }}>Main Event</span>
+                )}
+              </div>
+            </Panel>
+          );
+        }
         const siblingBouts = event.boutIds
           .map((id) => save.bouts[id])
           .filter(
@@ -515,6 +549,11 @@ export function FightPage() {
                   <div className="small">
                     <p><strong>Tone:</strong> {savedRecord.tone}</p>
                     <p className="dim">"{savedRecord.quote}"</p>
+                    {savedRecord.opponentResponse && (
+                      <p className="small" style={{ marginTop: 6 }}>
+                        <strong>Opponent response:</strong> {savedRecord.opponentResponse}
+                      </p>
+                    )}
                     <p className="faint">
                       Fans {savedRecord.fanDelta >= 0 ? '+' : ''}{savedRecord.fanDelta} · Fame {savedRecord.fameDelta >= 0 ? '+' : ''}{savedRecord.fameDelta}
                       {savedRecord.rivalryDelta !== 0 ? ` · Rivalry ${savedRecord.rivalryDelta >= 0 ? '+' : ''}${savedRecord.rivalryDelta}` : ''}
@@ -562,6 +601,35 @@ export function FightPage() {
               intermissionMs={intermissionFor(speedMs)}
               onContinue={continueRound}
             />
+            {isPlayerBout && (
+              <Panel title={`Corner tactical advice for Round ${currentRound + 1}`}>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  {CORNER_INSTRUCTION_KEYS.map((key) => {
+                    const meta = CORNER_INSTRUCTION_META[key];
+                    const selected = cornerCall[currentRound] === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`small${selected ? ' primary' : ''}`}
+                        title={meta.description}
+                        onClick={() => {
+                          setCornerCall((prev) => ({ ...prev, [currentRound]: key }));
+                          useGame.getState().showToast(`Corner calls: ${meta.label} (${meta.cue}).`, 'good');
+                        }}
+                      >
+                        {meta.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {cornerCall[currentRound] && (
+                  <p className="small dim mt">
+                    Selected instruction: <strong>{CORNER_INSTRUCTION_META[cornerCall[currentRound]].label}</strong> ({CORNER_INSTRUCTION_META[cornerCall[currentRound]].description})
+                  </p>
+                )}
+              </Panel>
+            )}
             </div>
           )}
 

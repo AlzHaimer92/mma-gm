@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { RATING_LONG_LABEL } from '@core/types/fighter';
 import { daysBetween, formatMoney } from '@core/types/common';
-import { gymLocation, STAFF_ROLE_LABEL, switchGym, GYM_MOVE_REPUTATION_MARGIN, GYM_MOVE_UNHAPPY_BELOW, GYM_MOVE_COLD_COACH_BELOW } from '@core/world/gyms';
+import { gymDisciplineRatings, gymLocation, gymSpecializationBonus, STAFF_ROLE_LABEL, switchGym, GYM_MOVE_REPUTATION_MARGIN, GYM_MOVE_UNHAPPY_BELOW, GYM_MOVE_COLD_COACH_BELOW } from '@core/world/gyms';
 import { availablePersonalCoaches, COACH_SPECIALTY_LABEL, firePersonalCoach, hirePersonalCoach } from '@core/world/personal-coach';
 import { estimateRatings } from '@core/world/scouting';
 import { useGame } from '../store';
@@ -282,6 +282,55 @@ export function GymPage() {
           </table>
         </Panel>
       </div>
+
+      {(() => {
+        const disc = gymDisciplineRatings(save, gym);
+        const rows: [string, number][] = [
+          ['Wrestling', disc.wrestling],
+          ['BJJ / Grappling', disc.bjj],
+          ['Boxing', disc.boxing],
+          ['Kickboxing', disc.kickboxing],
+          ['Muay Thai', disc.muayThai],
+          ['MMA', disc.mma],
+          ['Strength & Conditioning', disc.sc],
+          ['Jeet Kune Do (JKD)', disc.jkd],
+        ];
+        const boosted = (Object.keys(gym.trainingPartners) as (keyof typeof gym.trainingPartners)[])
+          .map((k) => ({ key: k, bonus: gymSpecializationBonus(save, gym, k) }))
+          .sort((a, b) => b.bonus - a.bonus);
+        const estimatedWeeklyFee = Math.round(600 + gym.reputation * 18 + gym.facilities * 10);
+        return (
+          <div className="grid c2">
+            <Panel title="Discipline ratings">
+              <table>
+                <tbody>
+                  {rows.map(([label, val]) => (
+                    <tr key={label}>
+                      <td>{label}</td>
+                      <td style={{ width: 120 }}><Bar value={val} /></td>
+                      <td className="num"><Rating value={val} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Panel>
+            <Panel title="Expected training benefits">
+              <KeyValues
+                rows={[
+                  ['Best development areas', boosted.slice(0, 3).map((x) => `${RATING_LONG_LABEL[x.key]} (${x.bonus >= 1 ? '+' : ''}${Math.round((x.bonus - 1) * 100)}%)`).join(', ')],
+                  ['Estimated camp cost / wk', formatMoney(estimatedWeeklyFee)],
+                  ['Revenue share', `${gym.revenueSharePct}%`],
+                  ['Coach roster size', `${staff.length} coach${staff.length === 1 ? '' : 'es'}`],
+                  ['Top coach rating', staff.length > 0 ? Math.max(...staff.map((c) => c.quality)) : 'N/A'],
+                ]}
+              />
+              <p className="small dim mt">
+                Training here weights weekly skill gains toward the gym&apos;s strongest disciplines and specialist coaches, while still allowing balanced growth across every layer.
+              </p>
+            </Panel>
+          </div>
+        );
+      })()}
 
       <Panel title="Fighters" flush>
         <DataTable

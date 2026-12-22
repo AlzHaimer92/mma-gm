@@ -5,7 +5,7 @@ import { contractedWeight, DIVISIONS, DIVISION_BY_ID } from '../config/divisions
 import { clamp, hashString, Rng } from '../rng';
 import { addDays, ageOn, daysBetween, dayOfWeek, joinSentence, type BoutId, type EventId, type FighterId, type IsoDate } from '../types/common';
 import { isChampionshipBout, isFinish, type Bout, type FightResult } from '../types/fight';
-import { ovrRaw } from '../types/fighter';
+import { ovrDisplayed, ovrRaw } from '../types/fighter';
 import type { Fighter } from '../types/fighter';
 import type { FightCardEvent, EventTier } from '../types/world';
 import type { SaveGame } from '../types/save';
@@ -1153,15 +1153,33 @@ export function orderCard(save: SaveGame, event: FightCardEvent): void {
   const allScheduled = event.boutIds
     .map((id) => save.bouts[id])
     .filter((b): b is Bout => Boolean(b) && b.status === 'scheduled');
+  const cardScore = (b: Bout): number => {
+    const a = save.fighters[b.fighterAId];
+    const bb = save.fighters[b.fighterBId];
+    if (!a || !bb) return 0;
+    const ufcFightsA = (a.ufcRecord?.wins ?? 0) + (a.ufcRecord?.losses ?? 0) + (a.ufcRecord?.draws ?? 0);
+    const ufcFightsB = (bb.ufcRecord?.wins ?? 0) + (bb.ufcRecord?.losses ?? 0) + (bb.ufcRecord?.draws ?? 0);
+    const ovrA = ovrDisplayed(a.ratings);
+    const ovrB = ovrDisplayed(bb.ratings);
+    const fameA = a.fame?.recognition ?? 0;
+    const fameB = bb.fame?.recognition ?? 0;
+    const newcomerA = ufcFightsA <= 1 && fameA < 65 && ovrA < 84 ? -55 : 0;
+    const newcomerB = ufcFightsB <= 1 && fameB < 65 && ovrB < 84 ? -55 : 0;
+    const finishes = a.methods.koWins + a.methods.subWins + bb.methods.koWins + bb.methods.subWins;
+    return (
+      (b.isTitleFight ? 1000 : b.isInterimTitleFight ? 900 : 0) +
+      (a.popularity + bb.popularity) +
+      (fameA + fameB) * 0.7 +
+      (ovrA + ovrB) * 0.6 +
+      finishes * 1.4 +
+      (16 - Math.min(16, a.ranking ?? 16)) * 3.5 +
+      (16 - Math.min(16, bb.ranking ?? 16)) * 3.5 +
+      newcomerA +
+      newcomerB
+    );
+  };
   const ranked = allScheduled
-    .map((b) => ({
-      b,
-      weight:
-        (b.isTitleFight ? 1000 : b.isInterimTitleFight ? 900 : 0) +
-        (save.fighters[b.fighterAId].popularity + save.fighters[b.fighterBId].popularity) +
-        (16 - Math.min(16, save.fighters[b.fighterAId].ranking ?? 16)) * 3 +
-        (16 - Math.min(16, save.fighters[b.fighterBId].ranking ?? 16)) * 3,
-    }))
+    .map((b) => ({ b, weight: cardScore(b) }))
     .sort((x, y) => y.weight - x.weight)
     .map((x) => x.b);
 
@@ -1170,6 +1188,22 @@ export function orderCard(save: SaveGame, event: FightCardEvent): void {
     b.isCoMain = i === 1;
     b.cardSegment = i < size.main ? 'main' : i < size.main + size.prelim ? 'prelim' : 'early-prelim';
     b.boutOrder = ranked.length - i;
+    // Rotate Red/Blue corners realistically for non-title bouts (champions always defend from red).
+    const a = save.fighters[b.fighterAId];
+    const bb = save.fighters[b.fighterBId];
+    if (a && bb && !isChampionshipBout(b)) {
+      const rankScoreA = a.ranking !== null ? 20 - a.ranking : 0;
+      const rankScoreB = bb.ranking !== null ? 20 - bb.ranking : 0;
+      const diff = (rankScoreB + (bb.fame?.recognition ?? 0) * 0.25) - (rankScoreA + (a.fame?.recognition ?? 0) * 0.25);
+      if (diff > 6 || (Math.abs(diff) <= 6 && i % 2 === 1 && ((b.id.length + i) % 2 === 1))) {
+        const tmpId = b.fighterAId;
+        b.fighterAId = b.fighterBId;
+        b.fighterBId = tmpId;
+        const tmpPurse = b.purseA;
+        b.purseA = b.purseB;
+        b.purseB = tmpPurse;
+      }
+    }
     // Any championship bout is five rounds wherever it sits on the card, and so is a main
     // event that is not for a belt. A round count agreed in negotiation is also kept: resetting
     // it here is how a player who was told their five round request was approved fought three.

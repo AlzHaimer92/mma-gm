@@ -510,13 +510,20 @@ export interface PopularityChange {
 
 /**
  * Popularity is tracked separately from skill and moves on what an audience notices:
- * finishes, championships, main events, streaks and how entertaining the fight was.
+ * finishes, championships, main events, streaks, rivalries, upsets, personality and entertainment value.
  */
 export function popularityFromResult(
   fighter: Fighter,
   result: FightResult,
   _save: SaveGame,
-  opts: { isMainEvent: boolean; eventRegion: string; homeRegion: string | null }
+  opts: {
+    isMainEvent: boolean;
+    eventRegion: string;
+    homeRegion: string | null;
+    opponent?: Fighter | null;
+    isRivalry?: boolean;
+    isUpset?: boolean;
+  }
 ): PopularityChange {
   const won = result.winnerId === fighter.id;
   const reasons: string[] = [];
@@ -537,6 +544,14 @@ export function popularityFromResult(
       delta += 1.6;
       reasons.push('win streak');
     }
+    if (opts.opponent && opts.opponent.popularity >= 55) {
+      delta += clamp((opts.opponent.popularity - 45) * 0.06, 0.5, 3.2);
+      reasons.push('beat a popular opponent');
+    }
+    if (opts.isUpset) {
+      delta += 3.2;
+      reasons.push('upset win');
+    }
   } else if (result.winnerId === null) {
     delta += 0.4;
   } else {
@@ -548,6 +563,10 @@ export function popularityFromResult(
     }
   }
 
+  if (opts.isRivalry) {
+    delta += won ? 2.4 : 0.9;
+    reasons.push('rivalry bout');
+  }
   if (opts.isMainEvent) {
     delta += 1.5;
     reasons.push('main event exposure');
@@ -564,6 +583,15 @@ export function popularityFromResult(
     reasons.push('fight of the night');
   }
 
+  // Personality / showmanship shapes how strongly fans latch onto a winning or exciting performance.
+  if (delta > 0 && fighter.personality) {
+    const p = fighter.personality;
+    const showmanTraits = p.traits.includes('showman') || p.traits.includes('charismatic') || p.traits.includes('funny') || p.traits.includes('controversial');
+    const charismaScale = clamp(0.86 + ((p.charisma + p.mediaComfort) / 200) * 0.34 + (showmanTraits ? 0.1 : 0), 0.85, 1.32);
+    delta *= charismaScale;
+    if (charismaScale >= 1.14) reasons.push('star appeal');
+  }
+
   // Diminishing returns as popularity climbs.
   const scale = 1 - (fighter.popularity / 100) * 0.55;
   delta *= delta > 0 ? scale : 1;
@@ -576,19 +604,124 @@ export function popularityFromResult(
 }
 
 export function applyPopularity(fighter: Fighter, change: PopularityChange): void {
+  const before = fighter.popularity;
+  if (typeof fighter.popularityStartOfYear !== 'number') {
+    fighter.popularityStartOfYear = before;
+  }
   fighter.popularity = clamp(fighter.popularity + change.delta, 1, 100);
+  fighter.popularityPeak = Math.max(fighter.popularityPeak ?? before, fighter.popularity);
+  fighter.popularityDelta12m = Math.round((fighter.popularity - fighter.popularityStartOfYear) * 10) / 10;
   for (const [region, v] of Object.entries(change.regional)) {
     fighter.regionalPopularity[region] = clamp((fighter.regionalPopularity[region] ?? fighter.popularity) + v, 1, 100);
   }
 }
 
-/** Weekly popularity drift toward a resting level set by standing and activity. */
+/** Records a permanent annual popularity snapshot and rolls the baseline for the next year. */
+export function recordAnnualPopularitySnapshot(fighter: Fighter, year: number): void {
+  const value = Math.round(fighter.popularity * 10) / 10;
+  const start = typeof fighter.popularityStartOfYear === 'number' ? fighter.popularityStartOfYear : value;
+  fighter.popularityDelta12m = Math.round((value - start) * 10) / 10;
+  fighter.popularityPeak = Math.max(fighter.popularityPeak ?? value, value);
+  const hist = fighter.popularityHistory ? [...fighter.popularityHistory] : [];
+  const idx = hist.findIndex((h) => h.year === year);
+  if (idx >= 0) hist[idx] = { year, value };
+  else hist.push({ year, value });
+  hist.sort((a, b) => a.year - b.year);
+  while (hist.length > 12) hist.shift();
+  fighter.popularityHistory = hist;
+  fighter.popularityStartOfYear = value;
+  fighter.popularityStartYear = year + 1;
+}
+
+/** Weekly popularity drift toward a resting level set by standing, legacy and activity. */
 export function decayPopularity(fighter: Fighter, save: SaveGame): void {
   const table = save.rankings[fighter.divisionId];
-  const restingLevel = table.championId === fighter.id ? 78 : fighter.ranking !== null ? clamp(58 - fighter.ranking * 1.8, 12, 58) : 10;
+  const standingFloor = table?.championId === fighter.id ? 78 : fighter.ranking !== null ? clamp(58 - fighter.ranking * 1.8, 12, 58) : 10;
+  // Former champions, award winners and faded stars keep a lingering legacy cushion after athletic decline.
+  const legacyFloor = clamp(
+    fighter.titleReigns * 12 +
+      Math.min(fighter.awards.length, 6) * 4 +
+      ((fighter.popularityPeak ?? fighter.popularity) >= 65 ? (fighter.popularityPeak ?? fighter.popularity) * 0.48 : 0) +
+      (fighter.peakOvr >= 82 ? 12 : fighter.peakOvr >= 76 ? 6 : 0),
+    0,
+    68
+  );
+  const restingLevel = Math.max(standingFloor, legacyFloor * (fighter.retired ? 0.85 : 1));
   const inactiveDays = fighter.lastFightDate ? daysBetween(fighter.lastFightDate, save.date) : 400;
-  const pull = inactiveDays > 240 ? 0.09 : 0.03;
+  const pull = inactiveDays > 240 ? 0.075 : 0.028;
   fighter.popularity = clamp(fighter.popularity + (restingLevel - fighter.popularity) * pull, 1, 100);
+  fighter.popularityPeak = Math.max(fighter.popularityPeak ?? fighter.popularity, fighter.popularity);
+  if (typeof fighter.popularityStartOfYear !== 'number') {
+    fighter.popularityStartOfYear = fighter.popularity;
+  }
+  fighter.popularityDelta12m = Math.round((fighter.popularity - fighter.popularityStartOfYear) * 10) / 10;
+}
+
+export interface FanFavoriteRow {
+  fighterId: string;
+  name: string;
+  organizationId: string;
+  organizationName: string;
+  divisionId: string;
+  ovr: number;
+  popularity: number;
+  delta12m: number;
+  peak: number;
+  awardsCount: number;
+  ranking: number | null;
+  isChampion: boolean;
+}
+
+/**
+ * Computes fan favorites across the entire world, filtered by organization or division,
+ * sorted either by current popularity or fastest 12-month growth.
+ */
+export function fanFavorites(
+  save: SaveGame,
+  opts: {
+    organizationId?: string | 'all';
+    divisionId?: string | 'all';
+    sortBy?: 'popularity' | 'growth';
+    includeRetired?: boolean;
+    limit?: number;
+  } = {}
+): FanFavoriteRow[] {
+  const orgFilter = opts.organizationId ?? 'all';
+  const divFilter = opts.divisionId ?? 'all';
+  const sortBy = opts.sortBy ?? 'popularity';
+  const limit = opts.limit ?? 50;
+
+  const rows: FanFavoriteRow[] = [];
+  for (const f of Object.values(save.fighters)) {
+    if (!opts.includeRetired && f.retired) continue;
+    const rawCircuit = f.circuit ? f.circuit.replace(/:am$/, '') : null;
+    const organizationId = rawCircuit ?? 'ufc';
+    const organizationName = rawCircuit ? rawCircuit.toUpperCase() : 'UFC';
+    if (orgFilter !== 'all' && organizationId !== orgFilter) continue;
+    if (divFilter !== 'all' && f.divisionId !== divFilter) continue;
+    const vals = Object.values(f.ratings);
+    const ovr = Math.round(vals.reduce((s, v) => s + v, 0) / Math.max(1, vals.length));
+    rows.push({
+      fighterId: f.id,
+      name: f.name,
+      organizationId,
+      organizationName,
+      divisionId: f.divisionId,
+      ovr,
+      popularity: Math.round(f.popularity * 10) / 10,
+      delta12m: Math.round((f.popularityDelta12m ?? 0) * 10) / 10,
+      peak: Math.round((f.popularityPeak ?? f.popularity) * 10) / 10,
+      awardsCount: f.awards.length,
+      ranking: f.ranking,
+      isChampion: f.isChampion,
+    });
+  }
+  rows.sort((a, b) =>
+    sortBy === 'growth'
+      ? b.delta12m - a.delta12m || b.popularity - a.popularity
+      : b.popularity - a.popularity || b.delta12m - a.delta12m
+  );
+  return rows.slice(0, limit);
 }
 
 /**

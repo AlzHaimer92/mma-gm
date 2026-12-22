@@ -778,6 +778,7 @@ export function buildCoachWeeklyPlan(
     grappling: ['bjj', 'wrestling', 'clinch', 'bjj', 'defense', 'tactics', 'recovery'],
     submissions: ['bjj', 'defense', 'bjj', 'clinch', 'scrimmage', 'tactics', 'recovery'],
     cardio: ['conditioning', 'boxing', 'wrestling', 'conditioning', 'striking', 'tactics', 'recovery'],
+    jkd: ['striking', 'defense', 'tactics', 'conditioning', 'boxing', 'clinch', 'recovery'],
     'all-around': ['striking', 'wrestling', 'bjj', 'conditioning', 'scrimmage', 'defense', 'recovery'],
   };
 
@@ -1684,12 +1685,12 @@ export function evaluateDanaWhiteDecision(
   let note = '';
 
   if (opts.won) {
-    if (opts.finished && opts.excitementScore >= 60 && score >= 62) {
+    if (opts.finished && opts.excitementScore >= 62 && score >= 66) {
       contractEarned = true;
       status = 'signed';
       danaQuote = `"That's exactly what we look for on the Contender Series. Come over here, welcome to the ${PROMOTION_ABBREVIATION}."`;
       note = `Emphatic finish on DWCS earned ${fighter.name} a ${PROMOTION_NAME} contract.`;
-    } else if (score >= 72 && opts.excitementScore >= 74 && ovr >= 60) {
+    } else if (score >= 76 && opts.excitementScore >= 76 && ovr >= 62) {
       contractEarned = true;
       status = 'signed';
       danaQuote = `"You went in there, pushed the pace for three rounds, and didn't coast for a second. You're in."`;

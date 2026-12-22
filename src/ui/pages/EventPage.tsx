@@ -33,6 +33,14 @@ export function EventPage() {
         </span>
         <span className="tag">{event.tier.replace('-', ' ')}</span>
         {event.status === 'completed' && <span className="tag good">completed</span>}
+        {bouts.some((b) => b.status !== 'canceled') && (() => {
+          const firstBout = [...bouts].filter((b) => b.status !== 'canceled').sort((a, b) => a.boutOrder - b.boutOrder)[0];
+          return firstBout ? (
+            <Link className="btn small primary" to={`/fight/${firstBout.id}?card=1`} style={{ marginLeft: 'auto' }}>
+              Watch full card
+            </Link>
+          ) : null;
+        })()}
       </div>
 
       {(() => {
@@ -219,12 +227,12 @@ export function EventPage() {
                       <td className="num small bt-time">{result ? formatClock(result.endTimeSeconds) : ''}</td>
                       <td className="bt-act">
                         {result ? (
-                          <Link className="btn small" to={`/fight/${b.id}`}>
-                            View
+                          <Link className="btn small" to={`/fight/${b.id}?card=1`}>
+                            Watch
                           </Link>
-                        ) : playerInvolved && b.status !== 'canceled' ? (
-                          <Link className="btn small" to={`/fight/${b.id}`}>
-                            Preview
+                        ) : b.status !== 'canceled' ? (
+                          <Link className="btn small" to={`/fight/${b.id}?card=1`}>
+                            {playerInvolved ? 'Preview' : 'Card'}
                           </Link>
                         ) : null}
                       </td>

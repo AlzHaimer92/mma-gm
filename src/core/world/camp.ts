@@ -17,9 +17,11 @@ import {
 import { applyWear, rollTrainingInjury, trainingCapacityOf } from './health';
 import { planCoherence } from '../sim/plan';
 import { record } from './finance';
+import { isPlayerFighter } from './player-roster';
 import { noteCampStored } from './indexes';
 import { personalCoachModifiers } from './personal-coach';
 import { campPhaseFor } from './coach-recommendation';
+import { gymSpecializationBonus } from './gyms';
 
 /**
  * Training camps.
@@ -419,7 +421,7 @@ export function createCamp(save: SaveGame, fighter: Fighter, setup: CampSetup): 
   // The specialist and the early arrival are booked, so they are paid when the camp is set. They
   // used to be folded into the weekly charge, which a camp with no whole weeks never made, so a
   // short notice camp got its specialist for nothing, and a camp cut short underpaid for one.
-  if (save.player.fighterId === fighter.id && upfront > 0) {
+  if (isPlayerFighter(save, fighter.id) && upfront > 0) {
     record(save, fighter.id, 'out', 'camp-costs', upfront, 'Camp bookings: specialist and travel', setup.boutId ?? undefined);
   }
 
@@ -584,10 +586,12 @@ export function runCampWeek(save: SaveGame, camp: TrainingCamp, rng: Rng): CampW
   };
 
   const deltas = developWeek(fighter, save.date, input, rng);
+  const gymObj = camp.gymId ? save.gyms[camp.gymId] : undefined;
   const coachMods = personalCoachModifiers(fighter);
-  if (coachMods.developmentMult !== 1) {
-    for (const k of RATING_KEYS) {
-      if (deltas[k] && deltas[k]! > 0) deltas[k] = deltas[k]! * coachMods.developmentMult;
+  for (const k of RATING_KEYS) {
+    if (deltas[k] && deltas[k]! > 0) {
+      const specMult = gymSpecializationBonus(save, gymObj, k);
+      deltas[k] = deltas[k]! * coachMods.developmentMult * specMult;
     }
   }
   if (phase.sharpnessBonus > 0) {
@@ -716,9 +720,30 @@ export function runCampWeek(save: SaveGame, camp: TrainingCamp, rng: Rng): CampW
   // the camp was set (createCamp), so only the weekly part is spread here, and each week pays its
   // running share so the weeks add up to the quote exactly rather than to a rounded multiple.
   const weeklyPart = Math.max(0, camp.cost - (camp.upfrontCost ?? 0));
-  if (save.player.fighterId === fighter.id && camp.weeks > 0 && week <= camp.weeks && weeklyPart > 0) {
+  if (isPlayerFighter(save, fighter.id) && camp.weeks > 0 && week <= camp.weeks && weeklyPart > 0) {
     const due = Math.round((weeklyPart * week) / camp.weeks) - Math.round((weeklyPart * (week - 1)) / camp.weeks);
     if (due > 0) record(save, fighter.id, 'out', 'camp-costs', due, `Camp week ${week}`, camp.boutId ?? undefined);
+  }
+  // Apply optional career service boosts purchased with money.
+  const boosts = fighter.careerBoosts;
+  if (boosts) {
+    if ((boosts.privateLessonsLeft ?? 0) > 0) {
+      boosts.privateLessonsLeft = (boosts.privateLessonsLeft ?? 0) - 1;
+      for (const k of RATING_KEYS) {
+        if ((camp.focus[k] ?? 0) >= 0.14) {
+          deltas[k] = (deltas[k] ?? 0) + 0.08;
+        }
+      }
+    }
+    if (boosts.scBlockUntil && boosts.scBlockUntil >= save.date) {
+      deltas.cardio = (deltas.cardio ?? 0) + 0.14;
+      deltas.durability = (deltas.durability ?? 0) + 0.05;
+    }
+    if (boosts.sparringPrepUntil && boosts.sparringPrepUntil >= save.date) {
+      deltas.striking = (deltas.striking ?? 0) + 0.05;
+      deltas.wrestling = (deltas.wrestling ?? 0) + 0.05;
+      deltas.grappling = (deltas.grappling ?? 0) + 0.04;
+    }
   }
   fighter.ratings = applyDeltas(fighter.ratings, deltas);
   fighter.subAttributes = developSubAttributesWeek(
@@ -758,6 +783,10 @@ export function finalizeCamp(save: SaveGame, camp: TrainingCamp, rng: Rng): { sh
     clamp(lengthTerm, 0, 1.1) * intensityTerm * coachingTerm * (camp.overtrained ? 0.72 : 1) +
     goodWeeks * 0.05 -
     badWeeks * 0.08;
+  const fBoosts = fighter?.careerBoosts;
+  if (fBoosts?.scBlockUntil && fBoosts.scBlockUntil >= save.date) sharpness += 0.04;
+  if (fBoosts?.travelUpgradeUntil && fBoosts.travelUpgradeUntil >= save.date) sharpness += 0.04;
+  if (fBoosts?.sparringPrepUntil && fBoosts.sparringPrepUntil >= save.date) sharpness += 0.03;
   if (camp.campType === 'solo') sharpness *= 0.55;
   // Arriving early is worth something in proportion to how early. A single threshold at seven
   // days meant the four day option was byte identical to arriving on the standard schedule, so

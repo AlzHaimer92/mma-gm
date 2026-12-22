@@ -939,12 +939,44 @@ export function answerQuestion(save: SaveGame, sessionId: string, questionId: st
   const bout = save.bouts[session.boutId];
   const opponent = bout && me ? save.fighters[bout.fighterAId === me.id ? bout.fighterBId : bout.fighterAId] : null;
   const crowd = fillPronouns(rng.pick(CROWD_RESPONSE[answer.tone]), pronouns(opponent ?? me));
-  const opponentLine =
-    opponent && (answer.tone === 'aggressive' || answer.tone === 'controversial')
-      ? ` ${opponent.name} answers straight back.`
-      : opponent && answer.tone === 'respectful'
-        ? ` ${opponent.name} returns the courtesy.`
-        : '';
+  const opponentTraits = new Set(opponent?.personality?.traits ?? []);
+  const oppHot = opponent ? opponentTraits.has('hot-tempered') || opponentTraits.has('arrogant') || opponentTraits.has('showman') || (opponent.personality?.ego ?? 50) >= 70 : false;
+  const oppCalm = opponent ? opponentTraits.has('humble') || opponentTraits.has('respectful') || opponentTraits.has('calm') || (opponent.personality?.ego ?? 50) <= 40 : false;
+  let opponentLine = '';
+  if (opponent) {
+    if (answer.tone === 'aggressive' || answer.tone === 'controversial') {
+      if (oppHot) {
+        opponentLine = ` ${opponent.name} jumps on the mic: "Keep talking like that and find out what happens when the door locks."`;
+        const pair = save.relationships?.[[me!.id, opponent.id].sort().join('|')];
+        if (pair) {
+          pair.rivalry = Math.min(100, pair.rivalry + 6);
+          pair.publicHostility = Math.min(100, pair.publicHostility + 5);
+        }
+      } else if (oppCalm) {
+        opponentLine = ` ${opponent.name} smiles and shakes ${fillPronouns('{his}', pronouns(opponent))} head: "Talk does not win rounds. See you in the cage."`;
+      } else {
+        opponentLine = ` ${opponent.name} answers back: "If you want to make this personal, we can settle it fight night."`;
+      }
+    } else if (answer.tone === 'respectful') {
+      if (oppCalm) {
+        opponentLine = ` ${opponent.name} nods in agreement: "Much respect. Both teams did the work, let's give the fans a great fight."`;
+        const pair = save.relationships?.[[me!.id, opponent.id].sort().join('|')];
+        if (pair) {
+          pair.respect = Math.min(100, pair.respect + 4);
+        }
+      } else if (oppHot) {
+        opponentLine = ` ${opponent.name} smirks: "Save the compliments for after I take your spot."`;
+      } else {
+        opponentLine = ` ${opponent.name} returns the courtesy and keeps focus on the matchup.`;
+      }
+    } else if (answer.tone === 'funny' && oppHot) {
+      opponentLine = ` ${opponent.name} glares at the stage: "Laugh now. It will not be funny on Saturday."`;
+    } else if (answer.tone === 'technical') {
+      opponentLine = oppCalm
+        ? ` ${opponent.name} responds calmly: "Styles make fights. We prepared for every look you bring."`
+        : ` ${opponent.name} brushes it off: "Game plans fade once the first clean shot lands."`;
+    }
+  }
   question.reaction = `${crowd}${opponentLine}`;
 
   if (session.questions.every((q) => q.selectedKey)) {

@@ -13,7 +13,7 @@ import type { SaveGame } from '../types/save';
 import { autoCampFor, finalizeCamp, runCampWeek } from './camp';
 import { compactSave } from './compaction';
 import { liveCampOf, withLiveCampIndex } from './indexes';
-import { applyPopularity, assignEventBonuses, computeLeverage, createContractOffer, decayPopularity, generateContract, popularityFromResult, purseForBout } from './economy';
+import { applyPopularity, assignEventBonuses, computeLeverage, createContractOffer, decayPopularity, generateContract, popularityFromResult, purseForBout, recordAnnualPopularitySnapshot } from './economy';
 import {
   applyDeltas,
   developSubAttributesWeek,
@@ -29,8 +29,10 @@ import {
   GYM_DEBT_CHOICES,
   GYM_DEBT_REPUTATION_LOSS,
   GYM_RUNWAY_WARNING_MONTHS,
+  gymSpecializationBonus,
   moveFighterToGym,
   rollFighterAutonomy,
+  runGymCoachMarket,
   runGymMonth,
   updateHappiness,
 } from './gyms';
@@ -50,7 +52,7 @@ import {
 } from './health';
 import { applyReplacement, bookEvent, cancelBout, CHAMPION_TURNAROUND_DAYS, findReplacement, findTitleReplacement, isAvailable, openOfferFighterIds, orderCard, regionOfFighter, scheduleEvents, TITLE_REBOOK_NOTICE_DAYS, titleBoutRoom } from './matchmaking';
 import { inCampFighterIds } from './availability';
-import { applyFightPurse, applyPpvPoints, creditWeightForfeits, paySponsorsForFight, runFinanceWeek } from './finance';
+import { applyFightPurse, applyPpvPoints, creditWeightForfeits, financeStateFor, paySponsorsForFight, runFinanceWeek } from './finance';
 import { clearDopingState, clearExpiredSuspensions, runAntiDopingWeek } from './antidoping';
 import { recordSocialHistory } from './identity';
 import { bookBout, FIGHT_WEEK_DAYS, hasLiveBooking, releaseBooking } from './availability';
@@ -59,7 +61,7 @@ import { cutContext } from './weighin';
 import { closeFightWeek, ensureFightWeekTasks, pendingStages, pruneFightWeek, stageLabel, tasksForBout } from './fightweek';
 import { generateSocialItems, pruneSocial, socialRng } from './social';
 import { campLifeRng, generateCampLife, seedGymRelationships } from './camp-life';
-import { decayRelationships, openCallouts, pruneCallouts, recordFightBetween, resolveCallout } from './relationships';
+import { decayRelationships, ensureRelationship, getRelationship, openCallouts, pruneCallouts, recordFightBetween, resolveCallout } from './relationships';
 import { evolvePersonalityFromBout, personalityRivalryScale } from './personality-evolution';
 import { enforceAbsentChampions, maybeSuggestMove, raiseForcedMoveDecision, settleOneFightMoves } from './weightclass';
 import { assignOfficials, judgePersonasFor, recordOfficialOutcome, refereeTendencyFor } from './officials';
@@ -96,7 +98,7 @@ import { featureEnabled } from '../types/save';
 import { MATCHMAKING } from '../config/matchmaking';
 import { mainRosterFighters, popularityScaleFor } from './circuit';
 import { applyRegionalResult, promotionConfig, runAnnualProspectIntake, runRegionalWeek } from './regional';
-import { REGIONAL_LEVELS } from '../config/regional';
+import { FEATURED_PROMOTION_IDS, REGIONAL_LEVELS } from '../config/regional';
 import { applyBonusAward, record } from './finance';
 import { advancePersonalCoachMonth } from './personal-coach';
 import { generateContextualCareerMessage } from './inbox-conversations';
@@ -330,6 +332,35 @@ export function resolveBout(
   const prepB = prepareSide(save, bout, b, rng, isPlayerFighter(save, b.id) ? playerPlan : undefined);
   creditWeightForfeits(bout);
 
+  const rel = getRelationship(save, a.id, b.id);
+  const rivalryHeat = rel ? rel.rivalry : 0;
+  const relationshipScore = rel
+    ? clamp(Math.round((rel.respect - 50) + (rel.friendship - 25) * 0.8 - rel.publicHostility * 0.7 - rel.resentment * 0.6), -100, 100)
+    : 0;
+  const priorFights = rel ? rel.fights.length : 0;
+  const cornerMetrics = (f: Fighter): { quality: number; relationship: number } => {
+    const gym = f.gymId ? save.gyms[f.gymId] : undefined;
+    const headCoach = gym
+      ? gym.staffIds.map((id) => save.staff[id]).filter(Boolean).sort((x, y) => y.quality - x.quality)[0]
+      : undefined;
+    const pc = f.personalCoach;
+    const quality = pc && headCoach
+      ? Math.round(pc.level * 0.55 + headCoach.quality * 0.45)
+      : pc
+        ? pc.level
+        : headCoach
+          ? headCoach.quality
+          : 62;
+    const relationship = pc
+      ? clamp(Math.round(pc.synergy), 25, 100)
+      : gym
+        ? clamp(Math.round(gym.culture * 0.6 + (f.relationships?.coach ?? 55) * 0.4), 30, 95)
+        : 60;
+    return { quality, relationship };
+  };
+  const cornerA = cornerMetrics(a);
+  const cornerB = cornerMetrics(b);
+
   const opts: FightSimOptions = {
     boutId: bout.id,
     eventId: bout.eventId,
@@ -346,6 +377,13 @@ export function resolveBout(
     // Used by anonymous judges on a regional card or with persistent officials off.
     homeSide,
     refereeTendency: refereeTendencyFor(save, assignment) ?? undefined,
+    rivalryHeat,
+    relationshipScore,
+    priorFights,
+    coachQualityA: cornerA.quality,
+    coachQualityB: cornerB.quality,
+    coachRelationshipA: cornerA.relationship,
+    coachRelationshipB: cornerB.relationship,
     a: { fighter: a, gamePlan: prepA.gamePlan, sharpness: prepA.sharpness, tacticalFamiliarity: prepA.tacticalFamiliarity, cutQuality: prepA.cutQuality, campQuality: prepA.campQuality, shortNotice: prepA.shortNotice },
     b: { fighter: b, gamePlan: prepB.gamePlan, sharpness: prepB.sharpness, tacticalFamiliarity: prepB.tacticalFamiliarity, cutQuality: prepB.cutQuality, campQuality: prepB.campQuality, shortNotice: prepB.shortNotice },
   };
@@ -525,7 +563,7 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
     const earned = purse.show + (won ? purse.win : 0);
     fighter.careerEarnings += earned;
     fighter.lastPurse = earned;
-    if (save.player.fighterId === fighter.id) {
+    if (isPlayerFighter(save, fighter.id)) {
       const split = applyFightPurse(save, fighter, result.boutId, { show: purse.show, win: purse.win, bonuses: 0 }, won);
       paySponsorsForFight(save, fighter, result.boutId, won, fighter.isChampion);
       void split;
@@ -561,10 +599,21 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
 
     // Popularity, fame and reach. Attention and approval move separately.
     const eventRegion = VENUE_CITIES.find((v) => v.city === event?.city)?.region ?? 'north-america';
+    const wasRivalBout = (save.relationships?.[`${a.id}|${b.id}`]?.rivalry ?? save.relationships?.[`${b.id}|${a.id}`]?.rivalry ?? 0) >= 35;
+    const myRankBefore = fighter.id === a.id ? result.rankA : result.rankB;
+    const oppRankBefore = fighter.id === a.id ? result.rankB : result.rankA;
+    const isUpsetWin =
+      won &&
+      (((oppRankBefore !== undefined && oppRankBefore !== null) &&
+        ((myRankBefore === undefined || myRankBefore === null) ? 20 : myRankBefore) - oppRankBefore >= 4) ||
+        ovrDisplayed(opponent.ratings) - ovrDisplayed(fighter.ratings) >= 5);
     const change = popularityFromResult(fighter, result, save, {
       isMainEvent: bout.isMainEvent,
       eventRegion,
       homeRegion: regionOfFighter(fighter),
+      opponent,
+      isRivalry: wasRivalBout,
+      isUpset: isUpsetWin,
     });
     // A win on a local card is not noticed the way a main promotion win is.
     const scale = popularityScaleFor(save, bout);
@@ -578,7 +627,6 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
     fighter.publicLabels = derivePublicLabels(save, fighter);
 
     // Event-driven personality evolution (never random drift).
-    const wasRivalBout = (save.relationships?.[`${a.id}|${b.id}`]?.rivalry ?? save.relationships?.[`${b.id}|${a.id}`]?.rivalry ?? 0) >= 35;
     if (won) {
       evolvePersonalityFromBout(fighter, {
         date: result.date,
@@ -623,6 +671,29 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
       Math.round((result.method === 'decision-split' ? 26 : 16) * rivalScale),
       result.method === 'decision-split' ? 'a split decision neither man accepted' : 'a fight that demanded a second meeting'
     );
+  }
+
+  // Apply personality- and rivalry-driven gesture outcomes back to the persistent relationship.
+  if (result.gestures && result.gestures.length > 0) {
+    const pair = ensureRelationship(save, a.id, b.id);
+    for (const g of result.gestures) {
+      if (g.relationshipDelta > 0) {
+        pair.respect = clamp(pair.respect + g.relationshipDelta, 0, 100);
+        pair.friendship = clamp(pair.friendship + Math.round(g.relationshipDelta * 0.6), 0, 100);
+        pair.resentment = clamp(pair.resentment - Math.round(g.relationshipDelta * 0.5), 0, 100);
+      } else if (g.relationshipDelta < 0) {
+        const mag = Math.abs(g.relationshipDelta);
+        pair.respect = clamp(pair.respect - mag, 0, 100);
+        pair.publicHostility = clamp(pair.publicHostility + Math.round(mag * 0.9), 0, 100);
+        pair.resentment = clamp(pair.resentment + Math.round(mag * 0.8), 0, 100);
+      }
+      if (g.rivalryDelta !== 0) {
+        pair.rivalry = clamp(pair.rivalry + g.rivalryDelta, 0, 100);
+      }
+      pair.lastEventOn = result.date;
+      pair.history.push({ date: result.date, note: g.text, kind: g.relationshipDelta >= 0 ? 'compliment' : 'insult' });
+    }
+    if (pair.history.length > 24) pair.history = pair.history.slice(-24);
   }
 
   // The fight itself moves the relationship between the two fighters.
@@ -775,7 +846,7 @@ function payPpvPoints(save: SaveGame, results: FightResult[], buys: number | nul
       f.careerEarnings += points;
       f.lastPurse = (f.lastPurse ?? 0) + points;
       // The player's points pay commission, the gym's share and tax like the rest of the purse.
-      if (save.player.fighterId === fid) applyPpvPoints(save, f, r.boutId, points);
+      if (isPlayerFighter(save, fid)) applyPpvPoints(save, f, r.boutId, points);
     }
   }
 }
@@ -856,7 +927,7 @@ export function resolveEvent(
       }
       // Through the ledger, so the money survives. Adding it to `player.balance` directly meant
       // the next ledger write reset the balance from `finance.cash` and erased the award.
-      if (save.player.fighterId === fid) {
+      if (isPlayerFighter(save, fid)) {
         applyBonusAward(save, f, bonusBoutIdFor(save, event, fid), event.bonusAmount, `Performance of the Night, ${event.name}`);
       }
     }
@@ -884,7 +955,7 @@ export function resolveEvent(
             f.fame.favorability = clamp(f.fame.favorability + 3.5, 1, 100);
             f.fame.hardcoreRespect = clamp(f.fame.hardcoreRespect + 4.5, 1, 100);
           }
-          if (save.player.fighterId === fid) {
+          if (isPlayerFighter(save, fid)) {
             applyBonusAward(save, f, bonuses.fightOfTheNightBoutId, event.bonusAmount, `Fight of the Night, ${event.name}`);
           }
         }
@@ -1134,6 +1205,9 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
         },
         rng
       );
+      for (const k of RATING_KEYS) {
+        if (deltas[k] && deltas[k]! > 0) deltas[k] = deltas[k]! * gymSpecializationBonus(save, gym, k);
+      }
       fighter.ratings = applyDeltas(fighter.ratings, deltas);
       fighter.subAttributes = developSubAttributesWeek(fighter, evenFocus(), deltas, 'balanced');
       // Allow AI fighters to gradually pick up cross-background techniques via a local deterministic
@@ -1781,10 +1855,10 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
         const me = save.fighters[fid];
         const coach = me?.personalCoach;
         if (me && !me.retired && coach && coach.hiredOn !== save.date) {
-          const cash = save.finance?.cash ?? save.player.balance;
+          const cash = financeStateFor(save, me.id).cash;
           if (coach.monthlyFee <= 0 || cash >= coach.monthlyFee) {
             if (coach.monthlyFee > 0) {
-              record(save, me.id, 'out', 'coaching', coach.monthlyFee, `Monthly personal coach retainer: ${coach.name}`);
+              record(save, me.id, 'out', 'coaching-fees', coach.monthlyFee, `Monthly personal coach retainer: ${coach.name}`);
             }
             advancePersonalCoachMonth(me, false);
           } else {
@@ -1840,7 +1914,12 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
       }
       pruneSocial(save);
       pruneFightWeek(save);
-      for (const note of runFinanceWeek(save, me)) headlines.push(note);
+      for (const fid of getPlayerFighterIds(save)) {
+        const pf = save.fighters[fid];
+        if (pf && !pf.retired) {
+          for (const note of runFinanceWeek(save, pf)) headlines.push(note);
+        }
+      }
       // The pass always runs, because it draws from the shared world rng. Skipping the call would
       // shift every later draw and make a settings toggle change fight results. The flag decides
       // whether it applies anything: with it off the draws happen and nothing else does. Undoing
@@ -2050,6 +2129,71 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
       }
     }
   }
+
+  // Monthly world coach market & realistic UFC roster releases/cuts (sending cut fighters to regional orgs).
+  if (Number(save.date.slice(8, 10)) <= 7) {
+    const coachRng = new Rng(hashString(`coach-market:${save.date.slice(0, 7)}:${save.seed}`));
+    runGymCoachMarket(save, coachRng);
+    runUfcCutsPass(save, coachRng, headlines);
+  }
+}
+
+/**
+ * Releases struggling main-roster fighters on multi-loss skids while protecting young prospects
+ * and recent top contenders. Cut fighters move to a featured regional promotion so they keep
+ * fighting and can earn their way back later.
+ */
+export function runUfcCutsPass(save: SaveGame, rng: Rng, headlines: string[]): number {
+  let cuts = 0;
+  const featured = FEATURED_PROMOTION_IDS.filter((id) => Boolean(promotionConfig(id)));
+  if (featured.length === 0) return 0;
+
+  for (const f of mainRosterFighters(save)) {
+    if (f.retired || f.activityStatus !== 'active') continue;
+    if (f.isChampion || f.isInterimChampion) continue;
+    if (f.ranking !== null && f.ranking <= 10) continue;
+    if (hasLiveBooking(save, f)) continue;
+    const ufcFights = (f.ufcRecord?.wins ?? 0) + (f.ufcRecord?.losses ?? 0) + (f.ufcRecord?.draws ?? 0);
+    if (ufcFights < 3) continue;
+    const age = ageOn(f.birthDate, save.date) ?? f.ageAtSnapshot ?? 28;
+    const ovr = ovrDisplayed(f.ratings);
+    // Lenience for young fighters and higher-tier veterans fighting ranked opposition.
+    const skidThreshold = age <= 24 ? 4 : f.ranking !== null ? 4 : 3;
+    if (f.lossStreak < skidThreshold) continue;
+    if (ovr >= 78 && f.lossStreak < 4) continue;
+    const cutChance = clamp(0.18 + (f.lossStreak - skidThreshold) * 0.22 + (age >= 32 ? 0.14 : 0) - (isPlayerFighter(save, f.id) ? 0.08 : 0), 0.12, 0.75);
+    if (!rng.chance(cutChance)) continue;
+
+    // Move fighter to a regional org so career continues and return path stays open.
+    const destPromo = promotionConfig(rng.pick(featured));
+    if (!destPromo) continue;
+    f.circuit = destPromo.id;
+    f.ranking = null;
+    f.contractId = null;
+    if (isPlayerFighter(save, f.id)) {
+      addInboxMessage(save, {
+        sender: 'matchmaker',
+        senderName: `${PROMOTION_NAME} Management`,
+        subject: `Roster release: ${f.name}`,
+        body: `After ${f.lossStreak} straight losses, ${PROMOTION_NAME} has decided to part ways for now. ${destPromo.name} has already offered a path to rebuild your streak and earn a return.`,
+        category: 'contract',
+        requiresAction: false,
+        choices: [{ key: 'ack', label: 'Acknowledge' }],
+      });
+    }
+    pushNews(save, {
+      date: save.date,
+      headline: `${f.name} released by ${PROMOTION_NAME}`,
+      body: `Following a ${f.lossStreak}-fight skid, ${f.name} drops down to ${destPromo.name} looking to rebuild momentum.`,
+      tags: ['roster', f.divisionId],
+      fighterIds: [f.id],
+      importance: 2,
+    });
+    headlines.push(`${f.name} was released by ${PROMOTION_NAME} and joined ${destPromo.abbreviation}.`);
+    cuts++;
+    if (cuts >= 3) break;
+  }
+  return cuts;
 }
 
 /**
@@ -2660,6 +2804,7 @@ export function* advanceSteps(save: SaveGame, opts: AdvanceOptions, shouldCancel
       prunePotCache(save);
       for (const f of Object.values(save.fighters)) {
         if (!f.retired) f.potConfidence = potConfidenceFor(f, save.date);
+        recordAnnualPopularitySnapshot(f, year);
       }
       if (save.player.mode === 'fighter') {
         runAnnualProspectIntake(save, rng, headlines);

@@ -29,6 +29,7 @@ export type FightingBackgroundId =
   | 'sanda'
   | 'luta-livre'
   | 'catch-wrestling'
+  | 'jkd'
   | 'mma'
   | 'none';
 
@@ -550,6 +551,86 @@ export const ALL_SIGNATURE_TECHNIQUES: SignatureTechniqueDef[] = [
     description: 'Heavy postured punches opening submission and stoppage windows.',
     backgrounds: ['combat-sambo', 'wrestling', 'mma', 'none'],
   },
+
+  // Jeet Kune Do (JKD) - 15 Strikes
+  { id: 'jkd-strike-straight-lead', label: 'Straight Lead', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.09, positions: ['long-range', 'boxing-range'], description: 'Non-telegraphed lead punch firing directly down the centerline.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-intercept-straight', label: 'Intercepting Straight Lead', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.09, positions: ['long-range', 'boxing-range'], description: 'Stop-hit lead punch interrupting an advancing attack before it lands.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-rear-straight', label: 'Rear Straight', category: 'strike', simKeys: ['cross'], relativeBonus: 1.08, positions: ['boxing-range', 'long-range'], description: 'Compact rear straight launched from a bladed JKD stance.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-backfist', label: 'Vertical Backfist', category: 'strike', simKeys: ['jab', 'hook'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Whiplash lead backfist snapping outside a tight guard.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-lead-hook', label: 'Lead Hook', category: 'strike', simKeys: ['hook'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Tight horizontal arc fired off a sudden angle step.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-rear-hook', label: 'Rear Hook', category: 'strike', simKeys: ['hook'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Short snapping rear hook closing trapping exchanges.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-vertical-punch', label: 'Vertical Fist Punch', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Centerline vertical fist penetrating narrow high-guard frames.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-hammer-fist', label: 'Hammer Fist', category: 'strike', simKeys: ['ground-strike', 'hook'], relativeBonus: 1.07, positions: ['pocket', 'open-clinch', 'top-guard', 'top-mount'], description: 'Descending forearm strike off a break or clinch split.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-lead-uppercut', label: 'Lead Uppercut', category: 'strike', simKeys: ['uppercut'], relativeBonus: 1.08, positions: ['pocket', 'boxing-range'], description: 'Quick rising lead shot splitting tight pocket shells.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-rear-uppercut', label: 'Rear Uppercut', category: 'strike', simKeys: ['uppercut'], relativeBonus: 1.08, positions: ['pocket', 'boxing-range'], description: 'Driving rear uppercut intercepting dipping head entries.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-palm-strike', label: 'Open Palm Strike', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.07, positions: ['boxing-range', 'pocket', 'open-clinch'], description: 'Fast heel-of-palm thrust disrupting posture and guard alignment.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-elbow-slash', label: 'Slashing Elbow', category: 'strike', simKeys: ['elbow'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch', 'fence-clinch'], description: 'Tight horizontal elbow cutting inside trapped hands.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-rising-elbow', label: 'Rising Elbow', category: 'strike', simKeys: ['elbow'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch'], description: 'Upward inside elbow meeting forward crowding pressure.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-spinning-backfist', label: 'Spinning Backfist', category: 'strike', simKeys: ['spinning-elbow', 'hook'], relativeBonus: 1.07, positions: ['boxing-range', 'pocket'], description: 'Deceptive turning whip fired when opponents circle toward the back.', backgrounds: ['jkd'] },
+  { id: 'jkd-strike-split-entry-lead', label: 'Split-Entry Lead Punch', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.09, positions: ['boxing-range', 'long-range'], description: 'Simultaneous check and straight lead colliding into the opponent\'s punch.', backgrounds: ['jkd'] },
+
+  // Jeet Kune Do (JKD) - Kicks (all MMA-legal)
+  { id: 'jkd-kick-leading-side-kick', label: 'Leading Side Kick', category: 'strike', simKeys: ['leading-side-kick', 'side-kick'], relativeBonus: 1.1, positions: ['long-range', 'kick-range'], description: 'Bruce Lee\'s explosive lead-leg side kick built for distance control, body damage, and combo setups.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-jeet-tek', label: 'Jeet Tek (Stop Kick)', category: 'strike', simKeys: ['jeet-tek', 'low-kick'], relativeBonus: 1.09, positions: ['long-range', 'kick-range'], description: 'Intercepting lead-leg stop kick timed to halt forward pressure and open counter strikes.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-stop-kick', label: 'Lead Side Stop Kick', category: 'strike', simKeys: ['jeet-tek', 'side-kick', 'low-kick'], relativeBonus: 1.09, positions: ['long-range', 'kick-range'], description: 'Linear lead-leg check stopping an advancing base at the thigh or hip.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-oblique-thigh', label: 'Oblique Thigh Kick', category: 'strike', simKeys: ['low-kick', 'front-kick'], relativeBonus: 1.09, positions: ['long-range', 'kick-range'], description: 'MMA-legal lead-leg push to the lower thigh disrupting forward entries.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-side-body', label: 'Lead Side Kick to Body', category: 'strike', simKeys: ['leading-side-kick', 'side-kick'], relativeBonus: 1.09, positions: ['long-range', 'kick-range'], description: 'Bladed thrusting heel kick driving cleanly into the midsection.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-front-push', label: 'Intercepting Front Push Kick', category: 'strike', simKeys: ['front-kick'], relativeBonus: 1.08, positions: ['long-range', 'kick-range'], description: 'Straight lead or rear push kick halting pressure before boxing range.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-calf-snap', label: 'Snap Calf Kick', category: 'strike', simKeys: ['calf-kick'], relativeBonus: 1.08, positions: ['kick-range', 'boxing-range'], description: 'Quick low arc biting the outside calf from a neutral stance.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-low-round', label: 'Low Roundhouse Kick', category: 'strike', simKeys: ['low-kick'], relativeBonus: 1.08, positions: ['kick-range', 'boxing-range'], description: 'Economical whip chopping the outer thigh without telegraphing.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-mid-round', label: 'Body Roundhouse Kick', category: 'strike', simKeys: ['body-kick'], relativeBonus: 1.08, positions: ['kick-range', 'long-range'], description: 'Snapping mid-section round kick exploiting raised high guards.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-hook-kick', label: 'Lead Hook Kick', category: 'strike', simKeys: ['head-kick', 'body-kick'], relativeBonus: 1.07, positions: ['kick-range', 'long-range'], description: 'Lateral heel whip wrapping around a bladed guard.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-high-round', label: 'High Roundhouse Kick', category: 'strike', simKeys: ['head-kick'], relativeBonus: 1.08, positions: ['kick-range', 'long-range'], description: 'Sudden lead- or rear-leg high kick hidden behind hand feints.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-spinning-back', label: 'Spinning Back Kick', category: 'strike', simKeys: ['spinning-kick'], relativeBonus: 1.08, positions: ['kick-range', 'long-range'], description: 'Piercing turning heel thrust to the midsection.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-rear-side', label: 'Rear Side Kick', category: 'strike', simKeys: ['side-kick'], relativeBonus: 1.08, positions: ['long-range', 'kick-range'], description: 'Driving step-behind side kick pushing opponents straight to the fence.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-pendulum-side', label: 'Pendulum Side Kick', category: 'strike', simKeys: ['side-kick'], relativeBonus: 1.09, positions: ['long-range', 'kick-range'], description: 'Closing-distance shuffle straight into a stinging lead side kick.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-front-shin-body', label: 'Snapping Front Kick to Body', category: 'strike', simKeys: ['front-kick'], relativeBonus: 1.08, positions: ['long-range', 'kick-range'], description: 'Fast ball-of-foot dart beneath raised elbows.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-inside-leg', label: 'Inside Leg Kick', category: 'strike', simKeys: ['low-kick', 'calf-kick'], relativeBonus: 1.08, positions: ['kick-range', 'boxing-range'], description: 'Quick lead-leg tap disrupting stance stability and rhythm.', backgrounds: ['jkd'] },
+  { id: 'jkd-kick-step-knee', label: 'Intercepting Step-Up Knee', category: 'clinch', simKeys: ['knee', 'flying-knee'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch', 'boxing-range'], description: 'Sharp rising knee timing aggressive forward ducking entries.', backgrounds: ['jkd'] },
+
+  // Jeet Kune Do (JKD) - 12 Hand Trapping & Controls
+  { id: 'jkd-trap-pak-sao', label: 'Pak Sao (Slapping Hand Trap)', category: 'strike', simKeys: ['jab', 'cross', 'hook'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket', 'open-clinch'], description: 'Quick inward slap clearing the opponent\'s lead hand to open the centerline.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-lop-sao', label: 'Lop Sao (Pulling Hand Control)', category: 'clinch', simKeys: ['clinch-strike', 'hook'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch'], description: 'Pulling wrist/forearm yank collapsing balance into a tight punch or elbow.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-jut-sao', label: 'Jut Sao (Jerking Hand Clear)', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Sharp downward snap stripping a probing guard hand aside.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-tan-sao', label: 'Tan Sao (Dispersing Bridge)', category: 'strike', simKeys: ['cross', 'elbow'], relativeBonus: 1.07, positions: ['pocket', 'open-clinch'], description: 'Forward palm-up bridge redirecting incoming pressure into a counter.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-bong-sao', label: 'Bong Sao (Wing Arm Deflection)', category: 'clinch', simKeys: ['elbow', 'clinch-strike'], relativeBonus: 1.07, positions: ['pocket', 'open-clinch'], description: 'High-elbow wedge deflecting tight hooks into immediate counter angles.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-huan-sao', label: 'Huan Sao (Circling Trap)', category: 'strike', simKeys: ['cross', 'uppercut'], relativeBonus: 1.07, positions: ['pocket', 'open-clinch'], description: 'Compact wrist circle switching sides to penetrate stubborn frames.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-fook-sao', label: 'Fook Sao (Controlling Bridge)', category: 'clinch', simKeys: ['clinch-strike', 'knee'], relativeBonus: 1.07, positions: ['pocket', 'open-clinch', 'fence-clinch'], description: 'Sensory forearm control feeling weight shifts before committing.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-bil-sao', label: 'Bil Sao (Thrusting Frame)', category: 'strike', simKeys: ['jab', 'elbow'], relativeBonus: 1.07, positions: ['boxing-range', 'pocket'], description: 'Straight deflecting frame maintaining distance (no illegal eye strikes).', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-gum-sao', label: 'Gum Sao (Pinning Hand)', category: 'strike', simKeys: ['cross', 'hook'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch'], description: 'Downward pin immobilizing a low hand to clear head shots.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-wu-sao', label: 'Wu Sao (Checking Rear Guard)', category: 'strike', simKeys: ['cross', 'uppercut'], relativeBonus: 1.07, positions: ['boxing-range', 'pocket'], description: 'Compact centerline check safeguarding the chin during entries.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-double-hand-trap', label: 'Cross-Hand Pin & Enter', category: 'clinch', simKeys: ['clinch-strike', 'knee', 'elbow'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch'], description: 'Pinning both forearms briefly to slice straight into elbows or knees.', backgrounds: ['jkd'] },
+  { id: 'jkd-trap-collar-check', label: 'Frame-to-Collar Check', category: 'clinch', simKeys: ['clinch-strike', 'foot-sweep'], relativeBonus: 1.07, positions: ['open-clinch', 'fence-clinch'], description: 'Bridging straight from hand contact into head control and angle exits.', backgrounds: ['jkd'] },
+
+  // Jeet Kune Do (JKD) - 14 Footwork Techniques
+  { id: 'jkd-foot-step-slide', label: 'Step-and-Slide', category: 'strike', simKeys: ['jab', 'side-kick'], relativeBonus: 1.07, positions: ['long-range', 'boxing-range'], description: 'Fundamental micro-advance keeping stance balanced and ready.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-pendulum', label: 'Pendulum Step', category: 'strike', simKeys: ['side-kick', 'jab'], relativeBonus: 1.08, positions: ['long-range', 'kick-range'], description: 'Rear-to-lead weight transfer covering huge ground explosively.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-push-shuffle', label: 'Push Shuffle', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.08, positions: ['long-range', 'boxing-range'], description: 'Sudden burst forward launched off the back foot.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-quick-retreat', label: 'Quick Slide Retreat', category: 'strike', simKeys: ['front-kick', 'jab'], relativeBonus: 1.07, positions: ['long-range', 'boxing-range'], description: 'Half-step pull just outside punching reach to counter cleanly.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-circle-lead', label: 'Lead-Side Circle Step', category: 'strike', simKeys: ['jab', 'hook'], relativeBonus: 1.07, positions: ['long-range', 'boxing-range'], description: 'Gliding outside the opponent\'s power hand while keeping range.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-circle-rear', label: 'Rear-Side Angle Step', category: 'strike', simKeys: ['cross', 'body-kick'], relativeBonus: 1.07, positions: ['long-range', 'kick-range'], description: 'Slipping toward the open side to line up rear kicks and straights.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-pivot-out', label: 'Lead-Foot Pivot', category: 'strike', simKeys: ['hook', 'cross'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Crisp rotational exit turning rushing opponents onto empty air.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-quarter-turn', label: 'Quarter-Turn Cut', category: 'strike', simKeys: ['hook', 'low-kick'], relativeBonus: 1.07, positions: ['boxing-range', 'kick-range'], description: 'Tight forty-five degree step creating blind-side attack lanes.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-curved-step', label: 'Curved-Line Entry', category: 'strike', simKeys: ['cross', 'hook'], relativeBonus: 1.07, positions: ['boxing-range', 'pocket'], description: 'Arcing step dodging straight counters while closing safely.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-burst-step', label: 'Explosive Burst Entry', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.08, positions: ['long-range', 'boxing-range'], description: 'Zero-telegraph spring across kicking range into straight punches.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-half-step-feint', label: 'Broken-Rhythm Half Step', category: 'strike', simKeys: ['jab', 'calf-kick'], relativeBonus: 1.07, positions: ['long-range', 'kick-range', 'boxing-range'], description: 'Short hesitation step triggering premature defensive reactions.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-fade-angle', label: 'Fade-and-Angle Reset', category: 'strike', simKeys: ['front-kick', 'side-kick'], relativeBonus: 1.07, positions: ['boxing-range', 'long-range'], description: 'Clean exit step re-establishing optimal intercepting distance.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-switch-step', label: 'Economic Stance Switch', category: 'strike', simKeys: ['cross', 'body-kick'], relativeBonus: 1.07, positions: ['kick-range', 'boxing-range'], description: 'Seamless stance shift lining up rear-side angles without crossing feet.', backgrounds: ['jkd'] },
+  { id: 'jkd-foot-angle-reset', label: 'Lateral Center-Line Reset', category: 'strike', simKeys: ['jab', 'low-kick'], relativeBonus: 1.07, positions: ['long-range', 'boxing-range'], description: 'Constant small adjustments owning the centerline off the fence.', backgrounds: ['jkd'] },
+
+  // Jeet Kune Do (JKD) - 12 Combo Techniques
+  { id: 'jkd-combo-lead-cross', label: 'Straight Lead to Rear Cross', category: 'strike', simKeys: ['jab', 'cross', 'combination'], relativeBonus: 1.08, positions: ['boxing-range', 'long-range'], description: 'Fast two-beat centerline entry punishing high-guard reactions.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-pak-cross', label: 'Pak Sao to Rear Straight', category: 'strike', simKeys: ['cross', 'combination'], relativeBonus: 1.09, positions: ['boxing-range', 'pocket'], description: 'Slap trap immediately clearing the lead lane for a crisp cross.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-side-lead', label: 'Stop Kick to Straight Lead', category: 'strike', simKeys: ['side-kick', 'jab', 'combination'], relativeBonus: 1.09, positions: ['long-range', 'kick-range'], description: 'Low check freeze straight into an explosive closing lead punch.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-lop-hook', label: 'Lop Sao to Lead Hook', category: 'strike', simKeys: ['hook', 'combination'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch'], description: 'Pulling hand break dragging the chin directly into a tight hook.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-backfist-cross', label: 'Backfist to Rear Cross', category: 'strike', simKeys: ['jab', 'cross', 'combination'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'High snapping distraction opening a direct straight down the pipe.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-low-high', label: 'Oblique Kick to High Straight', category: 'strike', simKeys: ['low-kick', 'cross', 'combination'], relativeBonus: 1.08, positions: ['long-range', 'kick-range'], description: 'Low-line disruption dropping the hands before firing upstairs.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-feint-intercept', label: 'Feint-Draw to Intercepting Lead', category: 'strike', simKeys: ['jab', 'cross'], relativeBonus: 1.09, positions: ['long-range', 'boxing-range'], description: 'Half-beat feint baiting a lunge straight into the stop-hit.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-trap-elbow', label: 'Trapping Clear to Slashing Elbow', category: 'clinch', simKeys: ['elbow', 'clinch-strike'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch'], description: 'Clearing both wrists inline to slice through with an inside elbow.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-pendulum-kick-hook', label: 'Pendulum Step to Body Kick & Hook', category: 'strike', simKeys: ['body-kick', 'hook', 'combination'], relativeBonus: 1.08, positions: ['kick-range', 'boxing-range'], description: 'Closing glide straight into a whipping kick and pivoting hook.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-pak-low-cross', label: 'Pak Sao, Cross & Calf Kick', category: 'strike', simKeys: ['cross', 'calf-kick', 'jab-low-kick'], relativeBonus: 1.08, positions: ['boxing-range', 'kick-range'], description: 'Classic three-beat trap, straight exit, and stinging leg chop.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-angle-upper-hook', label: 'Angle Step to Uppercut-Hook', category: 'strike', simKeys: ['uppercut-hook', 'uppercut', 'hook'], relativeBonus: 1.08, positions: ['pocket', 'boxing-range'], description: 'Stepping off the line to attack underneath and around the guard.', backgrounds: ['jkd'] },
+  { id: 'jkd-combo-check-counter-exit', label: 'Check Hook to Pivot Reset', category: 'strike', simKeys: ['hook', 'side-kick'], relativeBonus: 1.08, positions: ['boxing-range', 'kick-range'], description: 'Pivoting intercept followed instantly by a clean distance reset.', backgrounds: ['jkd'] },
 ];
 
 export const SIGNATURE_TECHNIQUE_BY_ID: Record<string, SignatureTechniqueDef> = Object.fromEntries(
@@ -716,6 +797,33 @@ export const FIGHTING_BACKGROUNDS: FightingBackgroundDef[] = [
     tacticalBias: { takedownPreference: 14, submissionPreference: 14, pressurePreference: 10 },
     compatibleCoaches: ['wrestling', 'grappling', 'submission', 'mma'],
     signatureIds: ['sig-catch-americana', 'sig-kimura', 'sig-neck-crank', 'sig-ankle-lock', 'sig-toe-hold', 'sig-kneebar', 'sig-heel-hook', 'sig-double-leg'],
+  },
+  {
+    id: 'jkd',
+    label: 'Jeet Kune Do (JKD)',
+    shortLabel: 'JKD',
+    description: 'Intercepting timing, economical footwork, straight leads, hand trapping and adaptable MMA striking.',
+    statWeights: { striking: 1.24, grappling: 0.9, wrestling: 0.88, submissions: 0.78, cardio: 1.18, durability: 1.02 },
+    tacticalBias: { counterPreference: 18, kickPreference: 8, boxingPreference: 12, pressurePreference: -2 },
+    compatibleCoaches: ['jkd', 'striking', 'kickboxing', 'mma'],
+    signatureIds: [
+      'jkd-strike-straight-lead', 'jkd-strike-intercept-straight', 'jkd-strike-rear-straight', 'jkd-strike-backfist', 'jkd-strike-lead-hook',
+      'jkd-strike-rear-hook', 'jkd-strike-vertical-punch', 'jkd-strike-hammer-fist', 'jkd-strike-lead-uppercut', 'jkd-strike-rear-uppercut',
+      'jkd-strike-palm-strike', 'jkd-strike-elbow-slash', 'jkd-strike-rising-elbow', 'jkd-strike-spinning-backfist', 'jkd-strike-split-entry-lead',
+      'jkd-kick-leading-side-kick', 'jkd-kick-jeet-tek',
+      'jkd-kick-stop-kick', 'jkd-kick-oblique-thigh', 'jkd-kick-side-body', 'jkd-kick-front-push', 'jkd-kick-calf-snap',
+      'jkd-kick-low-round', 'jkd-kick-mid-round', 'jkd-kick-hook-kick', 'jkd-kick-high-round', 'jkd-kick-spinning-back',
+      'jkd-kick-rear-side', 'jkd-kick-pendulum-side', 'jkd-kick-front-shin-body', 'jkd-kick-inside-leg', 'jkd-kick-step-knee',
+      'jkd-trap-pak-sao', 'jkd-trap-lop-sao', 'jkd-trap-jut-sao', 'jkd-trap-tan-sao', 'jkd-trap-bong-sao',
+      'jkd-trap-huan-sao', 'jkd-trap-fook-sao', 'jkd-trap-bil-sao', 'jkd-trap-gum-sao', 'jkd-trap-wu-sao',
+      'jkd-trap-double-hand-trap', 'jkd-trap-collar-check',
+      'jkd-foot-step-slide', 'jkd-foot-pendulum', 'jkd-foot-push-shuffle', 'jkd-foot-quick-retreat', 'jkd-foot-circle-lead',
+      'jkd-foot-circle-rear', 'jkd-foot-pivot-out', 'jkd-foot-quarter-turn', 'jkd-foot-curved-step', 'jkd-foot-burst-step',
+      'jkd-foot-half-step-feint', 'jkd-foot-fade-angle', 'jkd-foot-switch-step', 'jkd-foot-angle-reset',
+      'jkd-combo-lead-cross', 'jkd-combo-pak-cross', 'jkd-combo-side-lead', 'jkd-combo-lop-hook', 'jkd-combo-backfist-cross',
+      'jkd-combo-low-high', 'jkd-combo-feint-intercept', 'jkd-combo-trap-elbow', 'jkd-combo-pendulum-kick-hook', 'jkd-combo-pak-low-cross',
+      'jkd-combo-angle-upper-hook', 'jkd-combo-check-counter-exit',
+    ],
   },
   {
     id: 'mma',

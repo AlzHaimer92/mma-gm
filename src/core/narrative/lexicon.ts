@@ -47,6 +47,35 @@ export const STRIKE_NOUN: Record<StrikeAction, string[]> = {
   'uppercut-hook': ['uppercut-hook', 'rising uppercut into a hook', 'tight pocket uppercut and hook'],
   'body-jab-head-cross': ['body jab to head cross', 'jab downstairs, cross upstairs', 'low jab drawing the hands into the cross'],
   'leg-kick-cross': ['leg kick into a cross', 'low kick followed by a straight right', 'calf chop right into the cross'],
+  // Bruce Lee / JKD signature kicks
+  'leading-side-kick': ['Leading Side Kick', 'explosive Leading Side Kick', 'lead-leg side kick', 'driving Leading Side Kick'],
+  'jeet-tek': ['Jeet Tek stop kick', 'Jeet Tek', 'intercepting stop kick', 'low Jeet Tek'],
+  // Boxing combos
+  'jab-cross-body-hook': ['jab, cross, body hook', 'one-two into a liver hook', 'jab, body cross, and head hook', 'boxing three-piece downstairs'],
+  'double-jab-rear-uppercut': ['double jab, rear uppercut', 'doubled jab into the rear uppercut', 'one-one into a rising uppercut'],
+  'lead-hook-cross-lead-hook': ['lead hook, rear cross, lead hook', 'hook-cross-hook combination', 'three-punch hook sequence'],
+  'jab-slip-counter-cross': ['jab, slip, counter cross', 'probing jab into a slip and counter cross', 'jab and slick counter right'],
+  'lead-uppercut-rear-hook-cross': ['lead uppercut, rear hook, cross', 'rising uppercut into hook and cross', 'pocket three-piece barrage'],
+  'double-jab-lead-hook-cross': ['double jab, lead hook, rear cross', 'four-piece double jab, hook, and cross', 'march-forward four-punch combo'],
+  // Kickboxing & Muay Thai combos
+  'jab-body-kick': ['jab, body kick', 'jab into a whipping body kick', 'one-kick combination to the ribs'],
+  'teep-cross-low-kick': ['teep, cross, low kick', 'push kick into cross and leg kick', 'three-beat Muay Thai sequence'],
+  'body-hook-head-kick': ['body hook, head kick', 'body hook upstairs into a head kick', 'low-to-high kickboxing trap'],
+  'jab-rear-knee': ['jab, rear knee', 'jab into a driving rear knee', 'straight jab followed by the knee'],
+  'cross-lead-hook-body-kick': ['cross, lead hook, body kick', 'cross-hook into a ribs kick', 'three-part kickboxing combination to the body'],
+  'teep-rear-roundhouse': ['teep, rear roundhouse', 'push kick into a rear roundhouse', 'double-kick Muay Thai rhythm'],
+  'lead-hook-uppercut-low-kick': ['lead hook, rear uppercut, low kick', 'hook-uppercut finished with a low kick', 'three-piece capped by a thigh kick'],
+  // Jeet Kune Do combos
+  'straight-lead-cross-side-kick': ['straight lead, rear cross, side kick', 'centerline straight lead, cross, and side kick', 'JKD three-piece to side kick'],
+  'stop-kick-intercepting-cross': ['Jeet Tek stop kick into an intercepting cross', 'stop kick and intercepting cross', 'Jeet Tek, cross counter'],
+  'hand-trap-lead-hook': ['hand trap, straight lead, lead hook', 'trapping entry into straight lead and hook', 'JKD hand-trap sequence'],
+  'backfist-lead-low-kick': ['backfist, straight lead, low kick', 'snapping backfist into straight lead and low kick', 'JKD high-low combination'],
+  'side-step-counter-hook-cross': ['side step, counter hook, rear cross', 'angled side step into hook and cross', 'evasive JKD counter two-piece'],
+  'straight-lead-leading-side-kick': ['straight lead into a Leading Side Kick', 'straight lead, Leading Side Kick', 'lead hand straight into the Leading Side Kick'],
+  'jeet-tek-lead-cross': ['Jeet Tek, straight lead, rear cross', 'Jeet Tek into the straight lead and cross', 'stop-kick entry to straight punches'],
+  'leading-side-kick-cross': ['Leading Side Kick, rear cross', 'Leading Side Kick into a stepping cross', 'blast Leading Side Kick followed by the cross'],
+  'stop-kick-side-step-hook': ['Jeet Tek, side step, counter hook', 'stop kick into a side step and counter hook', 'intercepting JKD angle counter'],
+  'straight-lead-hook-leading-side-kick': ['straight lead, lead hook, Leading Side Kick', 'lead hand burst finished with a Leading Side Kick', 'JKD three-beat Leading Side Kick exit'],
 };
 
 export const LAND_VERB = [

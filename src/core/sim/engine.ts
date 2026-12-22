@@ -1,7 +1,7 @@
 import { CALIBRATION as C } from '../config/calibration';
 import { BUILDS } from '../config/builds';
 import { DIVISION_BY_ID, type DivisionId } from '../config/divisions';
-import { clamp, Rng } from '../rng';
+import { clamp, hashString, Rng } from '../rng';
 import type { FighterId, IsoDate } from '../types/common';
 import type { Fighter, Ratings } from '../types/fighter';
 import { ageOn } from '../types/common';
@@ -22,6 +22,12 @@ import { drawJudges, resolveDecision, scoreRoundForJudge, trueRoundScore, type J
 import { buildPlanProfile, planCoherence } from './plan';
 import { deriveFighterProfile, tacticalProfileDelta } from '../world/profiles';
 import { deriveMovementStyle, ensureSubAttributes } from '../config/attributes';
+import {
+  applyCornerInstruction,
+  maybeEmitGesture,
+  type CornerInstructionKey,
+  type FightGestureRecord,
+} from './corner-and-gestures';
 import {
   resolveClinchEntry,
   resolveDefensiveAction,
@@ -78,6 +84,15 @@ export interface FightSimOptions {
    * judges drawn by the engine; supplied judges carry their own home lean.
    */
   homeSide?: -1 | 0 | 1;
+  /** Optional rivalry/relationship context used solely for personality-driven gestures. */
+  rivalryHeat?: number;
+  relationshipScore?: number;
+  priorFights?: number;
+  /** Optional corner coach quality (0-100) and relationship (0-100) per side. */
+  coachQualityA?: number;
+  coachQualityB?: number;
+  coachRelationshipA?: number;
+  coachRelationshipB?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -424,6 +439,10 @@ export class FightSimulator {
   private endTimeSeconds = 0;
   private endRound = 1;
   private result: FightResult | null = null;
+  private gestureRng: Rng;
+  private gestures: FightGestureRecord[] = [];
+  private preFightGesturesDone = false;
+  private inFightGestureCheckedRounds = new Set<number>();
 
   constructor(opts: FightSimOptions) {
     this.opts = opts;
@@ -431,6 +450,57 @@ export class FightSimulator {
     this.state = state;
     this.rng = rng;
     this.judges = judges;
+    // Dedicated RNG stream so gestures never disturb seeded combat outcomes.
+    this.gestureRng = new Rng(hashString(`gestures-${opts.boutId}-${opts.seed}`));
+  }
+
+  /** Issues a between-round corner instruction that truly shifts next-round tactics and emits a real event. */
+  issueCornerInstruction(sideIdx: 0 | 1, instruction: CornerInstructionKey): void {
+    const st = this.state;
+    const side = sideIdx === 0 ? st.a : st.b;
+    const opp = sideIdx === 0 ? st.b : st.a;
+    const coachQ = sideIdx === 0 ? (this.opts.coachQualityA ?? 65) : (this.opts.coachQualityB ?? 65);
+    const coachRel = sideIdx === 0 ? (this.opts.coachRelationshipA ?? 65) : (this.opts.coachRelationshipB ?? 65);
+    const outcome = applyCornerInstruction(side, opp, instruction, coachQ, coachRel);
+    this.events.push({
+      seq: st.seq++,
+      round: st.round,
+      clockSecondsRemaining: C.round.seconds,
+      actorId: side.id,
+      defenderId: opp.id,
+      stateBefore: publicPosition(st.position, side.idx),
+      action: { kind: 'movement', name: 'reset' },
+      result: 'completed',
+      stateAfter: publicPosition(st.position, side.idx),
+      damage: zeroDamage(),
+      staminaCost: 0,
+      scoreImpact: 0,
+      importance: 'minor',
+      tags: ['corner', outcome.tag],
+      text: outcome.commentary,
+    });
+  }
+
+  private pushGesture(g: FightGestureRecord): void {
+    this.gestures.push(g);
+    const st = this.state;
+    this.events.push({
+      seq: st.seq++,
+      round: g.round,
+      clockSecondsRemaining: Math.max(0, Math.round(st.clock)),
+      actorId: g.actorId,
+      defenderId: g.targetId,
+      stateBefore: publicPosition(st.position, g.actorId === st.a.id ? 0 : 1),
+      action: { kind: 'movement', name: 'feint' },
+      result: 'no-effect',
+      stateAfter: publicPosition(st.position, g.actorId === st.a.id ? 0 : 1),
+      damage: zeroDamage(),
+      staminaCost: 0,
+      scoreImpact: 0,
+      importance: g.kind === 'middle-finger' || g.kind === 'arrogant-celebration' ? 'notable' : 'minor',
+      tags: ['gesture', g.kind, g.phase],
+      text: g.text,
+    });
   }
 
   get isOver(): boolean {
@@ -453,6 +523,32 @@ export class FightSimulator {
     if (this.state.over) return [];
     const before = this.events.length;
     const st = this.state;
+    if (!this.preFightGesturesDone) {
+      this.preFightGesturesDone = true;
+      const gCtx = {
+        rivalryHeat: this.opts.rivalryHeat,
+        relationshipScore: this.opts.relationshipScore,
+        priorFights: this.opts.priorFights,
+      };
+      const ga = maybeEmitGesture(st.a.fighter, st.b.fighter, 'pre-fight', 1, this.gestureRng, gCtx);
+      if (ga) this.pushGesture(ga);
+      else {
+        const gb = maybeEmitGesture(st.b.fighter, st.a.fighter, 'pre-fight', 1, this.gestureRng, gCtx);
+        if (gb) this.pushGesture(gb);
+      }
+    }
+    if (!this.inFightGestureCheckedRounds.has(st.round) && st.clock < 180) {
+      this.inFightGestureCheckedRounds.add(st.round);
+      const gCtx = {
+        rivalryHeat: this.opts.rivalryHeat,
+        relationshipScore: this.opts.relationshipScore,
+        priorFights: this.opts.priorFights,
+      };
+      const ga = maybeEmitGesture(st.a.fighter, st.b.fighter, 'in-fight', st.round, this.gestureRng, gCtx);
+      if (ga) this.pushGesture(ga);
+      const gb = maybeEmitGesture(st.b.fighter, st.a.fighter, 'in-fight', st.round, this.gestureRng, gCtx);
+      if (gb) this.pushGesture(gb);
+    }
     const actor = chooseInitiative(st, this.rng);
     const decision = chooseAction(st, actor, this.rng);
     const outcome = this.dispatch(actor, decision);
@@ -779,8 +875,8 @@ export class FightSimulator {
 
     for (const side of [st.a, st.b]) {
       const missing = C.stamina.max - side.stamina;
-      const cardioScale = 0.6 + (side.base.cardio / 100) * 0.8;
-      const damagePenalty = 1 - clamp(side.damage.body * C.stamina.bodyDamageRecoveryPenalty, 0, 0.6);
+      const cardioScale = 0.46 + (side.base.cardio / 100) * 1.08;
+      const damagePenalty = 1 - clamp(side.damage.body * C.stamina.bodyDamageRecoveryPenalty, 0, 0.65);
       side.stamina = clamp(side.stamina + missing * C.stamina.betweenRoundRecovery * cardioScale * damagePenalty, 0, C.stamina.max);
       side.damage.head *= 1 - C.damage.recovery.head;
       side.damage.body *= 1 - C.damage.recovery.body;
@@ -865,6 +961,23 @@ export class FightSimulator {
     const longevityCostB = computeLongevityCost(st.b, st.a, method, winnerId === st.b.id, opts);
 
     const quality = computeFightQuality(totalsA, totalsB, this.rounds.length, method);
+    // Post-fight respect or arrogant celebration driven strictly by personality, rivalry, and outcome.
+    const wasFinish = Boolean(this.finish);
+    const wasCloseWar = !wasFinish && quality >= 64;
+    for (const [actor, target] of [[st.a, st.b], [st.b, st.a]] as const) {
+      const postG = maybeEmitGesture(actor.fighter, target.fighter, 'post-fight', this.endRound, this.gestureRng, {
+        rivalryHeat: this.opts.rivalryHeat,
+        relationshipScore: this.opts.relationshipScore,
+        priorFights: this.opts.priorFights,
+        wasFinish,
+        actorWon: winnerId === actor.id,
+        wasCloseWar,
+      });
+      if (postG) {
+        this.pushGesture(postG);
+        if (postG.kind === 'post-fight-hug' || postG.kind === 'post-fight-handshake') break;
+      }
+    }
 
     this.result = {
       boutId: opts.boutId,
@@ -905,6 +1018,7 @@ export class FightSimulator {
       fightQuality: quality,
       narrativeSummary: '',
       seed: opts.seed,
+      ...(this.gestures.length > 0 ? { gestures: this.gestures } : {}),
     };
     return this.result;
   }

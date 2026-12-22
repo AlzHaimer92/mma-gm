@@ -228,6 +228,8 @@ export interface SaveGame {
   /** Every money movement. Balances are derived from it rather than tracked separately. */
   ledger?: LedgerEntry[];
   finance?: FinanceState;
+  /** Per-fighter isolated finance states (each player fighter owns independent cash, debt, totals, and bills). */
+  financeByFighter?: Record<FighterId, FinanceState>;
   sponsors?: Record<string, Sponsor>;
   managers?: Record<string, Manager>;
   /** Anti-doping compliance and findings, keyed by fighter id. */

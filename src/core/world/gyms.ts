@@ -4,7 +4,7 @@ import { invalidatePot } from './pot';
 import { hasLiveBooking } from './availability';
 import { NAME_BANKS } from '../data/names';
 import { daysBetween, formatDate, formatMoney, type FighterId, type GymId, type IsoDate } from '../types/common';
-import { RATING_KEYS, type Fighter } from '../types/fighter';
+import { RATING_KEYS, type Fighter, type RatingKey } from '../types/fighter';
 import type { Gym, GymStaff } from '../types/world';
 import type { SaveGame } from '../types/save';
 
@@ -789,4 +789,168 @@ export function runNpcGymSwitches(save: SaveGame, rng: Rng, maxMoves = 4): NpcGy
   }
   return moves;
 }
+
+// ---------------------------------------------------------------------------
+// Gym discipline ratings, specialization modifiers & active coach market
+// ---------------------------------------------------------------------------
+
+export interface GymDisciplineRatings {
+  wrestling: number;
+  bjj: number;
+  boxing: number;
+  kickboxing: number;
+  muayThai: number;
+  mma: number;
+  sc: number;
+  jkd: number;
+}
+
+/**
+ * Computes transparent 0-100 discipline ratings for a gym based on its facilities,
+ * specializations, and current coaching staff.
+ */
+export function gymDisciplineRatings(save: SaveGame, gym: Gym): GymDisciplineRatings {
+  const staff = gym.staffIds.map((id) => save.staff[id]).filter(Boolean);
+  const avgCoach = staff.length > 0 ? staff.reduce((s, c) => s + c.quality, 0) / staff.length : gym.facilities;
+  const bestFor = (pred: (s: GymStaff) => boolean): number => {
+    const matched = staff.filter(pred);
+    if (matched.length === 0) return avgCoach * 0.82;
+    return Math.max(...matched.map((c) => c.quality));
+  };
+  const specBoost = (key: RatingKey): number => (gym.specializations.includes(key) ? 10 : 0);
+  const isJkdGym =
+    gym.name.toLowerCase().includes('dragon') ||
+    (gym.note ?? '').toLowerCase().includes('jkd') ||
+    (gym.note ?? '').toLowerCase().includes('jeet kune do') ||
+    staff.some((c) => c.name.toLowerCase().includes('cheung'));
+
+  const base = gym.facilities * 0.38 + gym.reputation * 0.22 + avgCoach * 0.4;
+  return {
+    wrestling: clamp(Math.round(base * 0.55 + bestFor((c) => c.role === 'wrestling-coach' || c.develops === 'wrestling') * 0.45 + specBoost('wrestling')), 25, 99),
+    bjj: clamp(Math.round(base * 0.55 + bestFor((c) => c.role === 'grappling-coach' || c.role === 'submission-coach' || c.develops === 'grappling' || c.develops === 'submissions') * 0.45 + specBoost('grappling') * 0.6 + specBoost('submissions') * 0.6), 25, 99),
+    boxing: clamp(Math.round(base * 0.58 + bestFor((c) => c.role === 'striking-coach' || c.develops === 'striking') * 0.42 + specBoost('striking') * 0.8), 25, 99),
+    kickboxing: clamp(Math.round(base * 0.58 + bestFor((c) => c.role === 'striking-coach' || c.develops === 'striking') * 0.42 + specBoost('striking') * 0.85), 25, 99),
+    muayThai: clamp(Math.round(base * 0.56 + bestFor((c) => c.role === 'striking-coach' || c.develops === 'striking') * 0.44 + specBoost('striking') * 0.75), 25, 99),
+    mma: clamp(Math.round(base * 0.6 + bestFor((c) => c.role === 'head-coach') * 0.4 + 4), 25, 99),
+    sc: clamp(Math.round(base * 0.55 + bestFor((c) => c.role === 'strength-conditioning' || c.develops === 'cardio') * 0.45 + specBoost('cardio') * 0.9), 25, 99),
+    jkd: clamp(Math.round(isJkdGym ? Math.max(92, bestFor((c) => c.role === 'head-coach' || c.role === 'striking-coach')) : base * 0.42 + bestFor((c) => c.role === 'striking-coach') * 0.25), 20, 99),
+  };
+}
+
+/**
+ * Multiplier for weekly skill development inside a gym based on matching specialization
+ * and staff quality. Non-matching areas still grow normally (0.94 to 1.0), matching areas
+ * gain a realistic edge (1.06 to 1.22).
+ */
+export function gymSpecializationBonus(save: SaveGame, gym: Gym | undefined | null, key: RatingKey): number {
+  if (!gym) return 1;
+  const specialized = gym.specializations.includes(key);
+  const ratings = gymDisciplineRatings(save, gym);
+  const areaRating =
+    key === 'wrestling'
+      ? ratings.wrestling
+      : key === 'grappling' || key === 'submissions'
+        ? ratings.bjj
+        : key === 'cardio'
+          ? ratings.sc
+          : key === 'striking'
+            ? Math.max(ratings.boxing, ratings.kickboxing, ratings.muayThai, ratings.jkd * 0.98)
+            : ratings.mma;
+  const qualityTerm = clamp((areaRating - 55) / 180, -0.08, 0.16);
+  return clamp(1 + (specialized ? 0.08 : -0.02) + qualityTerm, 0.9, 1.24);
+}
+
+/**
+ * Monthly AI gym coach market pass: gyms recruit replacements for empty seats,
+ * successful gyms attract stronger coaches, and long-tenured coaches occasionally retire.
+ */
+export function runGymCoachMarket(save: SaveGame, rng: Rng): { hired: number; switched: number; retired: number } {
+  let hired = 0;
+  let switched = 0;
+  let retired = 0;
+  const gyms = Object.values(save.gyms).filter((g) => !g.isPlayerControlled);
+  if (gyms.length === 0) return { hired, switched, retired };
+
+  const roleDevelops: Record<GymStaff['role'], RatingKey | null> = {
+    'head-coach': null,
+    'striking-coach': 'striking',
+    'grappling-coach': 'grappling',
+    'wrestling-coach': 'wrestling',
+    'submission-coach': 'submissions',
+    'strength-conditioning': 'cardio',
+    recovery: null,
+    nutrition: null,
+    cutman: null,
+    psychologist: null,
+    scout: null,
+    manager: null,
+  };
+
+  // Occasional retirement of long-tenured coaches (keep Dragon's Way head coach stable).
+  for (const coach of Object.values(save.staff)) {
+    if (coach.id === save.player.coachStaffId) continue;
+    const years = coach.hiredOn ? Math.max(0, daysBetween(coach.hiredOn, save.date) / 365) : 0;
+    if (years >= 12 && rng.chance(coach.name.includes('Cheung') ? 0.005 : 0.04)) {
+      const gym = gyms.find((g) => g.staffIds.includes(coach.id));
+      if (gym) gym.staffIds = gym.staffIds.filter((id) => id !== coach.id);
+      delete save.staff[coach.id];
+      retired++;
+    }
+  }
+
+  // Successful/reputable gyms fill open spots or recruit specialist coaches.
+  const coachRoles: GymStaff['role'][] = [
+    'striking-coach',
+    'wrestling-coach',
+    'grappling-coach',
+    'submission-coach',
+    'strength-conditioning',
+    'head-coach',
+  ];
+  for (const gym of gyms) {
+    if (gym.staffIds.length >= 5) continue;
+    if (gym.staffIds.length >= 3 && !rng.chance(0.08)) continue;
+    const existingRoles = new Set(gym.staffIds.map((id) => save.staff[id]?.role).filter(Boolean));
+    const role = coachRoles.find((r) => !existingRoles.has(r)) ?? rng.pick(coachRoles);
+    const id = `staff-${++save.counters.staff}`;
+    const quality = clamp(Math.round(48 + gym.reputation * 0.42 + rng.normal(0, 5)), 40, 94);
+    const coach: GymStaff = {
+      id,
+      name: `${rng.pick(['Coach', 'Master', 'Professor'])} ${rng.pick(['Silva', 'Kowalski', 'Petrov', 'Tanaka', 'Carter', 'Novak', 'Santos', 'Kim', 'Virtanen', 'Rojas'])}`,
+      role,
+      quality,
+      develops: roleDevelops[role],
+      salary: Math.round(quality * 1050),
+      loyalty: rng.int(45, 80),
+      hiredOn: save.date,
+      reputation: clamp(quality - rng.int(0, 8), 30, 95),
+    };
+    save.staff[id] = coach;
+    gym.staffIds.push(id);
+    hired++;
+  }
+
+  // Rare coach switch from a struggling low-rep gym to a surging high-rep gym.
+  if (gyms.length >= 2 && rng.chance(0.18)) {
+    const rich = [...gyms].sort((a, b) => b.reputation - a.reputation)[0];
+    const struggling = [...gyms].filter((g) => g.id !== rich.id && g.reputation < rich.reputation - 15 && g.staffIds.length > 2);
+    if (rich && rich.staffIds.length < 6 && struggling.length > 0) {
+      const donor = rng.pick(struggling);
+      const movable = donor.staffIds
+        .map((id) => save.staff[id])
+        .filter((c): c is GymStaff => Boolean(c) && c.role !== 'head-coach' && c.loyalty < 75 && c.id !== save.player.coachStaffId);
+      if (movable.length > 0) {
+        const chosen = movable.sort((a, b) => b.quality - a.quality)[0];
+        donor.staffIds = donor.staffIds.filter((id) => id !== chosen.id);
+        rich.staffIds.push(chosen.id);
+        chosen.salary = Math.round(chosen.salary * 1.15);
+        chosen.hiredOn = save.date;
+        switched++;
+      }
+    }
+  }
+
+  return { hired, switched, retired };
+}
+
 

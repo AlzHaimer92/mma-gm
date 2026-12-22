@@ -7,6 +7,7 @@ import { PRO_AGE, REGIONAL_LEVELS, REGIONAL_PROMOTION_BY_ID } from '../config/re
 import { clamp, Rng } from '../rng';
 import { potConfidenceFor } from './development';
 import { generateContract } from './economy';
+import { seedOpeningBalance, syncActiveFinancePointer } from './finance';
 import { moveFighterToGym } from './gyms';
 import { resolveStartingGymId } from '../data/starting-gyms';
 import { addInboxMessage } from './inbox';
@@ -93,9 +94,11 @@ export function switchActivePlayerFighter(
   if (!save.fighters[fighterId]) {
     return { ok: false, reason: 'That fighter no longer exists in this save.' };
   }
+  const previousActive = save.player.activeFighterId ?? save.player.fighterId;
   save.player.fighterIds = ids;
   save.player.activeFighterId = fighterId;
   save.player.fighterId = fighterId;
+  syncActiveFinancePointer(save, previousActive);
   return { ok: true };
 }
 
@@ -149,6 +152,7 @@ export function addSecondPlayerFighter(
     fightingBackground: fighter.fightingBackground ?? null,
     signatureTechniques: fighter.signatureTechniques ? [...fighter.signatureTechniques] : [],
     favoriteSubmissions: fighter.favoriteSubmissions ? [...fighter.favoriteSubmissions] : [],
+    favoriteCombos: fighter.favoriteCombos ? [...fighter.favoriteCombos] : [],
     mood: fighter.mood ? { ...fighter.mood } : null,
     personality: fighter.personality
       ? { ...fighter.personality, traits: [...fighter.personality.traits] }
@@ -272,12 +276,24 @@ export function addSecondPlayerFighter(
     },
   ];
 
+  // Preserve Fighter 1's finance snapshot before switching active pointers, then seed isolated books for Fighter 2.
+  const previousActiveId = save.player.activeFighterId ?? save.player.fighterId ?? null;
+  if (previousActiveId && save.finance) {
+    if (!save.financeByFighter) save.financeByFighter = {};
+    if (!save.financeByFighter[previousActiveId]) {
+      save.financeByFighter[previousActiveId] = save.finance;
+    }
+  }
+  seedOpeningBalance(save, copy);
+
   save.player.fighterIds = [...existingIds, id];
   if (opts.makeActive !== false) {
     save.player.activeFighterId = id;
     save.player.fighterId = id;
+    syncActiveFinancePointer(save, previousActiveId);
   } else {
     syncPlayerFighterPointers(save);
+    syncActiveFinancePointer(save, previousActiveId);
   }
 
   addInboxMessage(save, {

@@ -334,6 +334,12 @@ export interface Fighter {
   // Standing in the world
   popularity: number;
   regionalPopularity: Record<string, number>;
+  /** Rolling annual popularity tracking for fastest-rising fanbases and career history. */
+  popularityStartOfYear?: number;
+  popularityStartYear?: number;
+  popularityDelta12m?: number;
+  popularityPeak?: number;
+  popularityHistory?: { year: number; value: number }[];
   momentum: number;
   morale: number;
   happiness: number;
@@ -434,6 +440,8 @@ export interface Fighter {
   signatureTechniques?: string[];
   /** Optional list of favorite no-gi MMA submissions the fighter actively hunts when legal. */
   favoriteSubmissions?: import('./fight').SubmissionName[];
+  /** Optional list of favorite discipline combos the fighter favors in valid setups. */
+  favoriteCombos?: string[];
   /** Transient pre-fight/recent emotional state, kept separate from permanent personality traits. */
   mood?: import('./identity').FighterMoodState | null;
   /** Country of residence (may differ from nationality after relocation). */
@@ -446,6 +454,16 @@ export interface Fighter {
   subAttributes?: import('../config/attributes').SubAttributes;
   /** Individualized movement and ringcraft style. */
   movementStyle?: import('../config/attributes').MovementStyle;
+  /** Permanent Pot cap set at creation (never changes over the career, never prevents aging decline). */
+  fixedPot?: number | null;
+  /** Real active boosts purchased through optional career services (private lessons, S&C blocks, sparring partners, travel upgrades, sponsor pitches). */
+  careerBoosts?: {
+    privateLessonsLeft?: number;
+    scBlockUntil?: IsoDate | null;
+    sparringPrepUntil?: IsoDate | null;
+    travelUpgradeUntil?: IsoDate | null;
+    sponsorPitchUntil?: IsoDate | null;
+  } | null;
 }
 
 export interface FighterRatingEstimate {

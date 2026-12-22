@@ -101,17 +101,16 @@ function physicalModifier(st: FightState, side: SideState, domain: Domain): numb
   const pos = st.position;
   if (domain === 'strike-offense' || domain === 'strike-defense') {
     if (pos.zone !== 'standing') return side.heightAdvantage * C.striking.heightAdvantagePerInch * 0.3;
-    // Reach only pays at range. In the pocket it is close to worthless and long limbs
-    // can be a liability, which is why the pocket multiplier goes slightly negative.
-    const rangeMult = pos.range === 'long' ? 1 : pos.range === 'kick' ? 0.8 : pos.range === 'boxing' ? 0.35 : -0.18;
+    // Reach aids range strikes (jabs, straights, kicks); shorter fighters thrive closing into the pocket.
+    const rangeMult = pos.range === 'long' ? 1.08 : pos.range === 'kick' ? 0.85 : pos.range === 'boxing' ? 0.38 : -0.24;
     return (
       side.reachAdvantage * C.striking.reachAdvantagePerInch * rangeMult +
-      side.heightAdvantage * C.striking.heightAdvantagePerInch * (rangeMult > 0 ? 1 : 0.2)
+      side.heightAdvantage * C.striking.heightAdvantagePerInch * (rangeMult > 0 ? 1.05 : 0.16)
     );
   }
   if (domain === 'takedown-offense') {
-    // Shorter, more compact fighters change levels more efficiently.
-    return -side.heightAdvantage * 0.16;
+    // Shorter, more compact fighters change levels more efficiently to close distance and grapple.
+    return -side.heightAdvantage * 0.19;
   }
   if (domain === 'takedown-defense' || domain === 'clinch') {
     return side.heightAdvantage * 0.12;
@@ -262,7 +261,17 @@ export function effective(st: FightState, side: SideState, domain: Domain, opts:
   const exp = side.experienceBonus;
   const phys = physicalModifier(st, side, domain);
   const posMod = positionModifier(st, side, domain);
-  const fatigue = opts.ignoreFatigue ? 0 : fatiguePenalty(side);
+  const baseFatigue = opts.ignoreFatigue ? 0 : fatiguePenalty(side);
+  // Fatigue noticeably dulls power, defensive reactions, and takedown execution as stamina drops.
+  const fatigueDomainScale =
+    domain === 'power'
+      ? 1.18
+      : domain === 'strike-defense' || domain === 'takedown-defense'
+        ? 1.12
+        : domain === 'takedown-offense' || domain === 'scramble'
+          ? 1.08
+          : 1;
+  const fatigue = baseFatigue * fatigueDomainScale;
   const dmg = damagePenalty(side, domain);
   const inj = injuryPenalty(side, domain);
 
@@ -315,8 +324,8 @@ export function spendStamina(side: SideState, base: number): number {
 }
 
 export function recoverStamina(side: SideState, seconds: number, intensity: number): void {
-  const bodyPenalty = 1 - clamp(side.damage.body * C.stamina.bodyDamageRecoveryPenalty, 0, 0.7);
-  const cardioScale = 0.6 + (side.base.cardio / 100) * 0.9;
+  const bodyPenalty = 1 - clamp(side.damage.body * C.stamina.bodyDamageRecoveryPenalty, 0, 0.72);
+  const cardioScale = 0.48 + (side.base.cardio / 100) * 1.08;
   const gained = C.stamina.passiveRecoveryPerSecond * seconds * (1 - clamp(intensity, 0, 1)) * cardioScale * bodyPenalty;
   side.stamina = clamp(side.stamina + gained, 0, C.stamina.max);
 }

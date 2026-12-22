@@ -1,6 +1,7 @@
 import { signatureBonusForAction } from '../config/backgrounds';
 import { buildAiBias, buildSubmissionPickWeight } from '../config/builds';
 import { CALIBRATION as C } from '../config/calibration';
+import { COMBO_BY_ID } from '../config/combos';
 import { clamp, Rng } from '../rng';
 import type { FightAction, StrikeAction, SubmissionName, WrestlingAction } from '../types/fight';
 import { effective } from './effective';
@@ -270,6 +271,39 @@ function kickOptions(side: SideState, st: FightState): Weighted<StrikeAction>[] 
     { item: 'side-kick', weight: kickSkill * 0.14 * kickMult * side.plan.distance },
     { item: 'spinning-kick', weight: kickSkill * 0.1 * kickMult * risky * (side.desperate ? 2.2 : 1) },
   ];
+  const opp = opponentOf(st, side);
+  const isJkd = side.fighter.fightingBackground === 'jkd';
+  const oppPressuring =
+    opp.aggression > 0.68 ||
+    opp.movementStyle === 'forward-pressure' ||
+    opp.movementStyle === 'stationary-pressure' ||
+    opp.plan.pressure > 0.6;
+  const highSpeedTiming = side.sub ? (side.sub.speed + side.sub.timing) >= 136 : false;
+  if (isJkd || highSpeedTiming) {
+    const jkdBoost = isJkd ? 1.85 : 0.55;
+    list.push({
+      item: 'leading-side-kick',
+      weight:
+        kickSkill *
+        0.22 *
+        jkdBoost *
+        kickMult *
+        (rangeOk ? 1.25 : 0.55) *
+        (side.plan.distance + 0.4) *
+        (side.lastStrikeThrown === 'leading-side-kick' ? 0.5 : 1),
+    });
+    list.push({
+      item: 'jeet-tek',
+      weight:
+        kickSkill *
+        0.2 *
+        jkdBoost *
+        kickMult *
+        (oppPressuring ? 1.7 : 0.75) *
+        (rangeOk ? 1.2 : 0.5) *
+        (side.lastStrikeThrown === 'jeet-tek' ? 0.5 : 1),
+    });
+  }
   return list.filter((o) => o.weight > 0.001);
 }
 
@@ -279,14 +313,30 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   const pocketBias = 1 - side.plan.distance;
 
   const learned = new Set(side.fighter.learnedTechniques ?? []);
+  const favStrikeSet = new Set<string>();
+  for (const cid of side.fighter.favoriteCombos ?? []) {
+    const def = COMBO_BY_ID[cid];
+    if (def?.strikeAction) favStrikeSet.add(def.strikeAction);
+  }
   const pubPos = publicPosition(st.position, side.idx);
   const learnedMult = (a: string) =>
-    (learned.has(a) ? 1.65 : 1) * (signatureBonusForAction(side.fighter.signatureTechniques, a, pubPos) ? 1.25 : 1);
+    (learned.has(a) ? 1.65 : 1) *
+    (signatureBonusForAction(side.fighter.signatureTechniques, a, pubPos) ? 1.25 : 1) *
+    (favStrikeSet.has(a) ? 1.45 : 1) *
+    (side.lastStrikeThrown === a ? 0.52 : 1);
   const styleKey = deriveFighterProfile(side.fighter).primary.key;
   const moveBias = side.movementStyle ? MOVEMENT_STYLE_META[side.movementStyle].aiBias : null;
   const boxerBias = styleKey === 'boxer' ? 1.1 : 1;
   const kickBias = (styleKey === 'kickboxer' ? 1.1 : styleKey === 'muay-thai' ? 1.06 : styleKey === 'boxer' ? 0.86 : 1) * (1 + (moveBias?.kicking ?? 0));
   const muayThaiClinchBias = (styleKey === 'muay-thai' ? 1.15 : 1) * (1 + (moveBias?.clinch ?? 0));
+  const isJkd = side.fighter.fightingBackground === 'jkd';
+  const opp = opponentOf(st, side);
+  const oppPressuring =
+    opp.aggression > 0.68 ||
+    opp.movementStyle === 'forward-pressure' ||
+    opp.movementStyle === 'stationary-pressure' ||
+    opp.plan.pressure > 0.6;
+  const jkdComboBias = isJkd ? 2.1 : 0;
 
   const isOutside =
     side.movementStyle === 'mobile-outfighter' ||
@@ -308,6 +358,19 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
       opts.push({ item: p, weight: base * learnedMult(p) });
     }
     opts.push({ item: 'double-jab-cross', weight: 0.2 * (isOutside ? 1.35 : 0.9) * speedIqBonus * learnedMult('double-jab-cross') });
+    opts.push({ item: 'jab-slip-counter-cross', weight: 0.08 * boxerBias * speedIqBonus * learnedMult('jab-slip-counter-cross') });
+    opts.push({ item: 'double-jab-lead-hook-cross', weight: 0.06 * boxerBias * speedIqBonus * learnedMult('double-jab-lead-hook-cross') });
+    opts.push({ item: 'jab-body-kick', weight: 0.11 * kickBias * learnedMult('jab-body-kick') });
+    opts.push({ item: 'teep-cross-low-kick', weight: 0.09 * kickBias * learnedMult('teep-cross-low-kick') });
+    opts.push({ item: 'teep-rear-roundhouse', weight: 0.09 * kickBias * learnedMult('teep-rear-roundhouse') });
+    if (isJkd || favStrikeSet.size > 0) {
+      const jb = isJkd ? jkdComboBias : 0.25;
+      opts.push({ item: 'straight-lead-cross-side-kick', weight: 0.1 * jb * speedIqBonus * learnedMult('straight-lead-cross-side-kick') });
+      opts.push({ item: 'stop-kick-intercepting-cross', weight: 0.1 * jb * (oppPressuring ? 1.65 : 0.8) * learnedMult('stop-kick-intercepting-cross') });
+      opts.push({ item: 'straight-lead-leading-side-kick', weight: 0.11 * jb * speedIqBonus * learnedMult('straight-lead-leading-side-kick') });
+      opts.push({ item: 'jeet-tek-lead-cross', weight: 0.09 * jb * (oppPressuring ? 1.55 : 0.85) * learnedMult('jeet-tek-lead-cross') });
+      opts.push({ item: 'leading-side-kick-cross', weight: 0.1 * jb * speedIqBonus * learnedMult('leading-side-kick-cross') });
+    }
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.35 * kickBias })));
   } else if (range === 'kick') {
     for (const p of PUNCHES_LONG) {
@@ -320,6 +383,22 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     opts.push({ item: 'jab-cross-high-kick', weight: 0.06 * kickBias * speedIqBonus * learnedMult('jab-cross-high-kick') });
     opts.push({ item: 'leg-kick-cross', weight: 0.1 * learnedMult('leg-kick-cross') });
     opts.push({ item: 'cross-lead-hook-rear-kick', weight: 0.08 * learnedMult('cross-lead-hook-rear-kick') });
+    opts.push({ item: 'jab-body-kick', weight: 0.11 * kickBias * learnedMult('jab-body-kick') });
+    opts.push({ item: 'teep-cross-low-kick', weight: 0.1 * kickBias * learnedMult('teep-cross-low-kick') });
+    opts.push({ item: 'body-hook-head-kick', weight: 0.06 * kickBias * (0.6 + side.plan.bodyAttack) * learnedMult('body-hook-head-kick') });
+    opts.push({ item: 'cross-lead-hook-body-kick', weight: 0.09 * kickBias * learnedMult('cross-lead-hook-body-kick') });
+    opts.push({ item: 'teep-rear-roundhouse', weight: 0.09 * kickBias * learnedMult('teep-rear-roundhouse') });
+    if (isJkd || favStrikeSet.size > 0) {
+      const jb = isJkd ? jkdComboBias : 0.25;
+      opts.push({ item: 'straight-lead-cross-side-kick', weight: 0.1 * jb * speedIqBonus * learnedMult('straight-lead-cross-side-kick') });
+      opts.push({ item: 'stop-kick-intercepting-cross', weight: 0.1 * jb * (oppPressuring ? 1.65 : 0.8) * learnedMult('stop-kick-intercepting-cross') });
+      opts.push({ item: 'backfist-lead-low-kick', weight: 0.09 * jb * learnedMult('backfist-lead-low-kick') });
+      opts.push({ item: 'straight-lead-leading-side-kick', weight: 0.11 * jb * speedIqBonus * learnedMult('straight-lead-leading-side-kick') });
+      opts.push({ item: 'jeet-tek-lead-cross', weight: 0.09 * jb * (oppPressuring ? 1.55 : 0.85) * learnedMult('jeet-tek-lead-cross') });
+      opts.push({ item: 'leading-side-kick-cross', weight: 0.1 * jb * speedIqBonus * learnedMult('leading-side-kick-cross') });
+      opts.push({ item: 'stop-kick-side-step-hook', weight: 0.09 * jb * (oppPressuring ? 1.6 : 0.8) * learnedMult('stop-kick-side-step-hook') });
+      opts.push({ item: 'straight-lead-hook-leading-side-kick', weight: 0.09 * jb * speedIqBonus * learnedMult('straight-lead-hook-leading-side-kick') });
+    }
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 1.15 * kickBias })));
   } else if (range === 'boxing') {
     const comboBudget = 0.75 + side.plan.pace * 0.6;
@@ -357,6 +436,24 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
           learnedMult(p),
       });
     }
+    opts.push({ item: 'jab-cross-body-hook', weight: comboBudget * 0.13 * boxerBias * (0.75 + side.plan.bodyAttack) * learnedMult('jab-cross-body-hook') });
+    opts.push({ item: 'double-jab-rear-uppercut', weight: comboBudget * 0.12 * boxerBias * speedIqBonus * learnedMult('double-jab-rear-uppercut') });
+    opts.push({ item: 'lead-hook-cross-lead-hook', weight: comboBudget * 0.12 * boxerBias * powerBias * learnedMult('lead-hook-cross-lead-hook') });
+    opts.push({ item: 'jab-slip-counter-cross', weight: comboBudget * 0.12 * boxerBias * (0.6 + side.tendencies.counter) * learnedMult('jab-slip-counter-cross') });
+    opts.push({ item: 'lead-uppercut-rear-hook-cross', weight: comboBudget * 0.09 * boxerBias * (isPressure ? 1.25 : 0.9) * learnedMult('lead-uppercut-rear-hook-cross') });
+    opts.push({ item: 'double-jab-lead-hook-cross', weight: comboBudget * 0.11 * boxerBias * speedIqBonus * learnedMult('double-jab-lead-hook-cross') });
+    opts.push({ item: 'body-hook-head-kick', weight: comboBudget * 0.07 * kickBias * (0.6 + side.plan.bodyAttack) * learnedMult('body-hook-head-kick') });
+    opts.push({ item: 'jab-rear-knee', weight: comboBudget * 0.09 * muayThaiClinchBias * kickBias * learnedMult('jab-rear-knee') });
+    opts.push({ item: 'cross-lead-hook-body-kick', weight: comboBudget * 0.09 * kickBias * learnedMult('cross-lead-hook-body-kick') });
+    opts.push({ item: 'lead-hook-uppercut-low-kick', weight: comboBudget * 0.09 * kickBias * learnedMult('lead-hook-uppercut-low-kick') });
+    if (isJkd || favStrikeSet.size > 0) {
+      const jb = isJkd ? jkdComboBias : 0.25;
+      opts.push({ item: 'hand-trap-lead-hook', weight: comboBudget * 0.11 * jb * speedIqBonus * learnedMult('hand-trap-lead-hook') });
+      opts.push({ item: 'backfist-lead-low-kick', weight: comboBudget * 0.09 * jb * learnedMult('backfist-lead-low-kick') });
+      opts.push({ item: 'side-step-counter-hook-cross', weight: comboBudget * 0.1 * jb * (0.65 + side.tendencies.counter) * learnedMult('side-step-counter-hook-cross') });
+      opts.push({ item: 'straight-lead-hook-leading-side-kick', weight: comboBudget * 0.09 * jb * speedIqBonus * learnedMult('straight-lead-hook-leading-side-kick') });
+      opts.push({ item: 'stop-kick-side-step-hook', weight: comboBudget * 0.08 * jb * (oppPressuring ? 1.55 : 0.8) * learnedMult('stop-kick-side-step-hook') });
+    }
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 0.55 * kickBias })));
     opts.push({ item: 'knee', weight: 0.18 * side.tendencies.clinch * muayThaiClinchBias });
   } else {
@@ -383,6 +480,16 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
           learnedMult(p),
       });
     }
+    opts.push({ item: 'jab-cross-body-hook', weight: pocketComboBudget * 0.18 * boxerBias * pocketBias * learnedMult('jab-cross-body-hook') });
+    opts.push({ item: 'lead-hook-cross-lead-hook', weight: pocketComboBudget * 0.18 * boxerBias * pocketBias * learnedMult('lead-hook-cross-lead-hook') });
+    opts.push({ item: 'lead-uppercut-rear-hook-cross', weight: pocketComboBudget * 0.2 * boxerBias * pocketBias * learnedMult('lead-uppercut-rear-hook-cross') });
+    opts.push({ item: 'jab-rear-knee', weight: pocketComboBudget * 0.16 * muayThaiClinchBias * learnedMult('jab-rear-knee') });
+    opts.push({ item: 'lead-hook-uppercut-low-kick', weight: pocketComboBudget * 0.13 * kickBias * learnedMult('lead-hook-uppercut-low-kick') });
+    if (isJkd || favStrikeSet.size > 0) {
+      const jb = isJkd ? jkdComboBias : 0.22;
+      opts.push({ item: 'hand-trap-lead-hook', weight: pocketComboBudget * 0.16 * jb * learnedMult('hand-trap-lead-hook') });
+      opts.push({ item: 'side-step-counter-hook-cross', weight: pocketComboBudget * 0.14 * jb * learnedMult('side-step-counter-hook-cross') });
+    }
     opts.push({ item: 'elbow', weight: 0.34 * side.tendencies.clinch * muayThaiClinchBias });
     opts.push({ item: 'knee', weight: 0.26 * side.tendencies.clinch * muayThaiClinchBias });
     opts.push({ item: 'uppercut', weight: 0.7 * boxerBias });
@@ -394,34 +501,87 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   const name = pickWeighted(rng, opts);
 
   let target: 'head' | 'body' | 'leg' = 'head';
-  if (name === 'low-kick' || name === 'calf-kick') target = 'leg';
-  else if (name === 'jab-low-kick' || name === 'jab-cross-low-kick' || name === 'leg-kick-cross') target = rng.chance(0.55) ? 'leg' : 'head';
-  else if (name === 'body-kick' || name === 'body-punch') target = 'body';
-  else if (name === 'jab-body-shot-head-hook' || name === 'body-jab-head-cross' || name === 'body-hook-head-hook') target = rng.chance(0.45) ? 'body' : 'head';
-  else if (name === 'front-kick') target = rng.chance(0.55) ? 'body' : 'head';
+  if (name === 'low-kick' || name === 'calf-kick' || name === 'jeet-tek') target = 'leg';
+  else if (
+    name === 'jab-low-kick' ||
+    name === 'jab-cross-low-kick' ||
+    name === 'leg-kick-cross' ||
+    name === 'teep-cross-low-kick' ||
+    name === 'backfist-lead-low-kick' ||
+    name === 'lead-hook-uppercut-low-kick'
+  ) target = rng.chance(0.55) ? 'leg' : 'head';
+  else if (
+    name === 'body-kick' ||
+    name === 'body-punch' ||
+    name === 'leading-side-kick' ||
+    name === 'jab-body-kick' ||
+    name === 'cross-lead-hook-body-kick' ||
+    name === 'jab-rear-knee' ||
+    name === 'straight-lead-leading-side-kick' ||
+    name === 'straight-lead-hook-leading-side-kick'
+  ) target = 'body';
+  else if (
+    name === 'jab-body-shot-head-hook' ||
+    name === 'body-jab-head-cross' ||
+    name === 'body-hook-head-hook' ||
+    name === 'jab-cross-body-hook' ||
+    name === 'body-hook-head-kick' ||
+    name === 'straight-lead-cross-side-kick' ||
+    name === 'leading-side-kick-cross'
+  ) target = rng.chance(0.48) ? 'body' : 'head';
+  else if (name === 'front-kick' || name === 'teep-rear-roundhouse') target = rng.chance(0.55) ? 'body' : 'head';
   else if (rng.chance(clamp(side.plan.bodyAttack * 0.3, 0.03, 0.3))) target = 'body';
 
   const power =
-    name === 'jab'
-      ? clamp(commit * 0.5, 0.05, 0.55)
-      : name === 'combination' ||
-          name === 'jab-cross' ||
-          name === 'double-jab-cross' ||
-          name === 'jab-cross-hook' ||
-          name === 'jab-low-kick' ||
-          name === 'jab-cross-low-kick' ||
-          name === 'cross-lead-hook-rear-kick' ||
-          name === 'jab-body-shot-head-hook' ||
-          name === 'hook-cross' ||
-          name === 'body-hook-head-hook' ||
-          name === 'jab-cross-uppercut' ||
-          name === 'lead-hook-rear-straight' ||
-          name === 'uppercut-hook' ||
-          name === 'body-jab-head-cross' ||
-          name === 'leg-kick-cross'
-        ? clamp(commit * 0.75, 0.1, 0.85)
-        : name === 'spinning-kick' || name === 'spinning-elbow' || name === 'head-kick' || name === 'jab-cross-high-kick' || name === 'overhand' || name === 'feint-overhand'
-          ? clamp(0.6 + commit * 0.4, 0.4, 1)
+    name === 'jab' || name === 'jeet-tek'
+      ? clamp(commit * 0.55, 0.1, 0.65)
+      : name === 'leading-side-kick' ||
+          name === 'body-hook-head-kick' ||
+          name === 'spinning-kick' ||
+          name === 'spinning-elbow' ||
+          name === 'head-kick' ||
+          name === 'jab-cross-high-kick' ||
+          name === 'overhand' ||
+          name === 'feint-overhand'
+        ? clamp(0.58 + commit * 0.4, 0.4, 1)
+        : name === 'combination' ||
+            name === 'jab-cross' ||
+            name === 'double-jab-cross' ||
+            name === 'jab-cross-hook' ||
+            name === 'jab-low-kick' ||
+            name === 'jab-cross-low-kick' ||
+            name === 'cross-lead-hook-rear-kick' ||
+            name === 'jab-body-shot-head-hook' ||
+            name === 'hook-cross' ||
+            name === 'body-hook-head-hook' ||
+            name === 'jab-cross-uppercut' ||
+            name === 'lead-hook-rear-straight' ||
+            name === 'uppercut-hook' ||
+            name === 'body-jab-head-cross' ||
+            name === 'leg-kick-cross' ||
+            name === 'jab-cross-body-hook' ||
+            name === 'double-jab-rear-uppercut' ||
+            name === 'lead-hook-cross-lead-hook' ||
+            name === 'jab-slip-counter-cross' ||
+            name === 'lead-uppercut-rear-hook-cross' ||
+            name === 'double-jab-lead-hook-cross' ||
+            name === 'jab-body-kick' ||
+            name === 'teep-cross-low-kick' ||
+            name === 'jab-rear-knee' ||
+            name === 'cross-lead-hook-body-kick' ||
+            name === 'teep-rear-roundhouse' ||
+            name === 'lead-hook-uppercut-low-kick' ||
+            name === 'straight-lead-cross-side-kick' ||
+            name === 'stop-kick-intercepting-cross' ||
+            name === 'hand-trap-lead-hook' ||
+            name === 'backfist-lead-low-kick' ||
+            name === 'side-step-counter-hook-cross' ||
+            name === 'straight-lead-leading-side-kick' ||
+            name === 'jeet-tek-lead-cross' ||
+            name === 'leading-side-kick-cross' ||
+            name === 'stop-kick-side-step-hook' ||
+            name === 'straight-lead-hook-leading-side-kick'
+          ? clamp(commit * 0.78, 0.15, 0.88)
           : clamp(commit, 0.08, 1);
 
   return { action: { kind: 'strike', name }, target, power };
@@ -442,9 +602,14 @@ function takedownOptions(st: FightState, side: SideState): Weighted<WrestlingAct
   const blocked = side.injuryEffects.some((i) => i.blocksTakedowns) ? 0.3 : 1;
   const pubPos = publicPosition(st.position, side.idx);
   const iqFactor = side.sub ? clamp(side.sub.fightIq / 75, 0.7, 1.25) : 1;
+  const favCombos = new Set(side.fighter.favoriteCombos ?? []);
   const tdMult = (td: WrestlingAction) => {
     let m = 1;
     if (signatureBonusForAction(side.fighter.signatureTechniques, td, pubPos)) m *= 1.28;
+    if (td === 'double-leg' && (favCombos.has('mma-jab-cross-double-leg') || favCombos.has('mma-leg-kick-jab-double-leg') || favCombos.has('bjj-double-leg-half-side'))) m *= 1.22;
+    if (td === 'single-leg' && (favCombos.has('mma-jab-level-change-single') || favCombos.has('bjj-single-leg-top-pass'))) m *= 1.22;
+    if (td === 'body-lock' && favCombos.has('mma-cross-lead-hook-body-lock')) m *= 1.22;
+    if (td === 'guard-pull' && favCombos.has('bjj-guard-pull-triangle-armbar')) m *= 1.3;
     if (side.lastFailedTd === td && (side.failedTdCount ?? 0) >= 2) m *= 0.35;
     else if (side.lastFailedTd === td && (side.failedTdCount ?? 0) === 1) m *= 0.65;
     return m;
@@ -729,16 +894,22 @@ function pickSubmission(rng: Rng, st: FightState, subs: SubmissionName[], side: 
     st.position.controller !== side.idx;
   const pubPos = publicPosition(st.position, side.idx);
   const favorites = side.fighter.favoriteSubmissions ?? [];
+  const favCombos = new Set(side.fighter.favoriteCombos ?? []);
   return rng.weighted(subs, (s) => {
     const base = fromBack ? BACK_SUBMISSION_SHARE[s] ?? SUBMISSION_COMMONNESS[s] : SUBMISSION_COMMONNESS[s];
     const sigBoost = signatureBonusForAction(side.fighter.signatureTechniques, s, pubPos) ? 1.32 : 1;
     const favBoost = favorites.includes(s) ? 2.75 : 1;
+    let chainBoost = 1;
+    if ((s === 'rear-naked-choke') && (favCombos.has('bjj-takedown-back-rnc') || favCombos.has('bjj-back-seatbelt-rnc'))) chainBoost = 1.28;
+    else if ((s === 'triangle-choke' || s === 'armbar') && favCombos.has('bjj-guard-pull-triangle-armbar')) chainBoost = 1.28;
+    else if (s === 'armbar' && favCombos.has('bjj-half-sweep-mount-armbar')) chainBoost = 1.28;
+    else if (s === 'guillotine' && (favCombos.has('bjj-fhl-guillotine') || favCombos.has('bjj-tdd-fhl-guillotine'))) chainBoost = 1.28;
     // Anti-spam: strongly penalize repeating the exact same failed submission without resetting.
     let spamPenalty = 1;
     if (side.lastFailedSub === s) {
       spamPenalty = (side.failedSubCount ?? 0) >= 2 ? 0.2 : 0.45;
     }
-    return Math.max(0.001, base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard) * sigBoost * favBoost * spamPenalty);
+    return Math.max(0.001, base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard) * sigBoost * favBoost * chainBoost * spamPenalty);
   });
 }
 

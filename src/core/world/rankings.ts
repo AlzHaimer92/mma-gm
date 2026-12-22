@@ -191,14 +191,14 @@ export function headToHeadAdjustment(
 }
 
 /** The margin a head to head correction clears the opponent by. */
-export const HEAD_TO_HEAD_MARGIN = 0.5;
-/** The most a single head to head result can be worth, so one win is not a shortcut to the top. */
-export const HEAD_TO_HEAD_MAX_BONUS = 22;
+export const HEAD_TO_HEAD_MARGIN = 1.0;
+/** The most a single head to head result can be worth, so one win clears a beaten opponent above you. */
+export const HEAD_TO_HEAD_MAX_BONUS = 32;
 
 /** How recent a head to head win has to be to override the points order. */
 export const HEAD_TO_HEAD_WINDOW_DAYS = 730;
 /** Bounded convergence passes, so the correction always terminates. */
-export const HEAD_TO_HEAD_PASSES = 3;
+export const HEAD_TO_HEAD_PASSES = 4;
 
 /**
  * The opponents who beat this fighter inside the head to head window and have not been beaten by

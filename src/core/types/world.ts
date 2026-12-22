@@ -472,14 +472,29 @@ export interface NewsItem {
   importance: 1 | 2 | 3 | 4 | 5;
 }
 
+export type SeasonAwardKey =
+  | 'fighter-of-the-year'
+  | 'knockout-of-the-year'
+  | 'submission-of-the-year'
+  | 'fight-of-the-year'
+  | 'prospect-of-the-year'
+  | 'comeback-of-the-year'
+  | 'upset-of-the-year'
+  | 'coach-of-the-year'
+  | 'gym-of-the-year';
+
 export interface SeasonAward {
   year: number;
-  key: 'fighter-of-the-year' | 'fight-of-the-year' | 'coach-of-the-year' | 'gym-of-the-year' | 'prospect-of-the-year' | 'comeback-of-the-year';
+  key: SeasonAwardKey;
   fighterId: FighterId | null;
   boutId: BoutId | null;
   gymId: GymId | null;
   staffId: StaffId | null;
   note: string;
+  organizationId?: string | null;
+  organizationName?: string | null;
+  divisionId?: DivisionId | null;
+  reason?: string | null;
 }
 
 export interface HallOfFameEntry {

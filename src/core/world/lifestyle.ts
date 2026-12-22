@@ -1,8 +1,8 @@
 import { clamp } from '../rng';
-import { formatMoney, type IsoDate } from '../types/common';
+import { addDays, formatMoney, type IsoDate } from '../types/common';
 import type { Fighter } from '../types/fighter';
 import type { SaveGame } from '../types/save';
-import { record } from './finance';
+import { financeStateFor, record } from './finance';
 
 /**
  * Fighter lifestyle, realistic career expenses, housing, vehicles, and international relocation.
@@ -134,7 +134,8 @@ export function acquireHousing(
   const country = fighter.residenceCountry ?? fighter.country;
   const quote = housingQuote(tierId, country);
   const upfront = tenure === 'own' ? quote.buyPrice : quote.monthlyRent * 2;
-  if (save.finance && save.finance.cash < upfront) {
+  const myFinance = financeStateFor(save, fighter.id);
+  if (myFinance.cash < upfront) {
     return {
       ok: false,
       message: `Not enough cash (${formatMoney(upfront)} required to ${tenure === 'own' ? 'buy' : 'move in and cover deposit'}).`,
@@ -192,7 +193,8 @@ export function repairHousing(save: SaveGame, fighter: Fighter): { ok: boolean; 
   if (h.condition >= 98) return { ok: false, message: `${h.label} is already in top condition.` };
   const prof = economyProfileForCountry(h.country);
   const cost = Math.round((100 - h.condition) * 85 * prof.costIndex);
-  if (save.finance && save.finance.cash < cost) {
+  const myFinance = financeStateFor(save, fighter.id);
+  if (myFinance.cash < cost) {
     return { ok: false, message: `Need ${formatMoney(cost)} for maintenance and repairs.` };
   }
   record(save, fighter.id, 'out', 'housing', cost, `Housing maintenance: ${h.label}`);
@@ -276,7 +278,8 @@ export function buyCar(
   if (!entry) return { ok: false, message: 'Vehicle not found in catalog.' };
   const country = fighter.residenceCountry ?? fighter.country;
   const quote = carQuote(entry, isUsed, country);
-  if (save.finance && save.finance.cash < quote.price) {
+  const myFinance = financeStateFor(save, fighter.id);
+  if (myFinance.cash < quote.price) {
     return {
       ok: false,
       message: `Need ${formatMoney(quote.price)} to buy a ${isUsed ? 'used' : 'new'} ${entry.brand} ${entry.model}.`,
@@ -321,7 +324,8 @@ export function serviceCar(save: SaveGame, fighter: Fighter, carId: string): { o
   if (!car) return { ok: false, message: 'Vehicle not found.' };
   if (car.condition >= 98) return { ok: false, message: `${car.brand} ${car.model} does not need service yet.` };
   const cost = Math.round((100 - car.condition) * 28 + car.yearlyService * 0.35);
-  if (save.finance && save.finance.cash < cost) {
+  const myFinance = financeStateFor(save, fighter.id);
+  if (myFinance.cash < cost) {
     return { ok: false, message: `Need ${formatMoney(cost)} to service ${car.brand} ${car.model}.` };
   }
   record(save, fighter.id, 'out', 'lifestyle', cost, `Service & repairs: ${car.brand} ${car.model}`);
@@ -356,14 +360,81 @@ export function purchaseCareerExpense(save: SaveGame, fighter: Fighter, key: str
   if (!item) return { ok: false, message: 'Unknown expense item.' };
   const prof = economyProfileForCountry(fighter.residenceCountry ?? fighter.country);
   const cost = Math.round(item.cost * prof.costIndex);
-  if (save.finance && save.finance.cash < cost) {
+  const myFinance = financeStateFor(save, fighter.id);
+  if (myFinance.cash < cost) {
     return { ok: false, message: `Need ${formatMoney(cost)} for ${item.label}.` };
   }
   record(save, fighter.id, 'out', item.category, cost, `${item.label} (${prof.country})`);
-  if (item.key === 'pr-marketing' || item.key === 'photo-shoot') {
-    if (fighter.fame) fighter.fame.recognition = clamp(fighter.fame.recognition + 1.5, 0, 100);
+  const boosts = (fighter.careerBoosts ??= {});
+  let effectNote = '';
+  switch (item.key) {
+    case 'private-lesson': {
+      boosts.privateLessonsLeft = Math.min(8, (boosts.privateLessonsLeft ?? 0) + 2);
+      if (fighter.subAttributes) {
+        // Modest immediate technical refinement without unrealistic base rating jumps.
+        const sa = fighter.subAttributes;
+        sa.accuracy = clamp(sa.accuracy + 0.35, 10, 99);
+        sa.timing = clamp(sa.timing + 0.35, 10, 99);
+        sa.fightIq = clamp(sa.fightIq + 0.25, 10, 99);
+      }
+      effectNote = ' Next 2 camp weeks gain specialist coaching bonus plus sharper timing & accuracy drills.';
+      break;
+    }
+    case 'sc-block': {
+      boosts.scBlockUntil = addDays(save.date, 28);
+      fighter.campSharpness = clamp((fighter.campSharpness ?? 0.5) + 0.04, 0, 1);
+      effectNote = ' Active for 28 days: stronger conditioning, cardio development, and fight-night stamina.';
+      break;
+    }
+    case 'sparring-partners': {
+      boosts.sparringPrepUntil = addDays(save.date, 35);
+      effectNote = ' Active for 35 days: higher sparring quality and better tactical familiarity for your next bout.';
+      break;
+    }
+    case 'travel-lodging': {
+      boosts.travelUpgradeUntil = addDays(save.date, 42);
+      fighter.morale = clamp(fighter.morale + 3, 0, 100);
+      fighter.happiness = clamp(fighter.happiness + 2, 0, 100);
+      effectNote = ' Active for 42 days: smoother travel recovery, lower weight-cut stress, and fresher fight-night readiness.';
+      break;
+    }
+    case 'pr-marketing': {
+      if (fighter.fame) {
+        fighter.fame.recognition = clamp(fighter.fame.recognition + 4.5, 0, 100);
+        fighter.fame.favorability = clamp(fighter.fame.favorability + 1.5, 1, 100);
+        fighter.fame.sponsorAppeal = clamp(fighter.fame.sponsorAppeal + 2.5, 0, 100);
+      }
+      if (fighter.social?.followers) {
+        fighter.social.followers.photo += Math.max(250, Math.round(fighter.social.followers.photo * 0.06));
+        fighter.social.followers.longform += Math.max(120, Math.round(fighter.social.followers.longform * 0.05));
+      }
+      fighter.popularity = clamp(fighter.popularity + 2.5, 0, 100);
+      effectNote = ' Recognition, fan growth, and sponsor appeal increased.';
+      break;
+    }
+    case 'photo-shoot': {
+      if (fighter.fame) {
+        fighter.fame.recognition = clamp(fighter.fame.recognition + 2.2, 0, 100);
+        fighter.fame.sponsorAppeal = clamp(fighter.fame.sponsorAppeal + 3.5, 0, 100);
+        fighter.fame.favorability = clamp(fighter.fame.favorability + 1.2, 1, 100);
+      }
+      if (fighter.social?.followers) {
+        fighter.social.followers.photo += Math.max(180, Math.round(fighter.social.followers.photo * 0.05));
+        fighter.social.followers.video += Math.max(160, Math.round(fighter.social.followers.video * 0.06));
+      }
+      effectNote = ' Sponsor appeal and social media reach improved.';
+      break;
+    }
+    case 'sponsor-pitch': {
+      boosts.sponsorPitchUntil = addDays(save.date, 42);
+      if (fighter.fame) {
+        fighter.fame.sponsorAppeal = clamp(fighter.fame.sponsorAppeal + 3, 0, 100);
+      }
+      effectNote = ' Active for 42 days: substantially higher odds of attracting commercial sponsor offers.';
+      break;
+    }
   }
-  return { ok: true, message: `Paid ${formatMoney(cost)} for ${item.label}.` };
+  return { ok: true, message: `Paid ${formatMoney(cost)} for ${item.label}.${effectNote}` };
 }
 
 // ---------------------------------------------------------------------------
@@ -381,7 +452,8 @@ export function relocateFighter(
   }
   const prof = economyProfileForCountry(targetCountry);
   const relocationCost = Math.round(3200 + prof.costIndex * 1800);
-  if (save.finance && save.finance.cash < relocationCost) {
+  const myFinance = financeStateFor(save, fighter.id);
+  if (myFinance.cash < relocationCost) {
     return {
       ok: false,
       message: `Need ${formatMoney(relocationCost)} to relocate to ${targetCountry} (flights, visas, moving costs).`,

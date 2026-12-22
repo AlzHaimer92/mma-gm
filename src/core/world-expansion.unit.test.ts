@@ -87,8 +87,8 @@ function makeTestSave(seed = 20261220): SaveGame {
 }
 
 describe('world expansion - backgrounds, personality & signatures', () => {
-  it('provides 18 backgrounds that allocate exact budget within [15, 90] with zero extra points', () => {
-    expect(FIGHTING_BACKGROUNDS.length).toBe(18);
+  it('provides 19 backgrounds that allocate exact budget within [15, 90] with zero extra points', () => {
+    expect(FIGHTING_BACKGROUNDS.length).toBe(19);
     const budget = 360;
     for (const bg of FIGHTING_BACKGROUNDS) {
       const r = allocateForBackground(bg.id, budget);

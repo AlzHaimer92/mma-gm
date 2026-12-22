@@ -1,5 +1,5 @@
 import type { SaveGame } from '../types/save';
-import { NICK_DIAZ_ACADEMY_ID } from './real-gyms-coaches';
+import { DRAGONS_WAY_ACADEMY_ID, NICK_DIAZ_ACADEMY_ID } from './real-gyms-coaches';
 
 export interface StartingGymOption {
   /** Key stored on CreatedFighterDraft ('auto' for automatic local assignment). */
@@ -35,6 +35,17 @@ export const STARTING_GYM_OPTIONS: StartingGymOption[] = [
     strengths: 'Tough cardio-driven rounds, sharp volume boxing, and gritty submission instincts.',
     exactGymId: NICK_DIAZ_ACADEMY_ID,
     match: /nick diaz academy/i,
+  },
+  {
+    key: 'dragons-way-academy',
+    name: "Dragon's Way Martial Arts Academy",
+    city: 'Hong Kong',
+    country: 'China',
+    disciplines: 'Jeet Kune Do (JKD), Intercepting Striking, Hand Trapping, Footwork',
+    coaches: 'Sifu Raymond Cheung (JKD Head Coach, OVR 95)',
+    strengths: 'Elite Hong Kong JKD academy specializing in timing, intercepting strikes, economical footwork, trapping, and tactical range control.',
+    exactGymId: DRAGONS_WAY_ACADEMY_ID,
+    match: /dragon's way martial arts academy/i,
   },
   {
     key: 'att',

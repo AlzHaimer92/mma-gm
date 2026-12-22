@@ -9,6 +9,13 @@ import {
 import { BUILDS, BUILD_LIST } from '@core/config/builds';
 import { PROMOTION_NAME } from '@core/config/branding';
 import {
+  availableCombosForBackground,
+  COMBO_DISCIPLINE_LABEL,
+  MAX_FAVORITE_COMBOS,
+  sanitizeFavoriteCombos,
+  type ComboDiscipline,
+} from '@core/config/combos';
+import {
   MAX_FAVORITE_SUBMISSIONS,
   sanitizeFavoriteSubmissions,
   SUBMISSION_CATALOG,
@@ -24,6 +31,7 @@ import {
   REGIONAL_PROMOTION_BY_ID,
 } from '@core/config/regional';
 import { bankForCountry, NAME_BANKS } from '@core/data/names';
+import { clamp } from '@core/rng';
 import { cleanNickname } from '@core/data/real-fighter';
 import { STARTING_GYM_OPTIONS } from '@core/data/starting-gyms';
 import { formatHeight } from '@core/types/common';
@@ -79,6 +87,8 @@ export interface CreatedFighterDraft {
   signatureTechniques: string[];
   /** Up to 4 favorite no-gi MMA submissions the fighter actively hunts when legally available. */
   favoriteSubmissions?: SubmissionName[];
+  /** Up to 5 favorite discipline combos prioritized naturally in the fight engine. */
+  favoriteCombos?: string[];
   startingGymKey: string;
   /** 14 detailed attributes (0 to 90), editable identically for Fighter 1 and Fighter 2. */
   subAttributes?: SubAttributes;
@@ -86,6 +96,8 @@ export interface CreatedFighterDraft {
   subManuallyEdited?: boolean;
   /** Individualized movement style selector. */
   movementStyle?: MovementStyle;
+  /** Permanent Pot cap chosen at creation (55 to 99). Never prevents aging decline. */
+  fixedPot?: number | null;
 }
 
 function physicalsFor(divisionId: DivisionId, build: keyof typeof BUILDS) {
@@ -153,6 +165,7 @@ export function createDefaultFighterDraft(overrides: Partial<CreatedFighterDraft
     personalityTraits: overrides.personalityTraits ? [...overrides.personalityTraits] : ['confident', 'disciplined'],
     signatureTechniques: overrides.signatureTechniques ? [...overrides.signatureTechniques] : [],
     favoriteSubmissions: sanitizeFavoriteSubmissions(overrides.favoriteSubmissions),
+    favoriteCombos: sanitizeFavoriteCombos(overrides.favoriteCombos, fightingBackground),
     startingGymKey: overrides.startingGymKey ?? 'auto',
     subAttributes: overrides.subAttributes ? { ...overrides.subAttributes } : defaultSubs,
     subManuallyEdited: overrides.subManuallyEdited ?? false,
@@ -201,6 +214,7 @@ export function updateDraftBackground(
     allocation: overwriteStats ? allocateForBackground(bgId, preset.points) : { ...draft.allocation },
     statsManuallyEdited: overwriteStats ? false : draft.statsManuallyEdited,
     signatureTechniques: (draft.signatureTechniques ?? []).filter((id) => validSigs.has(id)),
+    favoriteCombos: sanitizeFavoriteCombos(draft.favoriteCombos, bgId),
   };
 }
 
@@ -292,8 +306,10 @@ export function toCreateFighterInput(draft: CreatedFighterDraft, gymId: string |
     personalityTraits: (draft.personalityTraits ?? []).slice(0, 3),
     signatureTechniques: (draft.signatureTechniques ?? []).slice(0, 3),
     favoriteSubmissions: sanitizeFavoriteSubmissions(draft.favoriteSubmissions),
+    favoriteCombos: sanitizeFavoriteCombos(draft.favoriteCombos, draft.fightingBackground),
     subAttributes: draft.subAttributes ? { ...draft.subAttributes } : undefined,
     movementStyle: draft.movementStyle,
+    fixedPot: typeof draft.fixedPot === 'number' && Number.isFinite(draft.fixedPot) ? draft.fixedPot : null,
   };
 }
 
@@ -386,6 +402,17 @@ export function CreateFighterForm({
     }
     if (current.length >= MAX_FAVORITE_SUBMISSIONS) return;
     set('favoriteSubmissions', [...current, subId]);
+  };
+
+  const availableCombos = availableCombosForBackground(draft.fightingBackground);
+  const toggleFavoriteCombo = (comboId: string) => {
+    const current = draft.favoriteCombos ?? [];
+    if (current.includes(comboId)) {
+      set('favoriteCombos', current.filter((id) => id !== comboId));
+      return;
+    }
+    if (current.length >= MAX_FAVORITE_COMBOS) return;
+    set('favoriteCombos', [...current, comboId]);
   };
 
   return (
@@ -568,6 +595,22 @@ export function CreateFighterForm({
             </select>
           </div>
           <div className="field">
+            <label>
+              Permanent Pot cap ({draft.fixedPot ?? Math.max(createdOvr + 12, 78)})
+            </label>
+            <input
+              type="range"
+              min={Math.max(45, createdOvr)}
+              max={99}
+              step={1}
+              value={clamp(draft.fixedPot ?? Math.max(createdOvr + 12, 78), Math.max(45, createdOvr), 99)}
+              onChange={(e) => set('fixedPot', Number(e.target.value))}
+            />
+            <span className="small dim">
+              Permanent career Pot ceiling. Never changes later, does not guarantee reaching it, and does not stop aging decline.
+            </span>
+          </div>
+          <div className="field">
             <label>Starting gym</label>
             <select value={draft.startingGymKey} onChange={(e) => set('startingGymKey', e.target.value)}>
               {STARTING_GYM_OPTIONS.map((g) => (
@@ -662,6 +705,43 @@ export function CreateFighterForm({
                     onClick={() => toggleFavoriteSubmission(sub.id)}
                   >
                     {sub.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+
+      <h3 className="mt">
+        Favorite combos ({(draft.favoriteCombos ?? []).length} / {MAX_FAVORITE_COMBOS})
+      </h3>
+      <p className="small dim">
+        Choose up to {MAX_FAVORITE_COMBOS} combinations suited to your {bgDef.label} background. Favorite combos
+        increase natural tendency during valid ranges and positions without forcing spam or automatic success.
+      </p>
+      {(['boxing', 'kickboxing-muay-thai', 'jkd', 'mma', 'grappling-bjj'] as ComboDiscipline[]).map((disc) => {
+        const items = availableCombos.filter((c) => c.discipline === disc);
+        if (items.length === 0) return null;
+        return (
+          <div key={disc} className="mt">
+            <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>
+              {COMBO_DISCIPLINE_LABEL[disc]}
+            </div>
+            <div className="row tight" style={{ flexWrap: 'wrap', gap: 5 }}>
+              {items.map((combo) => {
+                const active = (draft.favoriteCombos ?? []).includes(combo.id);
+                const disabled = !active && (draft.favoriteCombos ?? []).length >= MAX_FAVORITE_COMBOS;
+                return (
+                  <button
+                    key={combo.id}
+                    type="button"
+                    className={active ? 'small primary' : 'small'}
+                    disabled={disabled}
+                    title={combo.description}
+                    onClick={() => toggleFavoriteCombo(combo.id)}
+                  >
+                    {combo.label}
                   </button>
                 );
               })}

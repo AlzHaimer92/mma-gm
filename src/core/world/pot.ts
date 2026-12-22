@@ -165,6 +165,12 @@ export interface PotUpdateOptions {
  * Also refreshes the displayed confidence, which is cheap.
  */
 export function updatePot(save: SaveGame, fighter: Fighter, opts: PotUpdateOptions = {}): number {
+  if (typeof fighter.fixedPot === 'number' && Number.isFinite(fighter.fixedPot)) {
+    const fixed = clamp(Math.round(fighter.fixedPot), 35, 99);
+    fighter.pot = fixed;
+    fighter.potConfidence = 'high';
+    return fixed;
+  }
   const tier = opts.tier ?? potTierFor(save, fighter);
   if (tier === 'retired' && fighter.pot > 0 && !opts.force) return fighter.pot;
 
@@ -245,6 +251,11 @@ export function refreshPotForAll(save: SaveGame, opts: { onlyChanged?: boolean }
   const cache = cacheOf(save);
   for (const fighter of Object.values(save.fighters)) {
     if (fighter.retired) continue;
+    if (typeof fighter.fixedPot === 'number' && Number.isFinite(fighter.fixedPot)) {
+      fighter.pot = clamp(Math.round(fighter.fixedPot), 35, 99);
+      cached++;
+      continue;
+    }
     const tier = potTierFor(save, fighter);
     const key = potCacheKey(save, fighter, tier);
     if (opts.onlyChanged !== false && cache[fighter.id]?.key === key) {
@@ -271,8 +282,11 @@ export function prunePotCache(save: SaveGame): number {
   return removed;
 }
 
-/** Displayed Pot never sits below current Ovr, whatever the cache holds. */
+/** Displayed Pot returns fixedPot permanently when chosen at creation; otherwise never sits below current Ovr. */
 export function displayedPot(fighter: Fighter): number {
+  if (typeof fighter.fixedPot === 'number' && Number.isFinite(fighter.fixedPot)) {
+    return clamp(Math.round(fighter.fixedPot), 35, 99);
+  }
   return clamp(fighter.pot, Math.round(ovrRaw(fighter.ratings)), 99);
 }
 

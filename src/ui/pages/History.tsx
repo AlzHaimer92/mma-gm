@@ -97,13 +97,24 @@ export function HistoryPage() {
         </table>
       </Panel>
 
-      <Panel title="Awards" flush>
+      <Panel
+        title={
+          <span className="row between" style={{ width: '100%' }}>
+            <span>Awards</span>
+            <Link to="/awards" className="small">
+              Full ceremony & fan favorites
+            </Link>
+          </span>
+        }
+        flush
+      >
         <table>
           <thead>
             <tr>
               <th className="num">Year</th>
               <th>Award</th>
               <th>Winner</th>
+              <th>Org</th>
               <th>Note</th>
             </tr>
           </thead>
@@ -126,12 +137,21 @@ export function HistoryPage() {
                       '-'
                     )}
                   </td>
-                  <td className="small dim wrap">{a.note}</td>
+                  <td className="small dim">{a.organizationName ?? 'UFC'}</td>
+                  <td className="small dim wrap">
+                    {a.reason ?? a.note}
+                    {a.boutId && (
+                      <>
+                        {' '}
+                        <Link to={`/fight/${a.boutId}`}>bout</Link>
+                      </>
+                    )}
+                  </td>
                 </tr>
               ))}
             {save.history.awards.length === 0 && (
               <tr>
-                <td colSpan={4} className="dim small">
+                <td colSpan={5} className="dim small">
                   Awards are decided at the end of each calendar year.
                 </td>
               </tr>

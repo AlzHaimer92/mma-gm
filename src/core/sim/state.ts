@@ -162,6 +162,7 @@ export interface SideState {
   oppLastAction?: string | null;
   oppActionRepeatCount?: number;
   lastKickThrownClock?: number;
+  lastStrikeThrown?: string | null;
   adaptedTags?: string[];
   cornerCue?: string | null;
   /** Hard recursion guard ensuring chained follow-ups never loop infinitely (max 1). */

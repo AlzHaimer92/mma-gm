@@ -19,8 +19,9 @@ import {
   type SocialProfile,
 } from '../types/identity';
 import type { SaveGame } from '../types/save';
-import { record, sponsorsFor } from './finance';
+import { financeStateFor, record, sponsorsFor } from './finance';
 import { addHypeMoment, escalateRivalry, findRivalry } from './hype';
+import { isPlayerFighter } from './player-roster';
 
 /**
  * Personality, activity, fame and social media.
@@ -686,13 +687,14 @@ export function performSocialAction(save: SaveGame, fighter: Fighter, key: Socia
         out.succeeded = false;
         break;
       }
-      const affordable = save.player.fighterId !== fighter.id || (save.finance?.cash ?? 0) >= SOCIAL_MANAGER_FEE;
+      const isPlayer = isPlayerFighter(save, fighter.id);
+      const affordable = !isPlayer || financeStateFor(save, fighter.id).cash >= SOCIAL_MANAGER_FEE;
       if (!affordable) {
         out.detail = 'A manager wants more than you can pay right now.';
         out.succeeded = false;
         break;
       }
-      if (save.player.fighterId === fighter.id) {
+      if (isPlayer) {
         record(save, fighter.id, 'out', 'media-management', SOCIAL_MANAGER_FEE, 'Social media manager');
       }
       social.engagement = clamp(social.engagement + 14, 0, SOCIAL_MANAGER_ENGAGEMENT_CAP);

@@ -2,10 +2,12 @@ import { clamp, Rng } from '../rng';
 import { isMainResult, mainRosterFighters } from './circuit';
 import { ageOn, daysBetween, formatClock, formatDate, yearOf, type FighterId, type IsoDate } from '../types/common';
 import { isChampionshipBout, isFinish, METHOD_LABEL, METHOD_PHRASE, type FightResult } from '../types/fight';
-import type { Fighter } from '../types/fighter';
+import { ovrDisplayed, type Fighter } from '../types/fighter';
 import type { HallOfFameEntry, NewsItem, SeasonAward } from '../types/world';
 import type { SaveGame } from '../types/save';
-import { DIVISIONS } from '../config/divisions';
+import { DIVISION_BY_ID, DIVISIONS } from '../config/divisions';
+import { PROMOTION_ABBREVIATION } from '../config/branding';
+import { REGIONAL_PROMOTION_BY_ID } from '../config/regional';
 
 /**
  * World history: news, records, seasonal awards and the Hall of Fame.
@@ -247,90 +249,355 @@ export function buildRecordBooks(save: SaveGame): RecordBook[] {
 /** How each award reads as a title. */
 export const AWARD_LABEL: Record<SeasonAward['key'], string> = {
   'fighter-of-the-year': 'Fighter of the Year',
+  'knockout-of-the-year': 'Knockout of the Year',
+  'submission-of-the-year': 'Submission of the Year',
   'fight-of-the-year': 'Fight of the Year',
   'prospect-of-the-year': 'Prospect of the Year',
+  'comeback-of-the-year': 'Comeback of the Year',
+  'upset-of-the-year': 'Upset of the Year',
   'gym-of-the-year': 'Gym of the Year',
   'coach-of-the-year': 'Coach of the Year',
-  'comeback-of-the-year': 'Comeback of the Year',
 };
 
+/** Resolves the organization ID and short label for a stored bout result. */
+export function resolveOrganizationForResult(
+  save: SaveGame,
+  r: FightResult
+): { id: string; name: string; prestige: number } {
+  const ev = save.events[r.eventId];
+  if (!ev?.promotionId) {
+    return { id: 'ufc', name: PROMOTION_ABBREVIATION, prestige: 1 };
+  }
+  const promo = REGIONAL_PROMOTION_BY_ID[ev.promotionId];
+  if (!promo) return { id: ev.promotionId, name: ev.promotionId.toUpperCase(), prestige: 0.78 };
+  const prestige = promo.level === 3 ? 0.9 : promo.level === 2 ? 0.84 : 0.76;
+  return { id: promo.id, name: promo.abbreviation, prestige };
+}
+
+function recordFighterAward(f: Fighter | undefined, label: string, popBoost: number): void {
+  if (!f) return;
+  if (!f.awards.includes(label)) f.awards.push(label);
+  f.popularity = clamp(f.popularity + popBoost, 1, 100);
+  f.popularityPeak = Math.max(f.popularityPeak ?? f.popularity, f.popularity);
+}
+
 export function computeSeasonAwards(save: SaveGame, year: number): SeasonAward[] {
-  // The promotion's awards, judged on the promotion's fights. A regional card once won Fight of
-  // the Year, and an amateur's wins counted toward Fighter of the Year.
-  const yearResults = Object.values(save.history.results).filter((r) => yearOf(r.date) === year && isMainResult(save, r));
+  // Judge across every non-amateur organization in the save (UFC and all regional promotions).
+  const yearResults = Object.values(save.history.results).filter(
+    (r) => yearOf(r.date) === year && !save.bouts[r.boutId]?.isAmateur
+  );
   if (yearResults.length === 0) return [];
   const awards: SeasonAward[] = [];
 
-  // Fighter of the year: quality of wins, title activity, finishes.
+  // Track each fighter's best win result for linking org/division metadata cleanly.
   const scores = new Map<FighterId, number>();
+  const winsByFighter = new Map<FighterId, FightResult[]>();
   for (const r of yearResults) {
     if (!r.winnerId) continue;
     const winner = save.fighters[r.winnerId];
     const loser = r.loserId ? save.fighters[r.loserId] : null;
     if (!winner) continue;
+    const org = resolveOrganizationForResult(save, r);
     let s = 10;
     if (isChampionshipBout(r)) s += r.isTitleFight ? 30 : 22;
     if (isFinish(r.method)) s += 12;
-    if (loser?.ranking !== null && loser?.ranking !== undefined) s += clamp(18 - loser.ranking, 2, 17);
-    if (loser?.isChampion) s += 18;
+    if (loser) {
+      const oppOvr = ovrDisplayed(loser.ratings);
+      s += clamp((oppOvr - 58) * 0.45, 0, 14);
+      if (loser.ranking !== null && loser.ranking !== undefined) s += clamp(18 - loser.ranking, 2, 17);
+      if (loser.isChampion) s += 18;
+    }
     s += r.fightQuality * 0.12;
+    s *= org.prestige;
     scores.set(winner.id, (scores.get(winner.id) ?? 0) + s);
+    const list = winsByFighter.get(winner.id) ?? [];
+    list.push(r);
+    winsByFighter.set(winner.id, list);
   }
+
+  // 1. Fighter of the Year
   const foy = [...scores.entries()].sort((a, b) => b[1] - a[1])[0];
   if (foy) {
     const f = save.fighters[foy[0]];
+    const myWins = winsByFighter.get(foy[0]) ?? [];
+    const finishes = myWins.filter((r) => isFinish(r.method)).length;
+    const titleWins = myWins.filter((r) => isChampionshipBout(r)).length;
+    const bestWin = myWins.slice().sort((a, b) => b.fightQuality - a.fightQuality)[0] ?? null;
+    const org = bestWin ? resolveOrganizationForResult(save, bestWin) : { id: 'ufc', name: PROMOTION_ABBREVIATION, prestige: 1 };
+    const reason = `${myWins.length} win${myWins.length === 1 ? '' : 's'}${finishes ? `, ${finishes} finish${finishes === 1 ? '' : 'es'}` : ''}${titleWins ? `, ${titleWins} title win${titleWins === 1 ? '' : 's'}` : ''} in ${org.name}.`;
     awards.push({
       year,
       key: 'fighter-of-the-year',
       fighterId: foy[0],
-      boutId: null,
-      gymId: null,
+      boutId: bestWin?.boutId ?? null,
+      gymId: f?.gymId ?? null,
       staffId: null,
-      note: `${f?.name ?? 'Unknown'} on the strength of the year's results.`,
+      organizationId: org.id,
+      organizationName: org.name,
+      divisionId: f?.divisionId ?? bestWin?.divisionId ?? null,
+      reason,
+      note: `${f?.name ?? 'Unknown'}: ${reason}`,
     });
-    if (f) f.awards.push(`Fighter of the Year ${year}`);
+    recordFighterAward(f, `Fighter of the Year ${year}`, 5.5);
   }
 
-  // Fight of the year.
-  const fotyResult = [...yearResults].sort((a, b) => b.fightQuality - a.fightQuality)[0];
-  if (fotyResult) {
-    const a = save.fighters[fotyResult.fighterAId];
-    const b = save.fighters[fotyResult.fighterBId];
+  // 2. Knockout of the Year
+  const isKoMethod = (m: FightResult['method']) =>
+    m === 'ko' || m === 'tko-strikes' || m === 'tko-ground-strikes';
+  const koBest = yearResults
+    .filter((r) => isKoMethod(r.method) && Boolean(r.winnerId))
+    .map((r) => {
+      const loser = r.loserId ? save.fighters[r.loserId] : null;
+      const org = resolveOrganizationForResult(save, r);
+      const isCleanKo = r.method === 'ko';
+      const totalSec = (r.endRound - 1) * 300 + r.endTimeSeconds;
+      const speedBonus = clamp(18 - totalSec / 65, 0, 16);
+      const oppOvr = loser ? ovrDisplayed(loser.ratings) : 60;
+      const rankScore = loser?.ranking !== null && loser?.ranking !== undefined ? clamp(16 - loser.ranking, 1, 15) : 0;
+      const kdCount = (r.winnerId === r.fighterAId ? r.totalsA.knockdowns : r.totalsB.knockdowns) ?? 0;
+      const score =
+        ((isCleanKo ? 34 : 20) +
+          speedBonus +
+          r.fightQuality * 0.28 +
+          oppOvr * 0.25 +
+          rankScore +
+          kdCount * 4 +
+          (isChampionshipBout(r) ? 14 : 0)) *
+        org.prestige;
+      return { r, score, org };
+    })
+    .sort((a, b) => b.score - a.score)[0];
+  if (koBest && koBest.r.winnerId) {
+    const r = koBest.r;
+    const wid = r.winnerId!;
+    const w = save.fighters[wid];
+    const l = r.loserId ? save.fighters[r.loserId] : null;
+    const strikeLabel = r.finishingStrike ? ` with ${r.finishingStrike.replace(/-/g, ' ')}` : '';
+    const reason = `${METHOD_LABEL[r.method]}${strikeLabel} vs ${l?.name ?? 'opponent'} (R${r.endRound} ${formatClock(r.endTimeSeconds)}) in ${koBest.org.name}.`;
+    awards.push({
+      year,
+      key: 'knockout-of-the-year',
+      fighterId: wid,
+      boutId: r.boutId,
+      gymId: w?.gymId ?? null,
+      staffId: null,
+      organizationId: koBest.org.id,
+      organizationName: koBest.org.name,
+      divisionId: r.divisionId,
+      reason,
+      note: `${w?.name ?? 'Unknown'}: ${reason}`,
+    });
+    recordFighterAward(w, `Knockout of the Year ${year}`, 4.2);
+  }
+
+  // 3. Submission of the Year
+  const subBest = yearResults
+    .filter((r) => (r.method === 'submission' || r.method === 'technical-submission') && Boolean(r.winnerId))
+    .map((r) => {
+      const loser = r.loserId ? save.fighters[r.loserId] : null;
+      const org = resolveOrganizationForResult(save, r);
+      const subDef = loser ? (loser.ratings.submissions * 0.55 + loser.ratings.grappling * 0.45) : 60;
+      const rankScore = loser?.ranking !== null && loser?.ranking !== undefined ? clamp(16 - loser.ranking, 1, 15) : 0;
+      const subBonus = r.submissionName && !['rear-naked-choke', 'guillotine'].includes(r.submissionName) ? 9 : 4;
+      const score =
+        (26 +
+          subBonus +
+          subDef * 0.3 +
+          r.fightQuality * 0.25 +
+          rankScore +
+          (isChampionshipBout(r) ? 14 : 0) +
+          (r.endRound === 1 ? 6 : 0)) *
+        org.prestige;
+      return { r, score, org };
+    })
+    .sort((a, b) => b.score - a.score)[0];
+  if (subBest && subBest.r.winnerId) {
+    const r = subBest.r;
+    const wid = r.winnerId!;
+    const w = save.fighters[wid];
+    const l = r.loserId ? save.fighters[r.loserId] : null;
+    const subLabel = r.submissionName ? r.submissionName.replace(/-/g, ' ') : 'submission';
+    const reason = `${subLabel} finish vs ${l?.name ?? 'opponent'} (R${r.endRound} ${formatClock(r.endTimeSeconds)}) in ${subBest.org.name}.`;
+    awards.push({
+      year,
+      key: 'submission-of-the-year',
+      fighterId: wid,
+      boutId: r.boutId,
+      gymId: w?.gymId ?? null,
+      staffId: null,
+      organizationId: subBest.org.id,
+      organizationName: subBest.org.name,
+      divisionId: r.divisionId,
+      reason,
+      note: `${w?.name ?? 'Unknown'}: ${reason}`,
+    });
+    recordFighterAward(w, `Submission of the Year ${year}`, 4.0);
+  }
+
+  // 4. Fight of the Year
+  const fotyBest = yearResults
+    .map((r) => {
+      const org = resolveOrganizationForResult(save, r);
+      const totalSig = r.totalsA.sigStrikesLanded + r.totalsB.sigStrikesLanded;
+      const closeness = 1 - Math.abs(r.totalsA.sigStrikesLanded - r.totalsB.sigStrikesLanded) / Math.max(20, totalSig);
+      const drama =
+        r.totalsA.knockdowns * 8 +
+        r.totalsB.knockdowns * 8 +
+        (r.totalsA.submissionAttempts + r.totalsB.submissionAttempts) * 3.5;
+      const score = (r.fightQuality + closeness * 16 + drama + (isChampionshipBout(r) ? 10 : 0)) * (0.9 + org.prestige * 0.1);
+      return { r, score, org };
+    })
+    .sort((a, b) => b.score - a.score)[0];
+  if (fotyBest) {
+    const r = fotyBest.r;
+    const a = save.fighters[r.fighterAId];
+    const b = save.fighters[r.fighterBId];
+    const reason = `${a?.name ?? '?'} vs ${b?.name ?? '?'} (${Math.round(r.fightQuality)} quality, R${r.endRound} ${METHOD_LABEL[r.method]}) in ${fotyBest.org.name}.`;
     awards.push({
       year,
       key: 'fight-of-the-year',
-      fighterId: null,
-      boutId: fotyResult.boutId,
+      fighterId: r.winnerId,
+      boutId: r.boutId,
       gymId: null,
       staffId: null,
-      note: `${a?.name ?? '?'} against ${b?.name ?? '?'}, ${formatDate(fotyResult.date)}.`,
+      organizationId: fotyBest.org.id,
+      organizationName: fotyBest.org.name,
+      divisionId: r.divisionId,
+      reason,
+      note: reason,
     });
+    recordFighterAward(a, `Fight of the Year ${year}`, 3.2);
+    recordFighterAward(b, `Fight of the Year ${year}`, 3.2);
   }
 
-  // Prospect of the year: best year by a fighter aged twenty six or under at the end of the year,
-  // with few promotional fights. The age is the one on 31 December of the award year, not the age
-  // the fighter had when the save began.
+  // 5. Prospect of the Year (under 27 on Dec 31, early career across any organization)
   const prospects = [...scores.entries()]
     .map(([id, s]) => ({ f: save.fighters[id], s }))
-    .filter(
-      (x) => x.f && (ageOn(x.f.birthDate, `${year}-12-31`) ?? x.f.ageAtSnapshot ?? 30) < 27 && x.f.ufcRecord.wins + x.f.ufcRecord.losses <= 6
-    )
+    .filter((x) => {
+      if (!x.f) return false;
+      const age = ageOn(x.f.birthDate, `${year}-12-31`) ?? x.f.ageAtSnapshot ?? 30;
+      const mainBouts = x.f.ufcRecord.wins + x.f.ufcRecord.losses;
+      const proBouts = x.f.record.wins + x.f.record.losses;
+      return age < 27 && (mainBouts <= 6 && proBouts <= 14);
+    })
     .sort((a, b) => b.s - a.s)[0];
   if (prospects) {
+    const myWins = winsByFighter.get(prospects.f.id) ?? [];
+    const bestWin = myWins.slice().sort((a, b) => b.fightQuality - a.fightQuality)[0] ?? null;
+    const org = bestWin ? resolveOrganizationForResult(save, bestWin) : { id: prospects.f.circuit ?? 'ufc', name: (prospects.f.circuit ?? PROMOTION_ABBREVIATION).toUpperCase(), prestige: 1 };
+    const reason = `${myWins.length} win${myWins.length === 1 ? '' : 's'} at age ${ageOn(prospects.f.birthDate, `${year}-12-31`) ?? prospects.f.ageAtSnapshot ?? 25} in ${org.name}.`;
     awards.push({
       year,
       key: 'prospect-of-the-year',
       fighterId: prospects.f.id,
-      boutId: null,
-      gymId: null,
+      boutId: bestWin?.boutId ?? null,
+      gymId: prospects.f.gymId,
       staffId: null,
-      note: `${prospects.f.name} was the year's standout young fighter.`,
+      organizationId: org.id,
+      organizationName: org.name,
+      divisionId: prospects.f.divisionId,
+      reason,
+      note: `${prospects.f.name}: ${reason}`,
     });
+    recordFighterAward(prospects.f, `Prospect of the Year ${year}`, 3.5);
   }
 
-  // Gym of the year: results plus titles produced.
-  const gymScores = new Map<string, number>();
+  // 6. Comeback of the Year: biggest turnaround inside this year after 2+ straight losses.
+  const lastYearWinner = save.history.awards.find((a) => a.key === 'comeback-of-the-year' && a.year === year - 1)?.fighterId ?? null;
+  const yearFighterIds = new Set<FighterId>();
   for (const r of yearResults) {
+    if (r.winnerId) yearFighterIds.add(r.winnerId);
+  }
+  let comeback: { f: Fighter; skid: number; wins: number; lastWin: FightResult | null } | null = null;
+  for (const id of yearFighterIds) {
+    const f = save.fighters[id];
+    if (!f || f.retired || id === lastYearWinner) continue;
+    const history = f.boutIds
+      .map((bid) => save.history.results[bid])
+      .filter((r): r is FightResult => Boolean(r) && !save.bouts[r.boutId]?.isAmateur)
+      .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+    const firstWin = history.findIndex((r) => yearOf(r.date) === year && r.winnerId === id);
+    if (firstWin < 0) continue;
+    let skid = 0;
+    for (let i = firstWin - 1; i >= 0 && history[i].loserId === id; i--) skid++;
+    if (skid < 2) continue;
+    const yearWins = history.slice(firstWin).filter((r) => yearOf(r.date) === year && r.winnerId === id);
+    const wins = yearWins.length;
+    if (!comeback || wins > comeback.wins || (wins === comeback.wins && skid > comeback.skid)) {
+      comeback = { f, skid, wins, lastWin: yearWins[yearWins.length - 1] ?? null };
+    }
+  }
+  if (comeback) {
+    const { f, skid, wins, lastWin } = comeback;
+    const org = lastWin ? resolveOrganizationForResult(save, lastWin) : { id: f.circuit ?? 'ufc', name: (f.circuit ?? PROMOTION_ABBREVIATION).toUpperCase(), prestige: 1 };
+    const reason = `Rebounded from ${skid} straight losses to win ${wins} fight${wins === 1 ? '' : 's'} in ${year} (${org.name}).`;
+    awards.push({
+      year,
+      key: 'comeback-of-the-year',
+      fighterId: f.id,
+      boutId: lastWin?.boutId ?? null,
+      gymId: f.gymId,
+      staffId: null,
+      organizationId: org.id,
+      organizationName: org.name,
+      divisionId: f.divisionId,
+      reason,
+      note: `${f.name}: ${reason}`,
+    });
+    recordFighterAward(f, `Comeback of the Year ${year}`, 3.0);
+  }
+
+  // 7. Upset of the Year: biggest real underdog win by ranking gap, OVR deficit, and finish bonus.
+  const upsetBest = yearResults
+    .filter((r) => r.winnerId && r.loserId)
+    .map((r) => {
+      const w = save.fighters[r.winnerId!];
+      const l = save.fighters[r.loserId!];
+      if (!w || !l) return null;
+      const org = resolveOrganizationForResult(save, r);
+      const rankW = r.winnerId === r.fighterAId ? r.rankA : r.rankB;
+      const rankL = r.winnerId === r.fighterAId ? r.rankB : r.rankA;
+      const effRankW = rankW === undefined || rankW === null ? 20 : rankW;
+      const effRankL = rankL === undefined || rankL === null ? 20 : rankL;
+      const rankGap = effRankW - effRankL; // positive means winner ranked worse than loser
+      const ovrGap = ovrDisplayed(l.ratings) - ovrDisplayed(w.ratings);
+      if (rankGap <= 0 && ovrGap < 4) return null;
+      const score =
+        (Math.max(0, rankGap) * 2.6 +
+          Math.max(0, ovrGap) * 3.1 +
+          (isFinish(r.method) ? 8 : 0) +
+          (isChampionshipBout(r) ? 14 : 0) +
+          (rankL === 0 ? 12 : 0)) *
+        org.prestige;
+      return { r, w, l, rankGap, ovrGap, score, org };
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x))
+    .sort((a, b) => b.score - a.score)[0];
+  if (upsetBest) {
+    const { r, w, l, rankGap, ovrGap, org } = upsetBest;
+    const gapText = rankGap > 0 ? `${rankGap}-place ranking upset` : `${ovrGap} OVR underdog win`;
+    const reason = `${w.name} pulled a ${gapText} over ${l.name} (${METHOD_LABEL[r.method]}, R${r.endRound}) in ${org.name}.`;
+    awards.push({
+      year,
+      key: 'upset-of-the-year',
+      fighterId: w.id,
+      boutId: r.boutId,
+      gymId: w.gymId,
+      staffId: null,
+      organizationId: org.id,
+      organizationName: org.name,
+      divisionId: r.divisionId,
+      reason,
+      note: reason,
+    });
+    recordFighterAward(w, `Upset of the Year ${year}`, 4.5);
+  }
+
+  // 8. Gym of the Year & 9. Coach of the Year (main promotion focus preserved, with full org attribution)
+  const mainResults = yearResults.filter((r) => isMainResult(save, r));
+  const gymPool = mainResults.length > 0 ? mainResults : yearResults;
+  const gymScores = new Map<string, number>();
+  for (const r of gymPool) {
     if (!r.winnerId) continue;
     const w = save.fighters[r.winnerId];
     if (!w?.gymId) continue;
@@ -339,6 +606,7 @@ export function computeSeasonAwards(save: SaveGame, year: number): SeasonAward[]
   const goy = [...gymScores.entries()].sort((a, b) => b[1] - a[1])[0];
   if (goy) {
     const gym = save.gyms[goy[0]];
+    const reason = `${gym?.name ?? 'Unknown gym'} produced the year's best combined team results.`;
     awards.push({
       year,
       key: 'gym-of-the-year',
@@ -346,11 +614,15 @@ export function computeSeasonAwards(save: SaveGame, year: number): SeasonAward[]
       boutId: null,
       gymId: goy[0],
       staffId: null,
-      note: `${gym?.name ?? 'Unknown gym'} produced the year's best team results.`,
+      organizationId: 'all',
+      organizationName: 'All Organizations',
+      divisionId: null,
+      reason,
+      note: reason,
     });
-    // Coach of the year goes to the head coach of that gym.
     const head = gym?.staffIds.map((id) => save.staff[id]).find((s) => s && s.role === 'head-coach');
     if (head) {
+      const coachReason = `${head.name} led ${gym?.name ?? 'the gym'} to Gym of the Year.`;
       awards.push({
         year,
         key: 'coach-of-the-year',
@@ -358,57 +630,23 @@ export function computeSeasonAwards(save: SaveGame, year: number): SeasonAward[]
         boutId: null,
         gymId: goy[0],
         staffId: head.id,
-        note: `${head.name} of ${gym?.name ?? 'the gym'}.`,
+        organizationId: 'all',
+        organizationName: 'All Organizations',
+        divisionId: null,
+        reason: coachReason,
+        note: coachReason,
       });
     }
   }
 
-  // Comeback of the year: the biggest turnaround inside this year. A fighter qualifies by going
-  // into their first win of the year on a run of two or more losses, and is scored by the wins
-  // that followed in the year. It used to read the current win streak against career losses,
-  // which ignored the year entirely and gave one long streak the award two years running.
-  const lastYearWinner = save.history.awards.find((a) => a.key === 'comeback-of-the-year' && a.year === year - 1)?.fighterId ?? null;
-  const yearFighterIds = new Set<FighterId>();
-  for (const r of yearResults) {
-    if (r.winnerId) yearFighterIds.add(r.winnerId);
-  }
-  let comeback: { f: Fighter; skid: number; wins: number } | null = null;
-  for (const id of yearFighterIds) {
-    const f = save.fighters[id];
-    if (!f || f.retired || f.circuit || id === lastYearWinner) continue;
-    const history = f.boutIds
-      .map((bid) => save.history.results[bid])
-      .filter((r): r is FightResult => Boolean(r) && isMainResult(save, r))
-      .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
-    const firstWin = history.findIndex((r) => yearOf(r.date) === year && r.winnerId === id);
-    if (firstWin < 0) continue;
-    let skid = 0;
-    for (let i = firstWin - 1; i >= 0 && history[i].loserId === id; i--) skid++;
-    if (skid < 2) continue;
-    const wins = history.slice(firstWin).filter((r) => yearOf(r.date) === year && r.winnerId === id).length;
-    if (!comeback || wins > comeback.wins || (wins === comeback.wins && skid > comeback.skid)) comeback = { f, skid, wins };
-  }
-  if (comeback) {
-    const { f, skid, wins } = comeback;
-    awards.push({
-      year,
-      key: 'comeback-of-the-year',
-      fighterId: f.id,
-      boutId: null,
-      gymId: null,
-      staffId: null,
-      note: `${f.name} came off ${skid} straight losses to win ${wins === 1 ? 'a fight' : `${wins} fights`} in ${year}.`,
-    });
-  }
-
   save.history.awards.push(...awards);
   for (const a of awards) {
+    const divLabel = a.divisionId ? ` (${DIVISION_BY_ID[a.divisionId]?.name ?? a.divisionId})` : '';
     pushNews(save, {
-      // Dated when it is announced. A back dated item sat at the top of the feed under an older date.
       date: save.date,
-      headline: `${AWARD_LABEL[a.key]} ${year}`,
+      headline: `${AWARD_LABEL[a.key]} ${year}${divLabel}`,
       body: a.note,
-      tags: ['award', String(year)],
+      tags: ['award', String(year), ...(a.organizationId ? [a.organizationId] : [])],
       fighterIds: a.fighterId ? [a.fighterId] : [],
       importance: 3,
     });

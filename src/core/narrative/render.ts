@@ -161,6 +161,10 @@ export class FightNarrator {
    * modifies simulation state, so commentary can never change what happened.
    */
   render(e: FightEvent): string | null {
+    if (e.text && (e.tags.includes('gesture') || e.tags.includes('corner'))) {
+      this.remember(e.text);
+      return e.text;
+    }
     let text = this.renderRaw(e);
     if (text === null) return null;
     // A big shot in the last seconds of a round is called as one. The clock is the event's own,
@@ -290,6 +294,16 @@ export class FightNarrator {
       // A noun such as "kick to the ribs" already names its target, so appending the
       // target clause again would read as a duplication.
       const nounNamesTarget = /\bto the\b|\bbody\b|\bleg\b|\bcalf\b|\bhead\b|\bhigh\b|upstairs/.test(noun);
+      if (e.tags.includes('leading-side-kick') && name === 'leading-side-kick') {
+        return e.tags.includes('disrupt')
+          ? `${actor} snaps out a Leading Side Kick into ${area} and pushes ${target} back off line.`
+          : `${actor} drives a Leading Side Kick cleanly into ${target}.`;
+      }
+      if (e.tags.includes('jeet-tek') && name === 'jeet-tek') {
+        return e.tags.includes('intercept')
+          ? `${actor} intercepts ${target}'s forward pressure with a crisp Jeet Tek stop kick.`
+          : `${actor} checks ${target} with a quick Jeet Tek stop kick.`;
+      }
       const angleExit = e.tags.includes('angle-exit') ? ' and angles out' : '';
       const isCounter = e.tags.includes('counter');
       const isKickCombo = name.includes('kick') && name.includes('-');
@@ -317,6 +331,16 @@ export class FightNarrator {
     if (e.result === 'partial-land') {
       const angleExit = e.tags.includes('angle-exit') ? ', then pivots off the center line' : '';
       const counterLead = e.tags.includes('counter') ? this.anti.pick(this.rng, 'counter-lead', COUNTER_STRIKE_LEAD) : '';
+      const partialTag = e.tags.find((t) => t.startsWith('combo-landed:'));
+      if (partialTag) {
+        return `${counterLead}${actor} lands part of the ${noun} (${partialTag.replace('combo-landed:', '')}) while ${target} defends the rest${angleExit}.`;
+      }
+      if (e.tags.includes('leading-side-kick') && name === 'leading-side-kick') {
+        return `${actor} grazes ${target} with the Leading Side Kick and keeps distance.`;
+      }
+      if (e.tags.includes('jeet-tek') && name === 'jeet-tek') {
+        return `${actor} clips ${target}'s entry with a partial Jeet Tek stop kick.`;
+      }
       return `${counterLead}${actor} ${this.anti.pick(this.rng, 'partial', PARTIAL_VERB)} ${aNoun}${from ? ` ${from}` : ''}${angleExit}.`;
     }
     if (e.result === 'blocked') {

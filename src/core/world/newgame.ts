@@ -578,8 +578,11 @@ export interface CreateFighterInput {
   personalityTraits?: PersonalityTrait[];
   signatureTechniques?: string[];
   favoriteSubmissions?: import('../types/fight').SubmissionName[];
+  favoriteCombos?: string[];
   subAttributes?: SubAttributes;
   movementStyle?: MovementStyle;
+  /** Permanent Pot cap selected by the player at creation (never changes over career). */
+  fixedPot?: number | null;
 }
 
 /**
@@ -809,6 +812,7 @@ export function buildCreatedFighter(input: CreateFighterInput, seed: number, tod
     fightingBackground: input.fightingBackground ?? null,
     signatureTechniques: (input.signatureTechniques ?? []).slice(0, 3),
     favoriteSubmissions: (input.favoriteSubmissions ?? []).slice(0, 4),
+    favoriteCombos: (input.favoriteCombos ?? []).slice(0, 5),
     residenceCountry: input.country,
     mood: { mood: 'motivated', intensity: 60, reason: 'Fresh start to a pro career.', updatedOn: today },
     personality:
@@ -856,6 +860,12 @@ export function buildCreatedFighter(input: CreateFighterInput, seed: number, tod
     tendencies: builtTendencies,
     subAttributes: builtSub,
     movementStyle: builtMoveStyle,
+    ...(typeof input.fixedPot === 'number' && Number.isFinite(input.fixedPot)
+      ? {
+          fixedPot: clamp(Math.round(input.fixedPot), Math.max(45, ovrDisplayed(ratings)), 99),
+          pot: clamp(Math.round(input.fixedPot), Math.max(45, ovrDisplayed(ratings)), 99),
+        }
+      : {}),
   } as Fighter & { walkingWeightNote?: undefined };
   void division;
 }

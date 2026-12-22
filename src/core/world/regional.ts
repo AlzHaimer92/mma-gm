@@ -86,8 +86,8 @@ export interface RegionalState {
   lastMonthly: string | null;
 }
 
-export const CALL_UP_THRESHOLD = 78;
-export const TRYOUT_THRESHOLD = 58;
+export const CALL_UP_THRESHOLD = 84;
+export const TRYOUT_THRESHOLD = 64;
 const TRYOUT_COOLDOWN_DAYS = 300;
 const CALL_UP_REOFFER_DAYS = 120;
 export const AMATEUR = ':am';
@@ -442,9 +442,9 @@ function createRegionalEvent(save: SaveGame, rng: Rng, promotion: RegionalPromot
     fightOfTheNightBoutId: null,
     performanceBonusFighterIds: [],
     bonusAmount: 0,
-    plannedBouts: 5,
-    plannedMain: 5,
-    plannedPrelim: 0,
+    plannedBouts: 6,
+    plannedMain: 3,
+    plannedPrelim: 3,
     plannedEarly: 0,
     announcedBoutIds: [],
     weighInBoutIds: [],
@@ -788,6 +788,66 @@ function bookRegionalCard(save: SaveGame, rng: Rng, event: FightCardEvent): void
       }
     }
   }
+  orderRegionalCard(save, event);
+}
+
+/**
+ * Orders a regional card into Main Card (including Main Event & Co-Main) and Prelim Card,
+ * rotating Red/Blue corners realistically without affecting bout outcomes.
+ */
+export function orderRegionalCard(save: SaveGame, event: FightCardEvent): void {
+  const scheduled = event.boutIds
+    .map((id) => save.bouts[id])
+    .filter((b): b is Bout => Boolean(b) && b.status === 'scheduled');
+  if (scheduled.length === 0) return;
+
+  const weightOf = (b: Bout): number => {
+    const a = save.fighters[b.fighterAId];
+    const bb = save.fighters[b.fighterBId];
+    if (!a || !bb) return 0;
+    const totalFightsA = a.record.wins + a.record.losses + a.record.draws;
+    const totalFightsB = bb.record.wins + bb.record.losses + bb.record.draws;
+    const fameA = a.fame?.recognition ?? 0;
+    const fameB = bb.fame?.recognition ?? 0;
+    const newcomerPenalty = (totalFightsA <= 2 && fameA < 35 ? -40 : 0) + (totalFightsB <= 2 && fameB < 35 ? -40 : 0);
+    const finishesA = a.methods.koWins + a.methods.subWins;
+    const finishesB = bb.methods.koWins + bb.methods.subWins;
+    return (
+      (b.regionalTitle ? 1200 : 0) +
+      (isPlayerFighter(save, a.id) || isPlayerFighter(save, bb.id) ? 60 : 0) +
+      (ovrDisplayed(a.ratings) + ovrDisplayed(bb.ratings)) * 1.1 +
+      (fameA + fameB) * 1.4 +
+      (finishesA + finishesB) * 3 +
+      newcomerPenalty
+    );
+  };
+
+  const ordered = [...scheduled].sort((x, y) => weightOf(y) - weightOf(x));
+  const mainCount = Math.min(event.plannedMain || 3, Math.max(1, Math.ceil(ordered.length / 2)));
+
+  ordered.forEach((b, idx) => {
+    b.isMainEvent = idx === 0;
+    b.isCoMain = idx === 1;
+    b.cardSegment = idx < mainCount ? 'main' : 'prelim';
+    b.boutOrder = ordered.length - idx;
+    b.scheduledRounds = b.regionalTitle ? 5 : b.scheduledRounds === 5 ? 5 : 3;
+    // Rotate Red/Blue corners realistically based on deterministic parity of event + bout + wins.
+    const a = save.fighters[b.fighterAId];
+    const bb = save.fighters[b.fighterBId];
+    if (a && bb && !b.regionalTitle) {
+      const aStronger = ovrDisplayed(a.ratings) * 0.6 + (a.fame?.recognition ?? 0) * 0.4;
+      const bStronger = ovrDisplayed(bb.ratings) * 0.6 + (bb.fame?.recognition ?? 0) * 0.4;
+      if (bStronger > aStronger + 4 || (Math.abs(aStronger - bStronger) <= 4 && (idx + (event.boutIds.length % 2)) % 2 === 1)) {
+        const tmpId = b.fighterAId;
+        b.fighterAId = b.fighterBId;
+        b.fighterBId = tmpId;
+        const tmpPurse = b.purseA;
+        b.purseA = b.purseB;
+        b.purseB = tmpPurse;
+      }
+    }
+  });
+  event.boutIds = ordered.map((b) => b.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -1348,7 +1408,8 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
           if (isPlayerFighter(save, f.id) || hasLiveBooking(save, f) || hasOpenOffer(save, f.id)) continue;
           const age = ageOn(f.birthDate, save.date) ?? 28;
           // The best of the rest get called up too, which is how a regional rival turns up later.
-          if (callUpReadiness(save, f).score >= CALL_UP_THRESHOLD + 4 && rng.chance(0.2)) {
+          const readi = callUpReadiness(save, f).score;
+          if ((readi >= CALL_UP_THRESHOLD || (readi >= CALL_UP_THRESHOLD - 6 && f.winStreak >= 4)) && rng.chance(0.28)) {
             graduateToMainRoster(save, f, 'npc', rng);
             continue;
           }

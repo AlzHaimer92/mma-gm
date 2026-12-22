@@ -41,7 +41,7 @@ const AGE_CURVES: Record<RatingKey, AgeCurve> = {
 };
 
 /** Base weekly rating movement at full training input and unlimited room. */
-const BASE_WEEKLY_GAIN = 0.05;
+const BASE_WEEKLY_GAIN = 0.0425;
 
 /** Base weekly decline at one year past the curve peak. */
 const BASE_WEEKLY_DECLINE = 0.016;
@@ -81,16 +81,28 @@ function ageMultiplier(key: RatingKey, age: number, profile: Fighter['developmen
     const youth = age < 21 ? 1 + (21 - age) * 0.12 : 1;
     return base * youth;
   }
-  return 0;
+  // No hard age stop: older fighters can still sharpen technical areas slowly while physical traits fade.
+  const yearsPast = age - peak;
+  return clamp(curve.technical * 0.32 * Math.exp(-yearsPast * 0.11), 0.01, 0.28);
 }
 
-function declineMultiplier(key: RatingKey, age: number, profile: Fighter['development'], build: string): number {
+function declineMultiplier(
+  key: RatingKey,
+  age: number,
+  profile: Fighter['development'],
+  build: string,
+  totalFights = 0,
+  longevity = 80
+): number {
   const curve = AGE_CURVES[key];
   const peak = curve.peak + (profile.peakAge - 29.5);
   if (age <= peak) return 0;
   const yearsPast = age - peak;
   const buildAging = BUILDS[build as keyof typeof BUILDS]?.agingRate ?? 1;
-  return yearsPast * curve.decline * profile.declineRate * buildAging;
+  // Individualized fight wear and longevity affect how steeply physical attributes decline.
+  const mileageFactor = 1 + clamp((totalFights - 15) * 0.012, 0, 0.32);
+  const wearFactor = 1 + clamp((75 - longevity) / 140, -0.1, 0.38);
+  return yearsPast * curve.decline * profile.declineRate * buildAging * mileageFactor * wearFactor;
 }
 
 /**
@@ -119,18 +131,23 @@ export function developWeek(
 
   for (const key of RATING_KEYS) {
     const current = fighter.ratings[key];
-    const room = clamp((profile.hiddenCeiling - current) / 22, -1, 1.25);
-    const coachTerm = 0.45 + (input.coaching / 100) * 0.85;
+    // Permanent Pot cap (when set) caps growth room but never stops physical aging decline.
+    const ceiling =
+      typeof fighter.fixedPot === 'number' && Number.isFinite(fighter.fixedPot)
+        ? Math.min(profile.hiddenCeiling, fighter.fixedPot + 2)
+        : profile.hiddenCeiling;
+    const room = clamp((ceiling - current) / 22, -1, 1.25);
+    const coachTerm = 0.42 + (input.coaching / 100) * 1.0;
     const partnerTerm = 0.5 + (input.partners[key] / 100) * 0.7;
     const focusTerm = input.focus[key] * 6;
 
     let delta = 0;
 
     const totalFights = fighter.record.wins + fighter.record.losses + fighter.record.draws;
-    const experienceFactor = clamp(1 + Math.min(totalFights, 20) * 0.008, 1, 1.16);
-    const highRatingTaper = current >= 74 ? clamp(1 - (current - 74) * 0.036, 0.3, 1) : 1;
+    const experienceFactor = clamp(1 + Math.min(totalFights, 24) * 0.008, 1, 1.19);
+    const highRatingTaper = current >= 74 ? clamp(1 - (current - 74) * 0.038, 0.25, 1) : 1;
 
-    if (room > 0) {
+    if (room > 0 && (typeof fighter.fixedPot !== 'number' || ovrRaw(fighter.ratings) < fighter.fixedPot)) {
       delta +=
         weeks *
         BASE_WEEKLY_GAIN *
@@ -150,7 +167,7 @@ export function developWeek(
         input.difficultyScale;
     }
 
-    const decline = declineMultiplier(key, age, profile, fighter.build);
+    const decline = declineMultiplier(key, age, profile, fighter.build, totalFights, input.longevity);
     if (decline > 0) {
       const curve = AGE_CURVES[key];
       // Technique holds up. Athletic qualities do not. Training slows decline, never
@@ -416,9 +433,23 @@ export function developSubAttributesWeek(
     }
   }
 
+  const age = fighter.ageAtSnapshot ?? 28;
+  const yearsPastPhysicalPeak = Math.max(0, age - (fighter.development.peakAge + 1));
+  const physicalDecayKeys = new Set<SubAttributeKey>(['speed', 'power', 'reaction', 'footwork']);
+  const veteranKnowledgeKeys = new Set<SubAttributeKey>(['fightIq', 'composure', 'timing', 'submissionDefense']);
+
   for (const k of SUB_ATTRIBUTE_KEYS) {
     const wSum = subWeightSum[k] ?? 0;
-    const rawDelta = wSum > 0 ? (subAccum[k] ?? 0) / wSum : meanCoreDelta * 0.25;
+    let rawDelta = wSum > 0 ? (subAccum[k] ?? 0) / wSum : meanCoreDelta * 0.25;
+    if (yearsPastPhysicalPeak > 0) {
+      if (physicalDecayKeys.has(k)) {
+        rawDelta -= Math.min(0.08, yearsPastPhysicalPeak * 0.008 * fighter.development.declineRate);
+      } else if (veteranKnowledgeKeys.has(k)) {
+        // Experienced veterans can hold or subtly refine tactical IQ and composure while athletic traits fade.
+        rawDelta = Math.max(rawDelta, -0.008);
+        if (k === 'fightIq') rawDelta += 0.004;
+      }
+    }
     // Keep strictly aligned with existing growth speed (no jump past 90, gentle floor at 15).
     const clampedDelta = clamp(rawDelta, -0.35, 0.35);
     subs[k] = Math.round(clamp(subs[k] + clampedDelta, 15, 90) * 100) / 100;

@@ -3,7 +3,7 @@ import { formatMoney, type GymId, type IsoDate } from '../types/common';
 import type { Fighter, RatingKey } from '../types/fighter';
 import type { SaveGame } from '../types/save';
 import { REAL_HIREABLE_COACHES } from '../data/real-gyms-coaches';
-import { record } from './finance';
+import { financeStateFor, record } from './finance';
 import { isPlayerFighter } from './player-roster';
 
 export type PersonalCoachSpecialty =
@@ -12,6 +12,7 @@ export type PersonalCoachSpecialty =
   | 'grappling'
   | 'submissions'
   | 'cardio'
+  | 'jkd'
   | 'all-around';
 
 export interface PersonalCoach {
@@ -41,6 +42,7 @@ export const COACH_SPECIALTY_LABEL: Record<PersonalCoachSpecialty, string> = {
   grappling: 'Grappling',
   submissions: 'Submissions',
   cardio: 'Conditioning',
+  jkd: 'Jeet Kune Do',
   'all-around': 'All-around MMA',
 };
 
@@ -138,7 +140,8 @@ export function hirePersonalCoach(
   coach: PersonalCoach
 ): { ok: boolean; message: string } {
   const isPlayer = isPlayerFighter(save, fighter.id);
-  if (isPlayer && save.finance && save.finance.cash < coach.monthlyFee) {
+  const myFinance = isPlayer ? financeStateFor(save, fighter.id) : null;
+  if (isPlayer && myFinance && myFinance.cash < coach.monthlyFee) {
     return {
       ok: false,
       message: `Not enough cash to hire ${coach.name} (${formatMoney(coach.monthlyFee)} retainer).`,
@@ -149,7 +152,7 @@ export function hirePersonalCoach(
       save,
       fighter.id,
       'out',
-      'coaching',
+      'coaching-fees',
       coach.monthlyFee,
       `Personal head coach retainer: ${coach.name}`
     );
@@ -204,7 +207,9 @@ export function personalCoachModifiers(
   const synergyFactor = 0.55 + (coach.synergy / 100) * 0.65;
   const expBonus = clamp(coach.experienceYears / 25, 0, 0.25);
   const specialtyMatch =
-    coach.specialty === 'all-around' || (focusRating !== undefined && coach.specialty === focusRating);
+    coach.specialty === 'all-around' ||
+    (focusRating !== undefined && coach.specialty === focusRating) ||
+    (coach.specialty === 'jkd' && (focusRating === 'striking' || focusRating === 'cardio'));
   const coachingBonus = Math.round(((coach.level - 45) * 0.28 + expBonus * 10) * synergyFactor * (specialtyMatch ? 1.2 : 1));
   const developmentMult = clamp(
     1 + ((coach.level - 50) / 100) * 0.22 * synergyFactor * (specialtyMatch ? 1.25 : 0.9),

@@ -48,6 +48,7 @@ export interface PostFightInterviewRecord {
   fanDelta: number;
   rivalryDelta: number;
   calloutTargetId: FighterId | null;
+  opponentResponse?: string | null;
 }
 
 function promotionImportanceScale(bout: Bout, result: FightResult, save: SaveGame): number {
@@ -351,6 +352,36 @@ export function answerPostFightInterview(
   }
   applyPersonaNudge(me, tone);
 
+  const oppTraits = new Set(opp.personality?.traits ?? []);
+  const oppHot = oppTraits.has('hot-tempered') || oppTraits.has('arrogant') || oppTraits.has('showman') || (opp.personality?.ego ?? 50) >= 70;
+  const oppRespectful = oppTraits.has('humble') || oppTraits.has('respectful') || oppTraits.has('calm') || (opp.personality?.ego ?? 50) <= 42;
+  let opponentResponse: string;
+  if (tone === 'provocative') {
+    opponentResponse = oppHot
+      ? `"Run it back if you dare. Next time I leave you out cold."`
+      : oppRespectful
+        ? `"Keep talking. The sport remembers how you carry yourself."`
+        : `"If the promotion books it again, I'll gladly answer inside the cage."`;
+    applyRelationship(save, opp.id, fighterId, { rivalry: oppHot ? 5 : 2, respect: oppRespectful ? -3 : -1 }, 'press', `${opp.name} reacted to post-fight remarks.`);
+  } else if (tone === 'respectful' || tone === 'emotional') {
+    opponentResponse = oppRespectful
+      ? `"All respect to ${me.lastName} and the whole camp. We left everything out there."`
+      : oppHot
+        ? `"Respect after the bell is fine, but I still believe I'm the better fighter."`
+        : `"Credit to ${me.name} tonight. We'll go back to work and come back sharper."`;
+    if (oppRespectful) {
+      applyRelationship(save, opp.id, fighterId, { respect: 4 }, 'compliment', `${opp.name} appreciated the post-fight respect.`);
+    }
+  } else if (tone === 'showman') {
+    opponentResponse = oppHot
+      ? `"Enjoy the spotlight while it lasts. Our paths will cross again."`
+      : `"People tuned in for a show, and both corners delivered."`;
+  } else {
+    opponentResponse = oppHot
+      ? `"Say whatever makes you feel good tonight. I want the rematch."`
+      : `"Fair play. Congratulations on the performance."`;
+  }
+
   const record: PostFightInterviewRecord = {
     boutId,
     fighterId,
@@ -363,6 +394,7 @@ export function answerPostFightInterview(
     fanDelta,
     rivalryDelta,
     calloutTargetId: prompt.calloutTargetId,
+    opponentResponse,
   };
 
   if (!save.postFightInterviews) save.postFightInterviews = {};

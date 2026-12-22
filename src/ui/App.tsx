@@ -45,6 +45,7 @@ import { InsideOctagonPage } from './pages/InsideOctagon';
 import { AddFighterPage } from './pages/AddFighter';
 import { TufPage } from './pages/TufPage';
 import { DwcsPage } from './pages/DwcsPage';
+import { AwardsPage, FanFavoritesPage } from './pages/AwardsPage';
 
 /**
  * The left navigation.
@@ -116,6 +117,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       <div className="nav-group">World</div>
       {link('/calendar', 'Calendar')}
       {link('/rankings', 'Rankings')}
+      {link('/fans', 'Fan favorites')}
       {link('/roster', 'Roster')}
       {link('/gyms', 'Gyms')}
       {link('/news', 'News')}
@@ -124,6 +126,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
       <div className="nav-group">Divisions</div>
       {DIVISIONS.map((d) => link(`/division/${d.id}`, d.shortName))}
       <div className="nav-group">History</div>
+      {link('/awards', 'Annual awards')}
       {link('/history', 'Title history')}
       {link('/records', 'Records')}
       {link('/leaders', 'Leaders')}
@@ -607,6 +610,8 @@ function Shell() {
           <Route path="/dwcs" element={<DwcsPage />} />
           <Route path="/offer/:offerId" element={<OfferPage />} />
           <Route path="/coach" element={<CoachPage />} />
+          <Route path="/awards" element={<AwardsPage />} />
+          <Route path="/fans" element={<FanFavoritesPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/records" element={<RecordsPage />} />
           <Route path="/leaders" element={<LeadersPage />} />
