@@ -86,10 +86,10 @@ export interface RegionalState {
   lastMonthly: string | null;
 }
 
-export const CALL_UP_THRESHOLD = 84;
-export const TRYOUT_THRESHOLD = 64;
-const TRYOUT_COOLDOWN_DAYS = 300;
-const CALL_UP_REOFFER_DAYS = 120;
+export const CALL_UP_THRESHOLD = 88;
+export const TRYOUT_THRESHOLD = 74;
+const TRYOUT_COOLDOWN_DAYS = 330;
+const CALL_UP_REOFFER_DAYS = 180;
 export const AMATEUR = ':am';
 const CHAMPION_IDLE_DAYS = 84;
 const REGIONAL_TURNAROUND_DAYS = 42;
@@ -954,55 +954,235 @@ export interface CallUpReadiness {
   verdict: string;
 }
 
+export interface ResumeQuality {
+  totalProBouts: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRatio: number;
+  finishes: number;
+  finishRate: number;
+  loggedWins: number;
+  qualityWins: number;
+  strongWins: number;
+  easyWins: number;
+  avgBeatenOvr: number | null;
+  orgLevel: 1 | 2 | 3;
+  orgPrestige: number;
+  isChampion: boolean;
+  exceptionalProspect: boolean;
+}
+
+function estimateOpponentOvrAtDate(opp: Fighter, date: IsoDate): number {
+  const hist = opp.ratingHistory;
+  if (hist && hist.length > 0) {
+    let best = hist[0];
+    for (const h of hist) {
+      if (h.date <= date && h.date >= best.date) best = h;
+    }
+    if (typeof best.ovr === 'number') return best.ovr;
+  }
+  return ovrDisplayed(opp.ratings);
+}
+
+/**
+ * Evaluates a regional fighter's real resume quality from logged pro bouts, beaten opponent
+ * strength, organization prestige, finishing rate, and current standing.
+ * Shared by regional call-ups, Proving Ground, DWCS, TUF, and AI graduations.
+ */
+export function computeResumeQuality(save: SaveGame, f: Fighter): ResumeQuality {
+  const promotion = promotionOfFighter(f);
+  const orgLevel: 1 | 2 | 3 = promotion?.level ?? 1;
+  const orgPrestige = promotion?.reputation ?? (orgLevel === 3 ? 74 : orgLevel === 2 ? 60 : 42);
+  const wins = f.record.wins;
+  const losses = f.record.losses;
+  const draws = f.record.draws;
+  const totalProBouts = wins + losses + draws;
+  const winRatio = totalProBouts > 0 ? wins / totalProBouts : 0;
+  const finishes = f.methods.koWins + f.methods.subWins;
+  const finishRate = wins > 0 ? finishes / wins : 0;
+  const ovr = ovrDisplayed(f.ratings);
+  const amateur = isAmateurFighter(f);
+  const isChampion = !amateur && isRegionalChampion(save, f);
+
+  let loggedWins = 0;
+  let qualityWins = 0;
+  let strongWins = 0;
+  let easyWins = 0;
+  let sumBeatenOvr = 0;
+
+  for (const bid of f.boutIds ?? []) {
+    const bout = save.bouts[bid];
+    if (!bout || bout.isAmateur) continue;
+    const res = bout.resultId ? save.history.results[bout.resultId] : save.history.results[bid];
+    if (!res || res.winnerId !== f.id) continue;
+    const oppId = res.fighterAId === f.id ? res.fighterBId : res.fighterAId;
+    const opp = save.fighters[oppId];
+    if (!opp) continue;
+    loggedWins++;
+    const oppOvr = estimateOpponentOvrAtDate(opp, res.date);
+    sumBeatenOvr += oppOvr;
+    const oppHadGoodRecord = opp.record.wins >= Math.max(3, opp.record.losses + 2);
+    const oppIsStrong = oppOvr >= 58 || (oppOvr >= 55 && oppHadGoodRecord) || Boolean(opp.isChampion);
+    const oppIsQuality = oppOvr >= 52 || (oppOvr >= 49 && oppHadGoodRecord);
+    if (oppIsStrong) {
+      strongWins++;
+      qualityWins++;
+    } else if (oppIsQuality) {
+      qualityWins++;
+    } else {
+      easyWins++;
+    }
+  }
+
+  const avgBeatenOvr = loggedWins > 0 ? Math.round((sumBeatenOvr / loggedWins) * 10) / 10 : null;
+
+  // For fighters whose earlier career predates the save (no logged bouts yet), estimate conservatively
+  // from their organization tier and current skill rather than treating them as having zero opposition.
+  const effectiveStrongWins =
+    loggedWins >= 3 ? strongWins : Math.round(wins * (orgLevel === 3 ? 0.45 : orgLevel === 2 ? 0.25 : 0.1));
+  const effectiveQualityWins =
+    loggedWins >= 3 ? qualityWins : Math.round(wins * (orgLevel === 3 ? 0.72 : orgLevel === 2 ? 0.48 : 0.25));
+
+  const exceptionalProspect =
+    ovr >= 72 &&
+    f.pot >= 86 &&
+    f.winStreak >= 5 &&
+    wins >= 5 &&
+    losses <= 1 &&
+    finishRate >= 0.58 &&
+    effectiveStrongWins >= 2;
+
+  return {
+    totalProBouts,
+    wins,
+    losses,
+    draws,
+    winRatio,
+    finishes,
+    finishRate,
+    loggedWins,
+    qualityWins: effectiveQualityWins,
+    strongWins: effectiveStrongWins,
+    easyWins,
+    avgBeatenOvr,
+    orgLevel,
+    orgPrestige,
+    isChampion,
+    exceptionalProspect,
+  };
+}
+
 /**
  * How close a regional fighter is to a main promotion contract.
  *
- * The factors are the ones the request named: how the fighter performs at their promotion, where
- * they sit in its rankings, and how good they actually are. Record and form, finishes, the belt
- * and the regional rank, the level of the promotion, Ovr against the main roster, age and Pot,
- * and a following. Every factor is shown to the player with its contribution.
+ * Requires multiple meaningful wins against credible competition, solid organization prestige,
+ * convincing form/finishes, standing, ability, and visibility. Easy wins against weak opponents
+ * are discounted so both player and AI fighters build authentic careers before reaching the UFC.
  */
 export function callUpReadiness(save: SaveGame, f: Fighter): CallUpReadiness {
   const promotion = promotionOfFighter(f);
   const level = promotion ? REGIONAL_LEVELS[promotion.level] : REGIONAL_LEVELS[1];
+  const resume = computeResumeQuality(save, f);
   const factors: ReadinessFactor[] = [];
-  const add = (key: string, label: string, points: number, detail: string) => factors.push({ key, label, points: Math.round(points * 10) / 10, detail });
-  const w = f.record.wins;
-  const l = f.record.losses;
-  add('record', 'Professional record', clamp(w * 3.2 - l * 4.5, -15, 26), `${w}-${l}${f.record.draws ? `-${f.record.draws}` : ''} as a professional`);
-  add('form', 'Current form', clamp(f.winStreak * 3.5, 0, 14) - clamp(f.lossStreak * 6, 0, 18), f.winStreak > 0 ? `${f.winStreak} straight wins` : f.lossStreak > 0 ? `${f.lossStreak} straight losses` : 'No streak');
-  const finishes = f.methods.koWins + f.methods.subWins;
-  const finishRate = w > 0 ? finishes / w : 0;
-  add('finishes', 'Finishing', w >= 3 ? clamp((finishRate - 0.4) * 25, -4, 10) : 0, w >= 3 ? `${Math.round(finishRate * 100)} percent of wins inside the distance` : 'Too few wins to judge');
-  // An amateur is not in the professional rankings. Their circuit is the pool of one off amateur
-  // opponents, and ranking them in it showed 'Ranked number 1' beside 'Regional standing: Amateur'.
+  const add = (key: string, label: string, points: number, detail: string) =>
+    factors.push({ key, label, points: Math.round(points * 10) / 10, detail });
+
+  const w = resume.wins;
+  const l = resume.losses;
+  const easyDiscount = resume.loggedWins >= 3 ? clamp((resume.easyWins / Math.max(1, resume.loggedWins)) * 0.45, 0, 0.42) : 0;
+  const recordPts = clamp(w * 2.15 * (1 - easyDiscount) - l * 4.8, -16, 20);
+  add(
+    'record',
+    'Professional record',
+    recordPts,
+    `${w}-${l}${f.record.draws ? `-${f.record.draws}` : ''} as a professional${resume.loggedWins >= 3 && resume.easyWins >= Math.ceil(resume.loggedWins * 0.5) ? ' (heavily padded against low-tier foes)' : ''}`
+  );
+
+  // Explicit opponent quality factor so padding wins against weak opponents never substitutes for real tests.
+  let oppQualPts = 0;
+  if (resume.loggedWins >= 2 && resume.avgBeatenOvr !== null) {
+    oppQualPts = clamp(
+      (resume.avgBeatenOvr - 51) * 1.15 + resume.strongWins * 2.6 + Math.max(0, resume.qualityWins - 1) * 1.0 - resume.easyWins * 1.4,
+      -10,
+      18
+    );
+  } else {
+    oppQualPts = clamp(resume.strongWins * 2.8 + resume.qualityWins * 0.9 - (resume.orgLevel === 1 ? 3 : 0), -6, 14);
+  }
+  add(
+    'opponent-quality',
+    'Opponent quality',
+    oppQualPts,
+    resume.avgBeatenOvr !== null
+      ? `${resume.qualityWins} quality win${resume.qualityWins === 1 ? '' : 's'} (${resume.strongWins} strong), avg beaten Ovr ${resume.avgBeatenOvr}`
+      : `${resume.qualityWins} estimated quality wins at ${level.label.toLowerCase()}`
+  );
+
+  const formScale = resume.orgLevel === 3 ? 1.0 : resume.orgLevel === 2 ? 0.85 : 0.7;
+  add(
+    'form',
+    'Current form',
+    clamp(f.winStreak * 2.3 * formScale, 0, 12) - clamp(f.lossStreak * 8, 0, 20),
+    f.winStreak > 0 ? `${f.winStreak} straight wins` : f.lossStreak > 0 ? `${f.lossStreak} straight losses` : 'No streak'
+  );
+
+  add(
+    'finishes',
+    'Finishing',
+    w >= 5 ? clamp((resume.finishRate - 0.45) * 24, -5, 10) : 0,
+    w >= 5 ? `${Math.round(resume.finishRate * 100)} percent of wins inside the distance` : 'Need at least 5 wins to evaluate finishing'
+  );
+
   const amateur = isAmateurFighter(f);
-  const champion = !amateur && isRegionalChampion(save, f);
+  const champion = resume.isChampion;
   const rank = amateur ? null : regionalRank(save, f);
-  const standing = champion ? 20 : rank !== null && rank <= 3 ? 10 : rank !== null && rank <= 6 ? 5 : 0;
-  add('standing', 'Regional standing', standing * level.scoutWeight, amateur ? 'Amateur' : champion ? `${promotion?.abbreviation ?? 'Regional'} champion` : rank ? `Ranked number ${rank}` : 'Unranked');
-  add('level', 'Level of competition', promotion ? (promotion.level - 1) * 4 : 0, promotion ? level.label : 'Unknown');
+  const standingBase = champion ? 17 : rank !== null && rank <= 3 ? 9 : rank !== null && rank <= 6 ? 4 : 0;
+  const prestigeWeight = clamp((resume.orgPrestige / 75) * level.scoutWeight, 0.35, 1.05);
+  add(
+    'standing',
+    'Regional standing',
+    standingBase * prestigeWeight,
+    amateur ? 'Amateur' : champion ? `${promotion?.abbreviation ?? 'Regional'} champion` : rank ? `Ranked number ${rank}` : 'Unranked'
+  );
+
+  const levelPts = resume.orgLevel === 3 ? 9 + (resume.orgPrestige >= 74 ? 2 : 0) : resume.orgLevel === 2 ? 4 : 0;
+  add('level', 'Organization prestige', levelPts, promotion ? `${promotion.name} (${level.label}, rep ${resume.orgPrestige})` : 'Unknown');
+
   const ovr = ovrDisplayed(f.ratings);
-  add('ability', 'Ability against the main roster', clamp((ovr - 56) * 1.6, -14, 22), `Ovr ${ovr} (main roster floor is roughly 56 to 62)`);
+  add('ability', 'Ability against the main roster', clamp((ovr - 60) * 1.45, -18, 18), `Ovr ${ovr} (main roster standard roughly 60+)`);
+
   const age = ageOn(f.birthDate, save.date) ?? f.ageAtSnapshot ?? 26;
-  const upside = age <= 24 && f.pot >= ovr + 8 ? 6 : age <= 26 && f.pot >= ovr + 5 ? 3 : 0;
-  const rareProspectLift = f.pot >= 86 && ovr >= 72 && f.winStreak >= 3 ? 6 : 0;
+  const upside = age <= 24 && f.pot >= ovr + 8 ? 4 : age <= 26 && f.pot >= ovr + 5 ? 2 : 0;
+  const rareLift = resume.exceptionalProspect ? 5 : 0;
   const agePenalty = age >= 35 ? -15 : age >= 32 ? -8 : 0;
-  add('age', 'Age and Pot', upside + rareProspectLift + agePenalty, `Age ${age}, Pot ${f.pot}`);
-  add('draw', 'Following', clamp(f.popularity * 0.25, 0, 6), `Popularity ${Math.round(f.popularity)}`);
+  add('age', 'Age and Pot', upside + rareLift + agePenalty, `Age ${age}, Pot ${f.pot}`);
+
+  const recognition = Math.max(f.popularity ?? 0, f.fame?.recognition ?? 0);
+  add('draw', 'Notoriety & following', clamp(recognition * 0.14, 0, 7), `Recognition ${Math.round(recognition)}`);
 
   const blockers: string[] = [];
-  if (age < PRO_AGE || isAmateurFighter(f)) blockers.push(`Turn professional first, at ${PRO_AGE}.`);
-  const proFights = w + l + f.record.draws;
-  const isRarePhenom = f.pot >= 86 && ovr >= 72 && f.winStreak >= 3 && w >= 3;
-  const minFights = isRarePhenom ? 3 : promotion?.level === 3 ? 4 : 5;
-  if (proFights < minFights) blockers.push(`At least ${minFights} professional fights. ${proFights} so far.`);
-  // The player is judged on the circuit, not on the record they arrived with. A created fighter
-  // with an imported 15-3 record was offered a contract, or a tryout, on the first day of a career
-  // that had promised a climb through the regional rankings first. NPCs are not held to it: their
-  // records were made on the circuit before the save began.
+  if (age < PRO_AGE || amateur) blockers.push(`Turn professional first, at ${PRO_AGE}.`);
+  const minFights = resume.exceptionalProspect ? 6 : resume.orgLevel === 3 ? 8 : resume.orgLevel === 2 ? 9 : 10;
+  const minWins = resume.exceptionalProspect ? 5 : resume.orgLevel === 3 ? 6 : resume.orgLevel === 2 ? 7 : 8;
+  if (resume.totalProBouts < minFights) {
+    blockers.push(`At least ${minFights} professional fights. ${resume.totalProBouts} so far.`);
+  }
+  if (w < minWins) {
+    blockers.push(`At least ${minWins} professional wins. ${w} so far.`);
+  }
+  const minStreak = champion && resume.orgLevel === 3 && w >= 8 ? 2 : 3;
+  if (f.lossStreak > 0 || f.winStreak < minStreak) {
+    blockers.push(`Active win streak of at least ${minStreak} fights (${f.winStreak} now).`);
+  }
+  if (resume.loggedWins >= 4 && resume.qualityWins < 2) {
+    blockers.push('Beat stronger, winning-record opponents before scouts take serious notice.');
+  }
   if (promotion && isPlayerFighter(save, f.id) && !amateur && !hasCircuitBout(save, f, promotion.id)) {
     blockers.push(`At least one bout on the ${promotion.abbreviation} circuit first.`);
+  }
+  if (!amateur && resume.orgLevel === 1 && !champion && !resume.exceptionalProspect) {
+    blockers.push('Step up to a national/international promotion or win the local title first.');
   }
 
   const score = clamp(Math.round(factors.reduce((s, x) => s + x.points, 0)), 0, 100);
@@ -1010,10 +1190,10 @@ export function callUpReadiness(save: SaveGame, f: Fighter): CallUpReadiness {
     blockers.length > 0
       ? blockers[0]
       : score >= CALL_UP_THRESHOLD
-        ? `Ready. ${PROMOTION_ABBREVIATION} is interested.`
+        ? `Ready. ${PROMOTION_ABBREVIATION} scouts are pushing to sign.`
         : score >= TRYOUT_THRESHOLD
-          ? `Close. A Proving Ground tryout is the likely next step.`
-          : `Not yet. Keep winning, and the belt would change the conversation.`;
+          ? `On the radar. A Proving Ground tryout, DWCS, or TUF look is realistic.`
+          : `Still building. Keep beating tougher opponents and climbing bigger promotions.`;
   return { score, factors, blockers, verdict };
 }
 
@@ -1223,9 +1403,14 @@ function applyTryoutResult(save: SaveGame, bout: Bout, result: FightResult, rng:
     if (isPlayerFighter(save, id)) {
       const finish = isFinish(result.method);
       const clear = result.method === 'decision-unanimous';
-      const signed = won && (finish || (clear && rng.chance(0.75)) || rng.chance(0.3));
+      const quality = Math.round(result.fightQuality ?? 55);
+      const ovr = ovrDisplayed(f.ratings);
+      const signed =
+        won &&
+        ((finish && quality >= 64) ||
+          (clear && quality >= 74 && ovr >= 62));
       if (signed) {
-        offerCallUp(save, f, rng, finish ? 'The finish at the Proving Ground was exactly what the matchmakers wanted to see.' : 'The win at the Proving Ground was enough.');
+        offerCallUp(save, f, rng, finish ? 'The convincing finish at the Proving Ground earned the matchmakers\' trust.' : 'A dominant, action-packed decision at the Proving Ground earned the call-up.');
         notes.push(`${f.name} earns a contract at the Proving Ground.`);
       } else {
         if (!won) state.callUp.tryoutsLost++;
@@ -1407,9 +1592,11 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
         for (const f of circuitRoster(save, promotionId, divisionId)) {
           if (isPlayerFighter(save, f.id) || hasLiveBooking(save, f) || hasOpenOffer(save, f.id)) continue;
           const age = ageOn(f.birthDate, save.date) ?? 28;
-          // The best of the rest get called up too, which is how a regional rival turns up later.
-          const readi = callUpReadiness(save, f).score;
-          if ((readi >= CALL_UP_THRESHOLD || (readi >= CALL_UP_THRESHOLD - 6 && f.winStreak >= 4)) && rng.chance(0.28)) {
+          // AI fighters follow the exact same readiness blockers and threshold as the player.
+          const readiResult = callUpReadiness(save, f);
+          const aiResume = computeResumeQuality(save, f);
+          const promoteRoll = (aiResume.orgLevel === 3 && aiResume.isChampion) || aiResume.exceptionalProspect ? 0.24 : 0.14;
+          if (readiResult.blockers.length === 0 && readiResult.score >= CALL_UP_THRESHOLD && rng.chance(promoteRoll)) {
             graduateToMainRoster(save, f, 'npc', rng);
             continue;
           }
@@ -1444,19 +1631,20 @@ export function openFreeAgencyOffers(
   offers.push(renewal);
 
   const readiness = callUpReadiness(save, f);
+  const resume = computeResumeQuality(save, f);
   const score =
-    f.record.wins * 4 +
-    f.winStreak * 7 +
-    (isRegionalChampion(save, f) ? 20 : 0) +
-    (f.fame?.drawingPower ?? f.popularity) * 0.3 +
-    Math.max(0, f.pot - 60) * 0.5;
+    resume.qualityWins * 4.5 +
+    f.winStreak * 6 +
+    (isRegionalChampion(save, f) ? 16 : 0) +
+    (f.fame?.drawingPower ?? f.popularity) * 0.25 +
+    Math.max(0, f.pot - 62) * 0.45;
 
   const candidates = FEATURED_PROMOTION_IDS.map((id) => REGIONAL_PROMOTION_BY_ID[id])
     .filter((p): p is RegionalPromotionConfig => Boolean(p && p.id !== currentPromotion.id))
     .filter((p) => {
-      if (p.level <= currentPromotion.level) return rng.chance(0.4);
-      if (p.level === 2) return score >= 24 || f.winStreak >= 2;
-      return score >= 36 || isRegionalChampion(save, f) || f.record.wins >= 6;
+      if (p.level <= currentPromotion.level) return rng.chance(0.35);
+      if (p.level === 2) return score >= 28 || (f.record.wins >= 4 && f.winStreak >= 2);
+      return score >= 46 || (isRegionalChampion(save, f) && currentPromotion.level >= 2) || (f.record.wins >= 7 && f.winStreak >= 3);
     });
 
   for (const promo of rng.shuffle(candidates).slice(0, 2)) {
@@ -1465,7 +1653,11 @@ export function openFreeAgencyOffers(
     offers.push(offer);
   }
 
-  if (readiness.blockers.length === 0 && readiness.score >= CALL_UP_THRESHOLD) {
+  if (
+    readiness.blockers.length === 0 &&
+    readiness.score >= CALL_UP_THRESHOLD &&
+    (currentPromotion.level >= 2 || resume.exceptionalProspect)
+  ) {
     offers.push(offerCallUp(save, f, rng, `With the ${currentPromotion.abbreviation} contract expired, ${PROMOTION_NAME} wants to sign ${f.name}.`));
   }
 

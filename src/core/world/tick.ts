@@ -110,6 +110,7 @@ import {
   runTufDay,
   TUF_PROMOTION_ID,
 } from './pathways';
+import { generateAiPostFightInterview } from './postfight-interview';
 
 /**
  * The world clock.
@@ -709,7 +710,27 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
       // rankings, titles or contender claims are touched by a regional bout.
       applyRegionalResult(save, bout, result, rng);
     }
-    refreshPlayerPotAfterFight(save, a, b);
+    if (
+      result.winnerId &&
+      !isPlayerFighter(save, result.winnerId) &&
+      (result.isTitleFight || bout.isMainEvent || result.fightOfTheNight || rng.chance(0.28))
+    ) {
+      generateAiPostFightInterview(save, bout, result, result.winnerId, rng);
+    }
+    if (
+    result.winnerId &&
+    !isPlayerFighter(save, result.winnerId) &&
+    (result.isTitleFight ||
+      result.isInterimTitleFight ||
+      bout.isMainEvent ||
+      result.fightOfTheNight ||
+      result.performanceBonusIds.length > 0 ||
+      rng.chance(0.22))
+  ) {
+    generateAiPostFightInterview(save, bout, result, result.winnerId, rng);
+  }
+
+  refreshPlayerPotAfterFight(save, a, b);
     for (const f of [a, b]) {
       f.ratingHistory.push({
         date: result.date,

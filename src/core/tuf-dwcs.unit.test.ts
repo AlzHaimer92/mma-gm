@@ -116,11 +116,15 @@ describe('TUF & DWCS comprehensive overhaul', () => {
 
     // Back to regional with low streak -> ineligible.
     me.circuit = 'rp-ice-cage';
+    me.record = { wins: 6, losses: 1, draws: 0, noContests: 0 };
     me.winStreak = 1;
     expect(evaluateDwcsEligibility(save, me).eligible).toBe(false);
 
-    // Eligible regional pro gets invite & accepts via inbox.
-    me.winStreak = 3;
+    // Proven regional run (9-1, 5-fight streak) earns DWCS consideration & accepts via inbox.
+    me.record = { wins: 9, losses: 1, draws: 0, noContests: 0 };
+    me.winStreak = 5;
+    me.methods.koWins = 5;
+    me.methods.subWins = 2;
     expect(evaluateDwcsEligibility(save, me).eligible).toBe(true);
     const inv = sendDwcsInvite(save, me, rng, { daysOut: 28 });
     expect(inv).not.toBeNull();
@@ -296,6 +300,9 @@ describe('TUF & DWCS comprehensive overhaul', () => {
     expect(finishWin.contractEarned).toBe(true);
 
     // Real DWCS bout resolves through simulatePlayerBout & produces history entry.
+    me.record = { wins: 9, losses: 1, draws: 0, noContests: 0 };
+    me.methods = { koWins: 5, subWins: 2, decWins: 2, koLosses: 0, subLosses: 0, decLosses: 1 };
+    me.winStreak = 5;
     const prevContractId = me.contractId;
     const inv = sendDwcsInvite(save, me, rng, { daysOut: 21 });
     expect(inv).not.toBeNull();

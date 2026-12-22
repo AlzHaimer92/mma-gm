@@ -539,52 +539,97 @@ export function FightPage() {
             </div>
           )}
 
-          {visibility.concluded && activePlayerInBout && result && (() => {
-            const savedRecord = save.postFightInterviews?.[`${bout.id}:${activePlayerInBout}`];
-            const prompt = savedRecord ? null : buildPostFightInterview(save, bout, result, activePlayerInBout);
-            if (!savedRecord && !prompt) return null;
+          {visibility.concluded && result && (() => {
+            const playerSaved = activePlayerInBout ? save.postFightInterviews?.[`${bout.id}:${activePlayerInBout}`] : null;
+            const playerPrompt = activePlayerInBout && !playerSaved ? buildPostFightInterview(save, bout, result, activePlayerInBout) : null;
+            const aiWinnerId = result.winnerId && result.winnerId !== activePlayerInBout ? result.winnerId : null;
+            const aiRecord = aiWinnerId ? save.postFightInterviews?.[`${bout.id}:${aiWinnerId}`] : null;
+            const aiFighter = aiRecord ? save.fighters[aiRecord.fighterId] : null;
+
             return (
-              <Panel title={savedRecord ? 'Post-Fight Octagon Interview (Answered)' : prompt!.headline}>
-                {savedRecord ? (
-                  <div className="small">
-                    <p><strong>Tone:</strong> {savedRecord.tone}</p>
-                    <p className="dim">"{savedRecord.quote}"</p>
-                    {savedRecord.opponentResponse && (
-                      <p className="small" style={{ marginTop: 6 }}>
-                        <strong>Opponent response:</strong> {savedRecord.opponentResponse}
-                      </p>
+              <>
+                {activePlayerInBout && (playerSaved || playerPrompt) && (
+                  <Panel title={playerSaved ? 'Post-Fight Cage Interview (Answered)' : playerPrompt!.headline}>
+                    {playerSaved ? (
+                      <div className="small">
+                        <p><strong>Tone:</strong> {playerSaved.tone}</p>
+                        {playerSaved.question && (
+                          <p className="faint" style={{ marginTop: 4 }}><strong>Question:</strong> {playerSaved.question}</p>
+                        )}
+                        <p className="dim" style={{ marginTop: 4 }}>"{playerSaved.quote}"</p>
+                        {playerSaved.opponentResponse && (
+                          <p className="small" style={{ marginTop: 6 }}>
+                            <strong>Opponent response:</strong> {playerSaved.opponentResponse}
+                          </p>
+                        )}
+                        <p className="faint" style={{ marginTop: 6 }}>
+                          Fans {playerSaved.fanDelta >= 0 ? '+' : ''}{playerSaved.fanDelta}
+                          {' · '}Fame {playerSaved.fameDelta >= 0 ? '+' : ''}{playerSaved.fameDelta}
+                          {typeof playerSaved.mediaDelta === 'number' && playerSaved.mediaDelta !== 0
+                            ? ` · Media ${playerSaved.mediaDelta >= 0 ? '+' : ''}${playerSaved.mediaDelta}`
+                            : ''}
+                          {typeof playerSaved.sponsorAppealDelta === 'number' && playerSaved.sponsorAppealDelta !== 0
+                            ? ` · Sponsor appeal ${playerSaved.sponsorAppealDelta >= 0 ? '+' : ''}${playerSaved.sponsorAppealDelta}`
+                            : ''}
+                          {playerSaved.rivalryDelta !== 0
+                            ? ` · Rivalry ${playerSaved.rivalryDelta >= 0 ? '+' : ''}${playerSaved.rivalryDelta}`
+                            : ''}
+                        </p>
+                        {playerSaved.sponsorOpportunity && (
+                          <p className="small" style={{ marginTop: 6 }}>
+                            <strong>Sponsor update:</strong> {playerSaved.sponsorOpportunity}{' '}
+                            <Link to="/money">Open Money</Link>
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="small">
+                        <p className="faint">{playerPrompt!.contextSummary}</p>
+                        {playerPrompt!.personalityNote && (
+                          <p className="faint" style={{ marginTop: 2 }}>{playerPrompt!.personalityNote}</p>
+                        )}
+                        <p style={{ marginTop: 6 }}><strong>{playerPrompt!.question}</strong></p>
+                        <div className="col" style={{ gap: 6, marginTop: 8 }}>
+                          {playerPrompt!.options.map((opt) => (
+                            <button
+                              key={opt.tone}
+                              type="button"
+                              className="small"
+                              style={{ textAlign: 'left', padding: '8px 10px' }}
+                              onClick={() => {
+                                const rec = useGame.getState().mutate((s) =>
+                                  answerPostFightInterview(s, bout.id, activePlayerInBout, opt.tone)
+                                );
+                                const extra = rec?.sponsorOpportunity ? ` ${rec.sponsorOpportunity}` : '';
+                                useGame.getState().showToast(`Cage interview answered (${opt.label}).${extra}`, 'good');
+                              }}
+                            >
+                              <strong>{opt.label}:</strong> "{opt.quote}"
+                              <div className="faint" style={{ marginTop: 2 }}>{opt.hint}</div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     )}
-                    <p className="faint">
-                      Fans {savedRecord.fanDelta >= 0 ? '+' : ''}{savedRecord.fanDelta} · Fame {savedRecord.fameDelta >= 0 ? '+' : ''}{savedRecord.fameDelta}
-                      {savedRecord.rivalryDelta !== 0 ? ` · Rivalry ${savedRecord.rivalryDelta >= 0 ? '+' : ''}${savedRecord.rivalryDelta}` : ''}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="small">
-                    <p className="faint">{prompt!.contextSummary}</p>
-                    <p style={{ marginTop: 6 }}><strong>{prompt!.question}</strong></p>
-                    <div className="col" style={{ gap: 6, marginTop: 8 }}>
-                      {prompt!.options.map((opt) => (
-                        <button
-                          key={opt.tone}
-                          type="button"
-                          className="small"
-                          style={{ textAlign: 'left', padding: '8px 10px' }}
-                          onClick={() => {
-                            useGame.getState().mutate((s) => {
-                              answerPostFightInterview(s, bout.id, activePlayerInBout, opt.tone);
-                            });
-                            useGame.getState().showToast(`Octagon interview answered (${opt.label}).`, 'good');
-                          }}
-                        >
-                          <strong>{opt.label}:</strong> "{opt.quote}"
-                          <div className="faint" style={{ marginTop: 2 }}>{opt.hint}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  </Panel>
                 )}
-              </Panel>
+                {aiRecord && aiFighter && (
+                  <Panel title={`Post-Fight Cage Interview: ${aiFighter.name}`}>
+                    <div className="small">
+                      <p><strong>Tone:</strong> {aiRecord.tone}</p>
+                      {aiRecord.question && (
+                        <p className="faint" style={{ marginTop: 4 }}><strong>Question:</strong> {aiRecord.question}</p>
+                      )}
+                      <p className="dim" style={{ marginTop: 4 }}>"{aiRecord.quote}"</p>
+                      {aiRecord.opponentResponse && (
+                        <p className="small" style={{ marginTop: 6 }}>
+                          <strong>Reaction:</strong> {aiRecord.opponentResponse}
+                        </p>
+                      )}
+                    </div>
+                  </Panel>
+                )}
+              </>
             );
           })()}
 

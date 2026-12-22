@@ -14,7 +14,8 @@ import { canCompete, applyWear, rollTrainingInjury, trainingCapacityOf } from '.
 import { applyDeltas, developSubAttributesWeek, developWeek, evenFocus } from './development';
 import { COACH_SPECIALTY_LABEL, type PersonalCoach, type PersonalCoachSpecialty } from './personal-coach';
 import { hasLiveBooking } from './availability';
-import { graduateToMainRoster } from './regional';
+import { computeResumeQuality, graduateToMainRoster } from './regional';
+import { getPlayerFighterIds } from './player-roster';
 
 /**
  * Invite-only UFC pathway systems inside the existing career world:
@@ -346,30 +347,50 @@ export function evaluateDwcsEligibility(save: SaveGame, fighter: Fighter): {
   if (pw?.dwcsCooldownUntil && save.date < pw.dwcsCooldownUntil) {
     return { eligible: false, score: 0, reason: `Next DWCS consideration opens after ${formatDate(pw.dwcsCooldownUntil)}.` };
   }
-  const wins = fighter.record.wins;
-  const losses = fighter.record.losses;
-  const finishes = fighter.methods.koWins + fighter.methods.subWins;
-  const finishRate = wins > 0 ? finishes / wins : 0;
+  const resume = computeResumeQuality(save, fighter);
+  const wins = resume.wins;
+  const losses = resume.losses;
+  const finishRate = resume.finishRate;
   const ovr = ovrDisplayed(fighter.ratings);
-  const fame = fighter.fame?.recognition ?? fighter.popularity ?? 0;
+  const fame = Math.max(fighter.fame?.recognition ?? 0, fighter.popularity ?? 0);
+
+  const easyPenalty =
+    resume.loggedWins >= 3 ? clamp((resume.easyWins / Math.max(1, resume.loggedWins)) * 10, 0, 8) : 0;
 
   const score = Math.round(
-    ovr * 0.52 +
-      wins * 2.4 -
-      losses * 3.8 +
-      finishRate * 14 +
-      fighter.winStreak * 2.5 +
-      fighter.pot * 0.14 +
-      fame * 0.15
+    ovr * 0.44 +
+      resume.qualityWins * 2.4 +
+      resume.strongWins * 2.2 -
+      losses * 4.5 -
+      easyPenalty +
+      finishRate * 12 +
+      fighter.winStreak * 2.0 +
+      fighter.pot * 0.1 +
+      fame * 0.1 +
+      (resume.orgPrestige - 45) * 0.22
   );
-  const eligible = wins >= 4 && fighter.winStreak >= 2 && score >= 52;
+  const minWins = resume.exceptionalProspect ? 5 : resume.orgLevel === 1 && !resume.isChampion ? 8 : 7;
+  const eligible =
+    wins >= minWins &&
+    fighter.winStreak >= 3 &&
+    fighter.lossStreak === 0 &&
+    resume.winRatio >= 0.68 &&
+    ovr >= 58 &&
+    (resume.loggedWins < 4 || resume.qualityWins >= 2) &&
+    score >= 62;
   const reason = eligible
-    ? `Strong regional momentum (${wins}-${losses}, ${Math.round(finishRate * 100)}% finish rate, score ${score}).`
-    : wins < 4
-      ? 'Need at least 4 pro wins to enter DWCS consideration.'
-      : fighter.winStreak < 2
-        ? 'Need an active win streak (2+ wins) to draw matchmaker attention.'
-        : `Showcase readiness (${score}/52) needs stronger wins or finishes.`;
+    ? `Proven regional run (${wins}-${losses}, ${resume.qualityWins} quality wins, ${Math.round(finishRate * 100)}% finishes, score ${score}).`
+    : wins < minWins
+      ? `Need at least ${minWins} pro wins${resume.orgLevel === 1 && !resume.isChampion ? ' (or the local title)' : ''} for DWCS consideration.`
+      : fighter.winStreak < 3 || fighter.lossStreak > 0
+        ? 'Need an active win streak of at least 3 fights to draw DWCS scouts.'
+        : resume.winRatio < 0.68
+          ? 'DWCS scouts look for a stronger win percentage (68%+).'
+          : ovr < 58
+            ? `Current ability (Ovr ${ovr}) needs to reach 58+ before the Contender Series.`
+            : resume.loggedWins >= 4 && resume.qualityWins < 2
+              ? 'Beat stronger, credible opponents before earning a DWCS look.'
+              : `Showcase readiness (${score}/62) needs tougher wins, finishes, or a higher-tier promotion.`;
   return { eligible, score, reason };
 }
 
@@ -394,32 +415,48 @@ export function evaluateTufEligibility(save: SaveGame, fighter: Fighter): {
   if (pw?.tufCooldownUntil && save.date < pw.tufCooldownUntil) {
     return { eligible: false, score: 0, reason: `Next TUF casting window opens after ${formatDate(pw.tufCooldownUntil)}.` };
   }
-  const wins = fighter.record.wins;
-  const losses = fighter.record.losses;
-  const finishes = fighter.methods.koWins + fighter.methods.subWins;
-  const finishRate = wins > 0 ? finishes / wins : 0;
+  const resume = computeResumeQuality(save, fighter);
+  const wins = resume.wins;
+  const losses = resume.losses;
+  const finishRate = resume.finishRate;
   const ovr = ovrDisplayed(fighter.ratings);
-  const fame = fighter.fame?.recognition ?? fighter.popularity ?? 0;
+  const fame = Math.max(fighter.fame?.recognition ?? 0, fighter.popularity ?? 0);
+
+  const easyPenalty =
+    resume.loggedWins >= 3 ? clamp((resume.easyWins / Math.max(1, resume.loggedWins)) * 8, 0, 6) : 0;
 
   const score = Math.round(
-    ovr * 0.5 +
-      wins * 2.2 -
-      losses * 3.2 +
-      finishRate * 10 +
-      fighter.winStreak * 2.0 +
-      fighter.pot * 0.16 +
-      fame * 0.18
+    ovr * 0.44 +
+      resume.qualityWins * 2.1 +
+      resume.strongWins * 1.8 -
+      losses * 3.8 -
+      easyPenalty +
+      finishRate * 9 +
+      fighter.winStreak * 1.8 +
+      fighter.pot * 0.12 +
+      fame * 0.12 +
+      (resume.orgPrestige - 45) * 0.18
   );
-  const eligible = wins >= 3 && fighter.winStreak >= 1 && ovr >= 52 && score >= 46;
+  const minWins = resume.exceptionalProspect ? 4 : 5;
+  const eligible =
+    wins >= minWins &&
+    fighter.winStreak >= 2 &&
+    fighter.lossStreak === 0 &&
+    resume.winRatio >= 0.62 &&
+    losses <= 4 &&
+    ovr >= 57 &&
+    score >= 56;
   const reason = eligible
-    ? `Casting profile ready (${wins}-${losses}, ${Math.round(finishRate * 100)}% finishes, score ${score}).`
-    : wins < 3
-      ? 'Need at least 3 pro wins to attract TUF casting producers.'
-      : fighter.winStreak < 1
-        ? 'Coming off a win makes a casting call far more likely.'
-        : ovr < 52
-          ? 'Current level is still too green for The Ultimate Fighter house.'
-          : `Casting score (${score}/46) needs more regional success.`;
+    ? `Casting profile ready (${wins}-${losses}, ${resume.qualityWins} quality wins, ${Math.round(finishRate * 100)}% finishes, score ${score}).`
+    : wins < minWins
+      ? `Need at least ${minWins} pro wins to attract TUF casting producers.`
+      : fighter.winStreak < 2 || fighter.lossStreak > 0
+        ? 'Need an active 2+ fight win streak for a casting call.'
+        : resume.winRatio < 0.62 || losses > 4
+          ? 'Need a stronger, cleaner record for The Ultimate Fighter house.'
+          : ovr < 57
+            ? `Current level (Ovr ${ovr}) is still too green for The Ultimate Fighter house.`
+            : `Casting score (${score}/56) needs more convincing regional wins.`;
   return { eligible, score, reason };
 }
 
@@ -1420,19 +1457,19 @@ export function concludeTufSeason(save: SaveGame, season: TufSeasonState, rng: R
     let earned = false;
     let reason = '';
     if (isChamp) {
-      earned = score >= 60;
+      earned = score >= 68 && (ovr >= 60 || (part.seasonFinishes ?? 0) >= 1);
       reason = earned
-        ? `Won TUF Season ${season.season} and earned a ${PROMOTION_NAME} contract.`
-        : `Won the finale, though matchmakers remained cautious on immediate readiness.`;
+        ? `Won TUF Season ${season.season} convincingly and earned a ${PROMOTION_NAME} contract.`
+        : `Won the finale, though matchmakers want more regional seasoning before a full contract.`;
     } else if (isRunnerUp) {
-      earned = score >= 74 && (part.peakExcitement ?? 0) >= 65;
+      earned = score >= 80 && (part.peakExcitement ?? 0) >= 72 && ovr >= 60;
       reason = earned
-        ? `Runner-up finish backed by strong action and upside earned a ${PROMOTION_NAME} contract.`
-        : `Fell short in the finale. Strong upside, needs another regional win for the call-up.`;
+        ? `Runner-up finish backed by electric fights and readiness earned a ${PROMOTION_NAME} contract.`
+        : `Fell short in the finale. Strong upside, needs another convincing regional run for the call-up.`;
     } else if (role === 'semifinalist') {
-      earned = score >= 78 && (part.seasonFinishes ?? 0) >= 1 && (part.peakExcitement ?? 0) >= 75;
+      earned = score >= 84 && (part.seasonFinishes ?? 0) >= 2 && (part.peakExcitement ?? 0) >= 80;
       reason = earned
-        ? `Electric semifinal run earned a rare ${PROMOTION_NAME} opportunity.`
+        ? `Electric finishing semifinal run earned a rare ${PROMOTION_NAME} opportunity.`
         : `Eliminated in the semifinals. Back to the regional circuit to rebuild momentum.`;
     } else {
       earned = false;
@@ -1486,11 +1523,15 @@ export function concludeTufSeason(save: SaveGame, season: TufSeasonState, rng: R
     });
   }
 
-  // Clear stale TUF nextBoutId pointers on NPC participants as well.
+  // Clear stale TUF nextBoutId pointers on NPC participants and graduate any who earned a contract.
   for (const part of season.participants) {
     const f = save.fighters[part.fighterId];
-    if (f?.nextBoutId && save.bouts[f.nextBoutId]?.pathwayKind === 'tuf') {
+    if (!f) continue;
+    if (f.nextBoutId && save.bouts[f.nextBoutId]?.pathwayKind === 'tuf') {
       f.nextBoutId = null;
+    }
+    if (part.fighterId !== playerId && season.signedFighterIds.includes(part.fighterId) && f.circuit) {
+      graduateToMainRoster(save, f, 'npc', rng);
     }
   }
 
@@ -1684,24 +1725,25 @@ export function evaluateDanaWhiteDecision(
   let danaQuote = '';
   let note = '';
 
+  const activity = opts.activityScore ?? opts.excitementScore;
   if (opts.won) {
-    if (opts.finished && opts.excitementScore >= 62 && score >= 66) {
+    if (opts.finished && opts.excitementScore >= 68 && activity >= 60 && score >= 74 && ovr >= 60) {
       contractEarned = true;
       status = 'signed';
       danaQuote = `"That's exactly what we look for on the Contender Series. Come over here, welcome to the ${PROMOTION_ABBREVIATION}."`;
       note = `Emphatic finish on DWCS earned ${fighter.name} a ${PROMOTION_NAME} contract.`;
-    } else if (score >= 76 && opts.excitementScore >= 76 && ovr >= 62) {
+    } else if (score >= 82 && opts.excitementScore >= 82 && activity >= 76 && ovr >= 64) {
       contractEarned = true;
       status = 'signed';
-      danaQuote = `"You went in there, pushed the pace for three rounds, and didn't coast for a second. You're in."`;
+      danaQuote = `"You went in there, pushed a relentless pace for three rounds, and didn't coast for a second. You're in."`;
       note = `High-output decision convinced Dana White to offer a ${PROMOTION_NAME} contract.`;
     } else {
       contractEarned = false;
       status = 'unsigned';
-      danaQuote = `"You got the win, and I respect it, but this show is about making a statement. Keep fighting and come back."`;
+      danaQuote = `"You got the win, and I respect it, but this show is about proving you're ready for the big stage right now. Keep winning and come back."`;
       note = `Won the bout, but Dana White passed for now. ${fighter.name} returns to the regional circuit.`;
     }
-  } else if (opts.excitementScore >= 88 && (opts.activityScore ?? opts.excitementScore) >= 82 && ovr >= 62 && rng.chance(0.32)) {
+  } else if (opts.excitementScore >= 92 && activity >= 86 && ovr >= 65 && rng.chance(0.22)) {
     contractEarned = true;
     status = 'standout-loss-signed';
     danaQuote = `"You didn't get the nod tonight, but you fought like you belong in the Octagon. I can't let you leave without a deal."`;
@@ -1709,7 +1751,7 @@ export function evaluateDanaWhiteDecision(
   } else {
     contractEarned = false;
     status = 'unsigned';
-    danaQuote = `"Tough night. Head back to the regional scene, put a streak together, and we'll keep watching."`;
+    danaQuote = `"Tough night. Head back to the regional scene, put a stronger streak together, and we'll keep watching."`;
     note = `Fell short on DWCS and returns to the regional promotion to rebuild momentum.`;
   }
 
@@ -1840,34 +1882,16 @@ export function resolveDwcsAppearance(
     100
   );
   const opp = pickDwcsOpponent(save, fighter, rng);
-  const ovr = ovrDisplayed(fighter.ratings);
 
-  let contractEarned = false;
-  let status: DwcsOutcomeStatus = 'unsigned';
-  let note: string;
-  if (opts.won) {
-    if (opts.finished && excitementScore >= 62) {
-      contractEarned = true;
-      status = 'signed';
-      note = `Emphatic finish on DWCS earned ${fighter.name} a ${PROMOTION_NAME} contract.`;
-    } else if (excitementScore >= 76 && ovr >= 64) {
-      contractEarned = true;
-      status = 'signed';
-      note = `Non-stop pace and composure convinced the matchmakers to offer a ${PROMOTION_NAME} contract.`;
-    } else {
-      contractEarned = false;
-      status = 'unsigned';
-      note = `Won the bout, but the matchmakers passed for now. ${fighter.name} returns to the regional circuit to chase a statement finish.`;
-    }
-  } else if (excitementScore >= 90 && ovr >= 63 && rng.chance(0.35)) {
-    contractEarned = true;
-    status = 'standout-loss-signed';
-    note = `Despite coming up short on the scorecards, an electric performance earned a rare ${PROMOTION_NAME} contract.`;
-  } else {
-    contractEarned = false;
-    status = 'unsigned';
-    note = `Fell short on DWCS and returns to the regional promotion to rebuild momentum.`;
-  }
+  const decision = evaluateDanaWhiteDecision(
+    fighter,
+    opp.id !== fighter.id ? opp : null,
+    { won: opts.won, finished: opts.finished, excitementScore, activityScore: excitementScore },
+    rng
+  );
+  const contractEarned = decision.contractEarned;
+  const status = decision.status;
+  const note = decision.note;
 
   const entry: DwcsAppearance = {
     id: `dwcs-${pw.dwcsSeason}-${fighter.id}`,
@@ -2159,26 +2183,28 @@ export function maybeSendPathwayInvites(save: SaveGame, rng: Rng, headlines: str
   if (pw.activeTuf || pw.activeDwcs) return;
   if (pw.pendingTufInvite?.status === 'pending' || pw.pendingDwcsInvite?.status === 'pending') return;
 
-  const pid = save.player.fighterId;
-  if (!pid) return;
-  const me = save.fighters[pid];
-  if (!me || me.retired || !me.circuit || me.circuit.endsWith(':am')) return;
-  if (hasLiveBooking(save, me) || !canCompete(me, save.date).ok) return;
+  const playerIds = getPlayerFighterIds(save);
+  for (const pid of playerIds) {
+    const me = save.fighters[pid];
+    if (!me || me.retired || !me.circuit || me.circuit.endsWith(':am')) continue;
+    if (hasLiveBooking(save, me) || !canCompete(me, save.date).ok) continue;
 
-  const dwcsElig = evaluateDwcsEligibility(save, me);
-  if (dwcsElig.eligible && rng.chance(dwcsElig.score >= 64 ? 0.22 : 0.1)) {
-    const inv = sendDwcsInvite(save, me, rng);
-    if (inv) {
-      headlines.push(`${me.name} received an invitation to Dana White's Contender Series!`);
-      return;
+    const dwcsElig = evaluateDwcsEligibility(save, me);
+    if (dwcsElig.eligible && rng.chance(dwcsElig.score >= 74 ? 0.14 : 0.055)) {
+      const inv = sendDwcsInvite(save, me, rng);
+      if (inv) {
+        headlines.push(`${me.name} received an invitation to Dana White's Contender Series!`);
+        return;
+      }
     }
-  }
 
-  const tufElig = evaluateTufEligibility(save, me);
-  if (tufElig.eligible && rng.chance(tufElig.score >= 58 ? 0.16 : 0.08)) {
-    const inv = sendTufInvite(save, me, rng);
-    if (inv) {
-      headlines.push(`${me.name} received an invitation to The Ultimate Fighter Season ${inv.season}!`);
+    const tufElig = evaluateTufEligibility(save, me);
+    if (tufElig.eligible && rng.chance(tufElig.score >= 68 ? 0.10 : 0.04)) {
+      const inv = sendTufInvite(save, me, rng);
+      if (inv) {
+        headlines.push(`${me.name} received an invitation to The Ultimate Fighter Season ${inv.season}!`);
+        return;
+      }
     }
   }
 }
