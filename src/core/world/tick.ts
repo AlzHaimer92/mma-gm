@@ -75,7 +75,7 @@ import { cancelStaleDivisionBouts, enforceDivisionInvariant, runNpcCallouts, run
 import { pruneGamePlans } from './gameplan-memory';
 import { syncCareerState, recordAchievements, retireFighter } from './career';
 import './decision-handlers';
-import { PROMOTION_CONTRACTS, PROMOTION_NAME } from '../config/branding';
+import { PROMOTION_ABBREVIATION, PROMOTION_CONTRACTS, PROMOTION_NAME } from '../config/branding';
 import { applyResultToRankings, applyTitleOutcome, reconcileChampionFlags, recomputeDivision, recomputePfp, seedDeposedChampion } from './rankings';
 import { generateFighter } from './generator';
 import { closeCompetingOffers, createFightOffer, expireOffers } from './offers';
@@ -97,8 +97,8 @@ import { ROSTER_TARGET_SCALE } from '../config/matchmaking';
 import { featureEnabled } from '../types/save';
 import { MATCHMAKING } from '../config/matchmaking';
 import { mainRosterFighters, popularityScaleFor } from './circuit';
-import { applyRegionalResult, promotionConfig, runAnnualProspectIntake, runRegionalWeek } from './regional';
-import { FEATURED_PROMOTION_IDS, REGIONAL_LEVELS } from '../config/regional';
+import { applyRegionalResult, promotionConfig, runAnnualProspectIntake, runRegionalWeek, transferFighterBetweenPromotions } from './regional';
+import { FEATURED_PROMOTION_IDS, PFL_PROMOTION_ID, REGIONAL_LEVELS } from '../config/regional';
 import { applyBonusAward, record } from './finance';
 import { advancePersonalCoachMonth } from './personal-coach';
 import { generateContextualCareerMessage } from './inbox-conversations';
@@ -713,24 +713,17 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
     if (
       result.winnerId &&
       !isPlayerFighter(save, result.winnerId) &&
-      (result.isTitleFight || bout.isMainEvent || result.fightOfTheNight || rng.chance(0.28))
+      (result.isTitleFight ||
+        result.isInterimTitleFight ||
+        bout.isMainEvent ||
+        result.fightOfTheNight ||
+        result.performanceBonusIds.length > 0 ||
+        rng.chance(0.28))
     ) {
       generateAiPostFightInterview(save, bout, result, result.winnerId, rng);
     }
-    if (
-    result.winnerId &&
-    !isPlayerFighter(save, result.winnerId) &&
-    (result.isTitleFight ||
-      result.isInterimTitleFight ||
-      bout.isMainEvent ||
-      result.fightOfTheNight ||
-      result.performanceBonusIds.length > 0 ||
-      rng.chance(0.22))
-  ) {
-    generateAiPostFightInterview(save, bout, result, result.winnerId, rng);
-  }
 
-  refreshPlayerPotAfterFight(save, a, b);
+    refreshPlayerPotAfterFight(save, a, b);
     for (const f of [a, b]) {
       f.ratingHistory.push({
         date: result.date,
@@ -900,8 +893,21 @@ export function resolveEvent(
   const event = save.events[eventId];
   if (!event || event.status === 'completed') return [];
   const results: FightResult[] = [...preResolved];
+  const seenResultBouts = new Set(results.map((r) => r.boutId));
+  for (const id of event.boutIds) {
+    const rid = save.bouts[id]?.resultId;
+    if (!rid) continue;
+    const existing = save.history.results[rid];
+    if (existing && !seenResultBouts.has(existing.boutId)) {
+      results.push(existing);
+      seenResultBouts.add(existing.boutId);
+    }
+  }
 
-  event.weighInBoutIds = event.boutIds.filter((id) => save.bouts[id]?.status === 'scheduled');
+  const stillScheduled = event.boutIds.filter((id) => save.bouts[id]?.status === 'scheduled');
+  event.weighInBoutIds = stillScheduled.length > 0
+    ? stillScheduled
+    : event.boutIds.filter((id) => save.bouts[id]?.status !== 'canceled');
   // Highest bout order first, which is the main event. The resolution order is part of the seeded
   // sequence, so it is deliberately left alone: changing it would change every fight in every
   // existing save. Anything that wants the main event must find it by its flag, not by position.
@@ -911,7 +917,9 @@ export function resolveEvent(
     .sort((x, y) => y.boutOrder - x.boutOrder);
 
   for (const bout of ordered) {
-    results.push(resolveBout(save, bout, rng, undefined, detailCtx));
+    const res = resolveBout(save, bout, rng, undefined, detailCtx);
+    results.push(res);
+    seenResultBouts.add(res.boutId);
   }
 
   event.contestedBoutIds = results.map((r) => r.boutId);
@@ -2166,37 +2174,83 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
  */
 export function runUfcCutsPass(save: SaveGame, rng: Rng, headlines: string[]): number {
   let cuts = 0;
-  const featured = FEATURED_PROMOTION_IDS.filter((id) => Boolean(promotionConfig(id)));
+  const featured = FEATURED_PROMOTION_IDS.map((id) => promotionConfig(id)).filter(
+    (p): p is NonNullable<ReturnType<typeof promotionConfig>> => Boolean(p)
+  );
   if (featured.length === 0) return 0;
 
   for (const f of mainRosterFighters(save)) {
     if (f.retired || f.activityStatus !== 'active') continue;
     if (f.isChampion || f.isInterimChampion) continue;
-    if (f.ranking !== null && f.ranking <= 10) continue;
+    if (f.ranking !== null && f.ranking <= 8) continue;
     if (hasLiveBooking(save, f)) continue;
     const ufcFights = (f.ufcRecord?.wins ?? 0) + (f.ufcRecord?.losses ?? 0) + (f.ufcRecord?.draws ?? 0);
     if (ufcFights < 3) continue;
     const age = ageOn(f.birthDate, save.date) ?? f.ageAtSnapshot ?? 28;
     const ovr = ovrDisplayed(f.ratings);
-    // Lenience for young fighters and higher-tier veterans fighting ranked opposition.
-    const skidThreshold = age <= 24 ? 4 : f.ranking !== null ? 4 : 3;
+    const fame = f.fame?.recognition ?? f.popularity ?? 0;
+    const upside = f.pot - ovr;
+
+    // Check recent loss quality: losing only to ranked foes earns slight lenience.
+    const recentResults = f.boutIds
+      .slice(-Math.max(3, f.lossStreak))
+      .map((id) => save.history.results[id])
+      .filter(Boolean);
+    const lossesToRanked = recentResults.filter((r) => {
+      if (r.winnerId === f.id || !r.winnerId) return false;
+      const opp = save.fighters[r.winnerId];
+      return Boolean(opp && (opp.isChampion || (opp.ranking !== null && opp.ranking <= 15)));
+    }).length;
+    const finishedLosses = recentResults.filter(
+      (r) => r.winnerId !== f.id && r.winnerId !== null && r.method !== 'decision-unanimous' && r.method !== 'decision-split' && r.method !== 'decision-majority'
+    ).length;
+
+    const youngShield = age <= 24 && upside >= 8 ? 1 : 0;
+    const rankedShield = f.ranking !== null ? 1 : lossesToRanked >= 2 ? 1 : 0;
+    const skidThreshold = 3 + youngShield + rankedShield;
     if (f.lossStreak < skidThreshold) continue;
+    // Notable vets on harsh 4+ loss skids can occasionally be released, not protected forever.
     if (ovr >= 78 && f.lossStreak < 4) continue;
-    const cutChance = clamp(0.18 + (f.lossStreak - skidThreshold) * 0.22 + (age >= 32 ? 0.14 : 0) - (isPlayerFighter(save, f.id) ? 0.08 : 0), 0.12, 0.75);
+
+    const cutChance = clamp(
+      0.22 +
+        (f.lossStreak - skidThreshold) * 0.24 +
+        (age >= 32 ? 0.16 : 0) +
+        (age >= 35 ? 0.1 : 0) +
+        (finishedLosses >= 2 ? 0.12 : 0) -
+        (fame >= 65 ? 0.08 : 0) -
+        (upside >= 10 && age <= 25 ? 0.12 : 0) -
+        (isPlayerFighter(save, f.id) ? 0.08 : 0),
+      0.14,
+      0.85
+    );
     if (!rng.chance(cutChance)) continue;
 
-    // Move fighter to a regional org so career continues and return path stays open.
-    const destPromo = promotionConfig(rng.pick(featured));
-    if (!destPromo) continue;
-    f.circuit = destPromo.id;
-    f.ranking = null;
-    f.contractId = null;
+    // Place higher-Ovr/recognizable veterans into PFL or L3 promotions; others drop to L1/L2 to rebuild.
+    // Prefer organizations that already run the fighter's weight class.
+    const highTierPool = featured.filter((p) => p.id === PFL_PROMOTION_ID || p.level === 3);
+    const rebuildPool = featured.filter((p) => p.level <= 2);
+    const basePool =
+      ovr >= 71 || fame >= 58
+        ? (highTierPool.length > 0 ? highTierPool : featured)
+        : (rebuildPool.length > 0 ? rebuildPool : featured);
+    const sameDivPool = basePool.filter((p) => save.regional?.circuits[p.id]?.divisions.includes(f.divisionId));
+    const targetPool = sameDivPool.length > 0 ? sameDivPool : basePool;
+    const weightedDest =
+      ovr >= 73 && rng.chance(0.45)
+        ? targetPool.find((p) => p.id === PFL_PROMOTION_ID) ?? rng.pick(targetPool)
+        : rng.pick(targetPool);
+    if (!weightedDest) continue;
+
+    if (!transferFighterBetweenPromotions(save, f, weightedDest, `released by ${PROMOTION_ABBREVIATION} after ${f.lossStreak}-fight skid`, rng)) {
+      continue;
+    }
     if (isPlayerFighter(save, f.id)) {
       addInboxMessage(save, {
         sender: 'matchmaker',
         senderName: `${PROMOTION_NAME} Management`,
         subject: `Roster release: ${f.name}`,
-        body: `After ${f.lossStreak} straight losses, ${PROMOTION_NAME} has decided to part ways for now. ${destPromo.name} has already offered a path to rebuild your streak and earn a return.`,
+        body: `After ${f.lossStreak} straight losses, ${PROMOTION_NAME} has decided to part ways for now. ${weightedDest.name} has already offered a path to rebuild your streak and earn a return.`,
         category: 'contract',
         requiresAction: false,
         choices: [{ key: 'ack', label: 'Acknowledge' }],
@@ -2205,14 +2259,14 @@ export function runUfcCutsPass(save: SaveGame, rng: Rng, headlines: string[]): n
     pushNews(save, {
       date: save.date,
       headline: `${f.name} released by ${PROMOTION_NAME}`,
-      body: `Following a ${f.lossStreak}-fight skid, ${f.name} drops down to ${destPromo.name} looking to rebuild momentum.`,
+      body: `Following a ${f.lossStreak}-fight skid, ${f.name} signs with ${weightedDest.name} looking to rebuild momentum and earn a return.`,
       tags: ['roster', f.divisionId],
       fighterIds: [f.id],
-      importance: 2,
+      importance: fame >= 55 ? 3 : 2,
     });
-    headlines.push(`${f.name} was released by ${PROMOTION_NAME} and joined ${destPromo.abbreviation}.`);
+    headlines.push(`${f.name} was released by ${PROMOTION_NAME} and joined ${weightedDest.abbreviation}.`);
     cuts++;
-    if (cuts >= 3) break;
+    if (cuts >= 5) break;
   }
   return cuts;
 }
@@ -2827,9 +2881,7 @@ export function* advanceSteps(save: SaveGame, opts: AdvanceOptions, shouldCancel
         if (!f.retired) f.potConfidence = potConfidenceFor(f, save.date);
         recordAnnualPopularitySnapshot(f, year);
       }
-      if (save.player.mode === 'fighter') {
-        runAnnualProspectIntake(save, rng, headlines);
-      }
+      runAnnualProspectIntake(save, rng, headlines);
     }
 
     // Daily TUF House progression (only runs while an active TUF season exists).
@@ -2934,25 +2986,23 @@ export function* advanceSteps(save: SaveGame, opts: AdvanceOptions, shouldCancel
   };
 }
 
-/** Simulates the player's own bout, used by the fight viewer once the player is ready. */
-export function simulatePlayerBout(save: SaveGame, boutId: BoutId, playerPlan: GamePlanKey[]): FightResult {
+/**
+ * Simulates a single scheduled bout on a card (player or AI) without resolving the rest of the
+ * card. Once no scheduled bouts remain on that event, finalizes the event (attendance, draw score,
+ * bonuses for main promotion cards). Used by full-card watch mode so every prelim and main card
+ * bout runs strictly one by one in card order through the real fight engine.
+ */
+export function simulateCardBout(
+  save: SaveGame,
+  boutId: BoutId,
+  playerPlan?: GamePlanKey[]
+): FightResult {
   const rng = rngOf(save);
   const bout = save.bouts[boutId];
   if (!bout) throw new Error('That bout no longer exists.');
-  // A canceled bout is not a fight. Only an already recorded result was refused before, so
-  // walking the fight week timeline after a withdrawal simulated a bout that had been called
-  // off and wrote a real result, record, purse and ranking change from it.
   if (bout.status === 'canceled') {
     throw new Error('That bout was canceled and cannot be fought.');
   }
-  // Only a booked bout on or after its date. The fight page offered Start from the event page
-  // preview weeks out, and this ran the fight, completed the whole card and moved the career into
-  // recovery with the calendar still two months back, skipping camp and fight week entirely.
-  // The official weigh in is not checked here: headless harnesses fight on the day without one,
-  // and resolveBout simulates the cut when no official reading exists. The fight page and
-  // careerStatus both hold the player to it.
-  // A fight already on record is returned as it stands. Running it again would apply a second
-  // result to both records under the same id.
   const existing = bout.resultId ? save.history.results[bout.resultId] : undefined;
   if (existing) return existing;
   if (bout.status !== 'scheduled') {
@@ -2961,8 +3011,6 @@ export function simulatePlayerBout(save: SaveGame, boutId: BoutId, playerPlan: G
   if (save.date < bout.date) {
     throw new Error(`Fight night is ${formatDate(bout.date)}.`);
   }
-  // Recorded before the result touches either fighter, so the fight page can bill the bout as it
-  // stood while the result is still being replayed.
   const fa = save.fighters[bout.fighterAId];
   const fb = save.fighters[bout.fighterBId];
   if (fa && fb) {
@@ -2980,14 +3028,72 @@ export function simulatePlayerBout(save: SaveGame, boutId: BoutId, playerPlan: G
     };
   }
   const result = resolveBout(save, bout, rng, playerPlan);
-  // Resolve the rest of the card around it, passing the player's result in so it is part of the
-  // card for the contested list and for bonus selection.
+  const event = save.events[bout.eventId];
+  if (event) {
+    const remaining = event.boutIds.some((id) => save.bouts[id]?.status === 'scheduled');
+    if (!remaining && event.status !== 'completed') {
+      const allResults = event.boutIds
+        .map((id) => save.bouts[id]?.resultId)
+        .filter((rid): rid is string => Boolean(rid))
+        .map((rid) => save.history.results[rid])
+        .filter((r): r is FightResult => Boolean(r));
+      resolveEvent(save, event.id, rng, {}, allResults);
+    }
+  }
+  if (isPlayerFighter(save, bout.fighterAId) || isPlayerFighter(save, bout.fighterBId)) {
+    const winner = result.winnerId ? save.fighters[result.winnerId] : null;
+    closeFightWeek(save, bout.id, winner ? `${winner.name} won by ${METHOD_LABEL[result.method]}.` : `${METHOD_LABEL[result.method]}.`);
+    save.pendingDecision = null;
+  }
+  persistRng(save, rng);
+  return result;
+}
+
+/** Simulates the player's own bout, used by the fight viewer once the player is ready. */
+export function simulatePlayerBout(
+  save: SaveGame,
+  boutId: BoutId,
+  playerPlan: GamePlanKey[],
+  opts?: { resolveRemaining?: boolean }
+): FightResult {
+  if (opts?.resolveRemaining === false) {
+    return simulateCardBout(save, boutId, playerPlan);
+  }
+  const rng = rngOf(save);
+  const bout = save.bouts[boutId];
+  if (!bout) throw new Error('That bout no longer exists.');
+  if (bout.status === 'canceled') {
+    throw new Error('That bout was canceled and cannot be fought.');
+  }
+  const existing = bout.resultId ? save.history.results[bout.resultId] : undefined;
+  if (existing) return existing;
+  if (bout.status !== 'scheduled') {
+    throw new Error('That bout is not scheduled to be fought.');
+  }
+  if (save.date < bout.date) {
+    throw new Error(`Fight night is ${formatDate(bout.date)}.`);
+  }
+  const fa = save.fighters[bout.fighterAId];
+  const fb = save.fighters[bout.fighterBId];
+  if (fa && fb) {
+    bout.preFight = {
+      recordA: { ...fa.record },
+      recordB: { ...fb.record },
+      amateurRecordA: fa.amateurRecord ? { ...fa.amateurRecord } : undefined,
+      amateurRecordB: fb.amateurRecord ? { ...fb.amateurRecord } : undefined,
+      longevityA: fa.longevity,
+      longevityB: fb.longevity,
+      rankingA: fa.ranking,
+      rankingB: fb.ranking,
+      championA: fa.isChampion,
+      championB: fb.isChampion,
+    };
+  }
+  const result = resolveBout(save, bout, rng, playerPlan);
   const event = save.events[bout.eventId];
   if (event) {
     resolveEvent(save, event.id, rng, {}, [result]);
   }
-  // The fight itself is what final clearance and fight night lead to, so both close here. Nothing
-  // closed them before, and a revisited fight week page offered 'Enter fight' for a finished bout.
   const winner = result.winnerId ? save.fighters[result.winnerId] : null;
   closeFightWeek(save, bout.id, winner ? `${winner.name} won by ${METHOD_LABEL[result.method]}.` : `${METHOD_LABEL[result.method]}.`);
   save.pendingDecision = null;

@@ -230,10 +230,16 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   const stateBefore = publicPosition(st.position, attacker.idx);
 
   const isBurstStrike = isCombination(name) || power >= 0.75 || Boolean(extraTags?.includes('counter'));
+  const stocktonStaminaMult =
+    attacker.movementStyle === 'stockton-pressure-movement' &&
+    (prof.cost === 'punch' || prof.cost === 'powerPunch')
+      ? 0.91
+      : 1;
   const cost =
     C.stamina.costs[prof.cost] *
     (1 + power * 0.8) *
     attacker.plan.staminaMult *
+    stocktonStaminaMult *
     buildBurstStaminaMultiplier(attacker.fighter.build, isBurstStrike);
   const spent = spendStamina(attacker, cost);
 
@@ -269,6 +275,7 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     defender.aggression > 0.68 ||
     defender.movementStyle === 'forward-pressure' ||
     defender.movementStyle === 'stationary-pressure' ||
+    defender.movementStyle === 'stockton-pressure-movement' ||
     defender.plan.pressure > 0.6;
   let jkdBonus = 0;
   if (isLeadingSideKick) {
@@ -320,8 +327,18 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     }
   }
 
+  const isStocktonSlap = name === 'stockton-slap';
+  const isStocktonCombo =
+    name === 'jab-cross-jab-cross' ||
+    name === 'double-jab-cross-hook' ||
+    name === 'jab-body-cross-head-hook' ||
+    name === 'body-hook-head-hook-cross' ||
+    name === 'jab-cross-body-hook-head-hook';
   if (isLeadingSideKick) tags.push('leading-side-kick');
   if (isJeetTek) tags.push('jeet-tek', 'stop-kick');
+  if (isStocktonSlap) tags.push('stockton-slap');
+  if (isStocktonCombo) tags.push('stockton-pressure');
+  if (isStocktonCombo && (target === 'body' || name.includes('body'))) tags.push('body-volume');
 
   if (isBurstStrike && attacker.fighter.build === 'explosive' && result === 'clean-land') {
     tags.push('explosive-burst');
@@ -399,6 +416,17 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     }
   }
 
+  // Stockton Slap: open-palm provocation with modest damage/balance disruption and real counter risk.
+  if (isStocktonSlap && scored && st.position.zone !== 'ground') {
+    tags.push('provocation');
+    defender.damage.balance += result === 'clean-land' ? 4 : 1.5;
+    defender.aggression = clamp(defender.aggression + (result === 'clean-land' ? 0.08 : 0.04), 0.1, 1);
+    defender.plan.caution = clamp(defender.plan.caution - (result === 'clean-land' ? 0.06 : 0.03), 0.05, 0.95);
+    if (result === 'clean-land' && ctx.rng.chance(0.18)) {
+      defender.stunSecondsRemaining = Math.max(defender.stunSecondsRemaining, 1.1);
+    }
+  }
+
   if (result === 'clean-land') {
     defender.unansweredAgainst += prof.strikeCount;
     attacker.unansweredAgainst = 0;
@@ -451,6 +479,25 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
       st.position.ground = 'guard';
       st.position.controller = attacker.idx;
     }
+  }
+
+  // Grounded composure check: a Stockton Pressure / high-composure fighter who eats a hard clean shot
+  // without being dropped or heavily stunned can genuinely keep marching forward.
+  const totalDealt = damage.head + damage.body + damage.legLeft + damage.legRight;
+  if (
+    result === 'clean-land' &&
+    totalDealt >= 5.5 &&
+    !tags.includes('knockdown') &&
+    !tags.includes('leg-drop') &&
+    !tags.includes('stun') &&
+    defender.stamina > 22 &&
+    defender.stunSecondsRemaining <= 0 &&
+    (defender.fighter.fightingBackground === 'stockton-pressure' ||
+      defender.movementStyle === 'stockton-pressure-movement') &&
+    (defender.sub?.composure ?? 50) >= 62 &&
+    ctx.rng.chance(0.55)
+  ) {
+    tags.push('pressed-through-damage');
   }
 
   // Record real observed events for opponent mid-fight tactical adaptation.
@@ -1569,13 +1616,23 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
 
   switch (action.name) {
     case 'press-forward': {
-      spendStamina(actor, C.stamina.costs.pressureMovement * 1.4);
+      const isStocktonMove = actor.movementStyle === 'stockton-pressure-movement';
+      const moveCostMult = isStocktonMove ? 0.86 : 1;
+      spendStamina(actor, C.stamina.costs.pressureMovement * 1.4 * moveCostMult);
       const cur = RANGES.indexOf(pos.range);
       const opposition = effective(st, defender, 'strike-defense') - effective(st, actor, 'strike-offense');
-      const p = clamp(0.62 * mobility - opposition * 0.008, 0.15, 0.9);
+      const pressureBonus = isStocktonMove ? 0.1 : actor.movementStyle === 'forward-pressure' ? 0.05 : 0;
+      const p = clamp(0.62 * mobility + pressureBonus - opposition * 0.008, 0.15, 0.92);
       if (pos.zone === 'standing' && ctx.rng.chance(p) && cur < RANGES.length - 1) {
+        const prevRange = pos.range;
         pos.range = RANGES[cur + 1];
         pos.inactivitySeconds = 0;
+        if (isStocktonMove) {
+          tags.push('stockton-march');
+          if (prevRange === 'boxing' && pos.range === 'pocket') {
+            tags.push('cage-walkdown');
+          }
+        }
       } else {
         result = 'no-effect';
       }
@@ -1595,6 +1652,7 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
         }
       } else if (cur > 0 && ctx.rng.chance(clamp(0.7 * mobility, 0.2, 0.92))) {
         pos.range = RANGES[cur - 1];
+        if (actor.movementStyle === 'jkd-intercepting') tags.push('jkd-angle-control');
       } else {
         result = 'no-effect';
       }
@@ -1603,12 +1661,14 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
     case 'circle': {
       spendStamina(actor, C.stamina.costs.pressureMovement * 0.7);
       pos.inactivitySeconds += timeUsed * 0.4;
+      if (actor.movementStyle === 'jkd-intercepting') tags.push('jkd-angle-control');
       break;
     }
     case 'feint': {
       spendStamina(actor, C.stamina.costs.pressureMovement * 0.5);
       timeUsed = C.timeCost.feint;
       tags.push('feint');
+      if (actor.movementStyle === 'jkd-intercepting') tags.push('jkd-angle-control');
       break;
     }
     case 'reset': {

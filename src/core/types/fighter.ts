@@ -418,6 +418,14 @@ export interface Fighter {
   circuit?: string | null;
   /** Amateur bouts, kept apart from the professional record the way the sport keeps them. */
   amateurRecord?: FightRecord;
+  /** Career history of promotions this fighter has competed for (bidirectional transfers, cuts, call-ups). */
+  promotionHistory?: {
+    promotionId: string;
+    promotionName: string;
+    joinedOn: IsoDate;
+    leftOn: IsoDate | null;
+    reason: string;
+  }[];
   /**
    * The regional promotion a Proving Ground tryout opponent was drawn from, so a winner who is
    * signed is credited to the circuit they actually fought on. Absent for everyone else, and for

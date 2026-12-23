@@ -131,7 +131,13 @@ export type StrikeAction =
   | 'jeet-tek-lead-cross'
   | 'leading-side-kick-cross'
   | 'stop-kick-side-step-hook'
-  | 'straight-lead-hook-leading-side-kick';
+  | 'straight-lead-hook-leading-side-kick'
+  | 'stockton-slap'
+  | 'jab-cross-jab-cross'
+  | 'double-jab-cross-hook'
+  | 'jab-body-cross-head-hook'
+  | 'body-hook-head-hook-cross'
+  | 'jab-cross-body-hook-head-hook';
 
 export type DefensiveAction =
   | 'shell'

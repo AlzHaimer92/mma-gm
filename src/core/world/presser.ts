@@ -442,7 +442,189 @@ const QUESTIONS: QuestionTemplate[] = [
       return Boolean(contract && contract.fightsRemaining <= 1);
     },
     text: () => 'This is the last fight on your deal. Where does that leave you?',
-    tones: ['honest', 'evasive', 'confident', 'controversial'],
+    tones: ['honest', 'evasive', 'confident', 'controversial', 'diplomatic'],
+    weight: 2,
+  },
+  {
+    key: 'q-first-pro-debut',
+    tags: ['debut'],
+    applies: (c) => !c.isTitle && !c.isInterim && c.me.record.wins + c.me.record.losses === 0 && !c.isAmateur,
+    text: (c) => `Your professional debut inside ${c.promotionName}. Have the nerves hit you yet?`,
+    tones: ['humble', 'confident', 'honest', 'funny', 'calm'],
+    weight: 4,
+  },
+  {
+    key: 'q-style-clash',
+    tags: ['ranked-opponent'],
+    applies: (c) => Boolean(c.opponent) && !c.isTitle,
+    text: (c) => `On paper this is a classic style clash with ${c.opponent?.name ?? 'your opponent'}. Whose world does it happen in?`,
+    tones: ['technical', 'confident', 'arrogant', 'respectful', 'provocative'],
+    weight: 2,
+  },
+  {
+    key: 'q-rematch-talk',
+    tags: ['rivalry'],
+    applies: (c) => {
+      if (!c.opponent) return false;
+      return c.me.boutIds.some((id) => {
+        const r = c.save.history.results[id];
+        return r && (r.fighterAId === c.opponent!.id || r.fighterBId === c.opponent!.id);
+      });
+    },
+    text: (c) => `You already know what ${c.opponent?.name ?? 'your opponent'} feels like in the cage. What changes in the rematch?`,
+    tones: ['technical', 'confident', 'honest', 'provocative', 'respectful'],
+    weight: 4,
+  },
+  {
+    key: 'q-last-finish-hype',
+    tags: ['win-streak'],
+    applies: (c) => {
+      const lastId = c.me.boutIds[c.me.boutIds.length - 1];
+      const r = lastId ? c.save.history.results[lastId] : null;
+      return Boolean(r && r.winnerId === c.me.id && r.method !== 'decision-unanimous' && r.method !== 'decision-split' && r.method !== 'decision-majority');
+    },
+    text: () => 'You closed your last fight inside the distance. Are you hunting another finish or staying patient?',
+    tones: ['confident', 'arrogant', 'calm', 'technical', 'promotional'],
+    weight: 3,
+  },
+  {
+    key: 'q-decision-critics',
+    tags: ['fan-criticism'],
+    applies: (c) => {
+      const lastId = c.me.boutIds[c.me.boutIds.length - 1];
+      const r = lastId ? c.save.history.results[lastId] : null;
+      return Boolean(r && r.winnerId === c.me.id && (r.method === 'decision-unanimous' || r.method === 'decision-split' || r.method === 'decision-majority'));
+    },
+    text: () => 'Some fans wanted a finish last time out. Do you feel pressure to put on a statement?',
+    tones: ['honest', 'dismissive', 'provocative', 'humble', 'funny'],
+    weight: 2,
+  },
+  {
+    key: 'q-underdog-narrative',
+    tags: ['fan-criticism'],
+    applies: (c) => Boolean(c.opponent) && c.opponentRanked && !c.isChampion,
+    text: (c) => `Oddsmakers have people questioning if you belong with ${c.opponent?.name ?? 'your opponent'}. Fuel or distraction?`,
+    tones: ['provocative', 'confident', 'humble', 'calm', 'funny'],
+    weight: 2,
+  },
+  {
+    key: 'q-favorite-trap',
+    tags: ['win-streak'],
+    applies: (c) => c.streak >= 2 && Boolean(c.opponent) && !c.opponentRanked && !c.isTitle,
+    text: (c) => `Everyone expects you to walk through ${c.opponent?.name ?? 'your opponent'}. How do you avoid getting sloppy?`,
+    tones: ['humble', 'calm', 'arrogant', 'technical', 'respectful'],
+    weight: 2,
+  },
+  {
+    key: 'q-pathway-dream',
+    tags: ['title-fight'],
+    applies: (c) => c.isRegional && !c.isAmateur && c.me.record.wins >= 3,
+    text: (c) => `With scouts tracking ${c.promotionName}, are you thinking about Dana White's Contender Series or The Ultimate Fighter yet?`,
+    tones: ['humble', 'confident', 'diplomatic', 'arrogant', 'honest'],
+    weight: 2,
+  },
+  {
+    key: 'q-life-outside-cage',
+    tags: ['social-post'],
+    applies: (c) => c.rng.chance(0.38),
+    text: () => 'Between hard camps and cameras, how do you switch off away from fighting?',
+    tones: ['funny', 'humble', 'honest', 'calm', 'dismissive'],
+    weight: 1,
+  },
+  {
+    key: 'q-media-fatigue',
+    tags: ['social-post'],
+    applies: (c) => (c.me.fame?.recognition ?? 0) >= 35 || c.isMainEvent,
+    text: () => 'More cameras, more interviews, more noise this week. Do you actually enjoy the build?',
+    tones: ['promotional', 'honest', 'funny', 'dismissive', 'provocative'],
+    weight: 2,
+  },
+  {
+    key: 'q-fighter-pay-curveball',
+    tags: ['contract-dispute'],
+    applies: (c) => c.rng.chance(0.26) && !c.isAmateur,
+    text: () => 'Curveball: are fighters in this division getting paid what they are worth right now?',
+    tones: ['diplomatic', 'controversial', 'honest', 'funny', 'evasive'],
+    weight: 1,
+  },
+  {
+    key: 'q-ducking-accusation',
+    tags: ['trash-talk'],
+    applies: (c) => c.streak >= 2 && c.rng.chance(0.3),
+    text: () => 'Whispers backstage say two top names turned you down before this booking. Any truth to that?',
+    tones: ['provocative', 'arrogant', 'diplomatic', 'honest', 'funny'],
+    weight: 2,
+  },
+  {
+    key: 'q-cardio-question',
+    tags: [],
+    applies: (c) => Boolean(c.opponent) && c.rng.chance(0.32),
+    text: (c) => `If this goes deep into the final round, who breaks first between you and ${c.opponent?.name ?? 'your opponent'}?`,
+    tones: ['confident', 'technical', 'provocative', 'humble', 'funny'],
+    weight: 2,
+  },
+  {
+    key: 'q-coach-trust',
+    tags: ['camp-change'],
+    applies: (c) => c.rng.chance(0.3),
+    text: () => 'When things go sideways between rounds, what is the one voice in your corner you trust most?',
+    tones: ['humble', 'emotional', 'calm', 'technical', 'funny'],
+    weight: 1,
+  },
+  {
+    key: 'q-role-model',
+    tags: ['fan-criticism'],
+    applies: (c) => c.rng.chance(0.24),
+    text: () => 'Kids and young fighters copy what they see at these pressers. Do you feel any responsibility to keep it clean?',
+    tones: ['humble', 'respectful', 'provocative', 'honest', 'arrogant'],
+    weight: 1,
+  },
+  {
+    key: 'q-sparring-war',
+    tags: ['injury-rumor'],
+    applies: (c) => c.rng.chance(0.28),
+    text: () => 'Word from the gym says you had a brutal sparring war two weeks ago. Did you peak too early?',
+    tones: ['dismissive', 'honest', 'technical', 'funny', 'arrogant'],
+    weight: 1,
+  },
+  {
+    key: 'q-five-year-vision',
+    tags: ['division-change'],
+    applies: (c) => ageNow(c) <= 31 && c.rng.chance(0.28),
+    text: () => 'Forget Saturday for one second. Where do you want your career standing three years from now?',
+    tones: ['confident', 'humble', 'arrogant', 'diplomatic', 'emotional'],
+    weight: 1,
+  },
+  {
+    key: 'q-unexpected-provocation',
+    tags: ['trash-talk'],
+    applies: (c) => Boolean(c.opponent) && !c.isAmateur && c.rng.chance(0.26),
+    text: (c) => `Someone in the back just yelled that ${c.opponent?.name ?? 'your opponent'} is going to sleep you in round one. Reaction?`,
+    tones: ['funny', 'provocative', 'arrogant', 'calm', 'dismissive'],
+    weight: 2,
+  },
+  {
+    key: 'q-weight-class-depth',
+    tags: ['ranked-opponent'],
+    applies: (c) => !c.isAmateur && c.rng.chance(0.26),
+    text: () => 'People argue this is the deepest weight class in MMA right now. Fair or hype?',
+    tones: ['respectful', 'arrogant', 'technical', 'diplomatic', 'controversial'],
+    weight: 1,
+  },
+  {
+    key: 'q-sponsor-pressure',
+    tags: ['contract-dispute'],
+    applies: (c) => !c.isAmateur && (c.me.fame?.recognition ?? 0) >= 25 && c.rng.chance(0.22),
+    text: () => 'Sponsors care about both wins and headlines. Do you ever hold back on the mic for business reasons?',
+    tones: ['diplomatic', 'honest', 'provocative', 'funny', 'controversial'],
+    weight: 1,
+  },
+  {
+    key: 'q-legacy-vs-money',
+    tags: ['main-event'],
+    applies: (c) => c.isMainEvent || c.isTitle,
+    text: () => 'If you could only pick one for your career, legacy or the biggest paycheck possible?',
+    tones: ['honest', 'emotional', 'promotional', 'humble', 'arrogant'],
     weight: 2,
   },
 ];
@@ -630,6 +812,216 @@ const QUESTION_ANSWERS: Record<string, Partial<Record<SocialTone, string[]>>> = 
     evasive: ['My manager handles that. I fight.', 'Not something for tonight.'],
     confident: ['I win on Saturday and the deal takes care of itself.', 'They know what I am worth. So do I.'],
     controversial: ['They have known for a year and they have not called. Make of that what you like.', 'I am not going to be the last one to find out what I am worth.'],
+    diplomatic: ['We have a good relationship with the front office. After the fight we sit down and handle it right.', 'Everything starts with winning cleanly on Saturday.'],
+  },
+  'q-post-win-statement': {
+    humble: ['Just grateful to share the cage with a tough fighter and stick to what my coaches built.', 'There is still a lot to sharpen on Monday morning.'],
+    confident: ['The message is simple: put the next ranked name in front of me.', 'I showed exactly why nobody wants this matchup.'],
+    aggressive: ['If you are in front of me in line, stay ready because I am coming straight through you.', 'Stop running from the callouts and sign the contract.'],
+    calm: ['We executed the game plan cleanly from the opening bell. That is all I ask of myself.', 'One disciplined performance at a time.'],
+    promotional: ['Every time I walk out, people stay out of their seats. Book me on the next big card.', 'That is why you tune in every single time my name hits the poster.'],
+  },
+  'q-post-loss-reflection': {
+    humble: ['Full credit to {opp}. {He} was the better fighter tonight and I own that.', 'I made mistakes in there and I will fix every one of them.'],
+    honest: ['I hesitated on the adjustments and paid for it. Tough pill to swallow.', 'My conditioning dipped after the first hard exchange.'],
+    calm: ['Losing hurts, but panic solves nothing. We go watch the tape on Tuesday.', 'One night does not erase the work we put in.'],
+    emotional: ['It stings letting my team down after everything they sacrificed for this camp.', 'I hate leaving that cage without the win.'],
+    diplomatic: ['Close moments decided it. Congratulations to {opp} and I hope we cross paths again.', 'I respect the result and look forward to earning the rematch.'],
+  },
+  'q-post-title-win': {
+    humble: ['This belt belongs to my coaches, my family, and everyone in the room who pushed me.', 'Whoever has earned the number one spot next deserves their shot.'],
+    confident: ['Line up the top contenders. I am defending this belt early and often.', 'The era starts tonight.'],
+    aggressive: ['Anybody who thinks this belt is easy to take can step up and get put away.', 'Send me the biggest threat you have right now.'],
+    diplomatic: ['I will talk with the matchmakers and my team once the dust settles, and we will give fans the fight that makes sense.', 'The division is stacked and I respect every challenger waiting.'],
+    emotional: ['I dreamed of this strap since day one. Nobody can take this moment away from us.', 'Years of sacrifice just became real.'],
+  },
+  'q-contract-free-agency': {
+    diplomatic: ['I appreciate everything {event} and the promotion did for me. We will listen to every serious offer fairly.', 'My team handles the paperwork while I stay sharp.'],
+    confident: ['A winning fighter always has options. I expect the phone to stay busy.', 'I proved my value in the cage; the next contract should reflect it.'],
+    calm: ['No rush, no drama. We evaluate the right competitive path and sign when it fits.', 'I am comfortable wherever my career belongs.'],
+    evasive: ['Ask me after the fight. I do not negotiate at pressers.', 'We will cross that bridge on Monday.'],
+    honest: ['Honestly, I want to be paid fairly and fight the best. If that happens here, great.', 'Testing the market is part of being a pro athlete.'],
+  },
+  'q-ufc-step-up': {
+    humble: ['It is a huge jump in competition and spotlight, and I respect every inch of it.', 'I worked years on smaller cards to earn one shot up here.'],
+    confident: ['The cage is still the same size. Once the door shuts, it is just another fight.', 'I belong right here with the best in the world.'],
+    calm: ['No need to overthink the bright lights. Stick to the fundamentals that got us signed.', 'We prepared for this moment for years.'],
+    emotional: ['Walking under these banners means everything to me and the folks back home.', 'I had to fight through a lot of empty arenas just to sit at this desk.'],
+    respectful: ['Every fighter on this roster is dangerous. I am taking zero shortcuts.', 'Big respect to the veterans who built this division.'],
+  },
+  'q-regional-belt-run': {
+    humble: ['Right now only this belt matters. If scouts are watching, I want to earn their respect the hard way.', 'Step one is winning Saturday cleanly.'],
+    confident: ['Win this belt, defend it or get the call. The whole room knows where I am headed.', 'I am already fighting at the next level.'],
+    diplomatic: ['I love representing this promotion. Whenever the timing is right for the next stage, my team will talk.', 'You never overlook a championship opponent.'],
+    calm: ['Scouts love consistency. I focus on performing, not chasing rumors.', 'Keep stacking wins and the doors open themselves.'],
+    promotional: ['Put this title fight on every highlight reel this weekend and watch the phone ring.', 'Everyone watching should tune in before I outgrow these arenas.'],
+  },
+  'q-rough-stretch': {
+    humble: ['Losses force you to drop the ego and rebuild from the ground up.', 'I swallowed my pride and let my coaches tear down my bad habits.'],
+    calm: ['A rough stretch happens to real fighters. Stay steady and turn the corner.', 'No panic, just cleaner rounds in the gym.'],
+    honest: ['I was rushing exchanges and fighting angry. We fixed the mindset first.', 'Honestly, it has been mentally heavy, and I faced that head-on.'],
+    technical: ['We tightened my defensive shell, cut wasted movement, and sharpened my takedown timing.', 'The adjustments are specific, not motivational speeches.'],
+    emotional: ['I owe my fans and family a real response this weekend.', 'Nobody is harder on me than I am on myself.'],
+  },
+  'q-opponent-provocation': {
+    calm: ['{He} talks because talking is free. Let us see how the pace feels in round two.', 'Words do not drain a gas tank.'],
+    aggressive: ['Say that to my face tomorrow when the cameras drop back.', 'I am going to drown {him} until {he} begs for the horn.'],
+    funny: ['If pacing meant tweeting, {he} would be undefeated.', 'I hope {his} cardio is better than {his} trash talk.'],
+    diplomatic: ['Fighters try to build confidence however they can. I focus on my own lungs and game plan.', 'Good for {him}, it sells tickets.'],
+    technical: ['We average higher output through three rounds against tougher opposition. The tape backs it up.', 'My conditioning holds up specifically when opponents try to spike the pace early.'],
+  },
+  'q-personal-coach-chemistry': {
+    humble: ['Having a dedicated voice in my corner every single day changed my whole career.', 'I listen more now than I ever did early on.'],
+    respectful: ['Credit where it belongs: my coach breaks down film better than anyone I have met.', 'We built real trust through hard sessions.'],
+    technical: ['The drilling is surgical now, fixing footwork angles and transition timing instead of random hard sparring.', 'Every round in practice matches the exact looks {opp} shows.'],
+    calm: ['Between rounds, one calm sentence from my corner keeps my whole head clear.', 'Preparation removes panic.'],
+  },
+  'q-first-pro-debut': {
+    humble: ['A few butterflies, sure, that means I care. Just grateful to finally step out as a pro.', 'Amateur days taught me a lot; now the real climb begins.'],
+    confident: ['Zero nerves. I have dreamed about walking out without shin guards for years.', 'Debut or title fight, I go in to win cleanly.'],
+    honest: ['Yeah, my stomach is fluttering a bit. Once the first jab lands it disappears.', 'It feels surreal seeing my name on a real fight poster.'],
+    funny: ['Mostly excited to finally get paid instead of receiving a plastic trophy.', 'My heart rate spiked mostly watching the ticket link sell out.'],
+    calm: ['Breathe, stay loose, trust the reps. Same sport, brighter lights.', 'Keep my hands up and enjoy every second.'],
+  },
+  'q-style-clash': {
+    technical: ['Footwork and level changes decide this one. Whoever controls the center controls the clock.', 'If I deny {his} preferred range early, the rest of the plan opens wide.'],
+    confident: ['It happens in my world. {He} will have to adjust to me inside the first minute.', 'Every style clash looks close until the speed gap shows.'],
+    arrogant: ['Call it a clash if it makes the poster look even. It is one-way traffic.', '{He} only has one trick and everybody knows it.'],
+    respectful: ['{He} is genuinely sharp at what {he} does. That is what makes this matchup fun for fans.', 'Respecting {his} strengths keeps me disciplined.'],
+    provocative: ['I am going to beat {him} where {he} claims to be the best just to hear the excuses.', 'Wait until {he} realizes plan A gets shut down in sixty seconds.'],
+  },
+  'q-rematch-talk': {
+    technical: ['Last time we read {his} exits late. This time we cut them off from round one.', 'A second look gives both corners better film.'],
+    confident: ['Same ending, only faster this time.', 'I closed the book once and I am putting a stamp on it now.'],
+    honest: ['We both grew since that night, so expecting the exact same fight would be foolish.', 'I learned more from that first meeting than from ten easy wins.'],
+    provocative: ['Last time left {him} with excuses. I am removing every excuse on Saturday.', 'I am surprised {he} actually signed to feel that again.'],
+    respectful: ['Our first fight pushed us both to improve. Fans deserve a crisp sequel.', 'Win or lose, sharing fifteen hard minutes builds real respect.'],
+  },
+  'q-last-finish-hype': {
+    confident: ['I always fight to finish, and when the opening shows up I pull the trigger.', 'The judges can relax when I am on the card.'],
+    arrogant: ['If {he} leaves {his} chin or neck open for half a second, goodnight.', 'Check the highlight tape. Nobody goes the distance with me when I turn it up.'],
+    calm: ['Never chase a knockout. Let the pressure force the mistake and take it cleanly.', 'Finishes come from discipline, not recklessness.'],
+    technical: ['We set traps early and wait for the pattern to repeat. That is how finishes happen.', 'Body work sets up everything late.'],
+    promotional: ['Stay off your phone because you do not want to blink during this one.', 'Bonuses exist for a reason and I plan on collecting mine.'],
+  },
+  'q-decision-critics': {
+    honest: ['I wanted the stoppage too, honestly. Sometimes a tough opponent survives everything.', 'A win is a win, though I always want to look sharper.'],
+    dismissive: ['People critiquing from a couch have never eaten a head kick and stayed calm.', 'Put a check in the win column and move on.'],
+    provocative: ['If critics want a reckless brawl, tell them to step in there themselves.', 'Funny how undefeated talkers suddenly want judges eliminated after a clean win.'],
+    humble: ['Fair feedback. We watched the tape and drilled finishing sequences all camp.', 'I want to earn fans with action, not just scorecards.'],
+    funny: ['My paycheck still cleared the exact same way.', 'Hey, judges need overtime hours too.'],
+  },
+  'q-underdog-narrative': {
+    provocative: ['Keep betting against me. I love making odds look silly.', 'Every underdog tag ages horribly once I lock the cage.'],
+    confident: ['Numbers on a screen do not throw punches. Watch what happens Saturday.', 'I thrive when the room expects me to fold.'],
+    humble: ['Being doubted takes the pressure off and keeps me hungry in the gym.', 'Respect the odds, then go earn the upset.'],
+    calm: ['Outside noise never changed a single takedown or jab.', 'Stay composed and let the fight tell the truth.'],
+    funny: ['Tell my family to thank the oddsmakers for the extra motivation.', 'I hope the line gets even wider by Saturday night.'],
+  },
+  'q-favorite-trap': {
+    humble: ['Every pro has two hands and something to prove. Zero room to take anyone lightly.', 'I train like the underdog every camp.'],
+    calm: ['Respect the basics, keep your guard high, do not chase clips.', 'Discipline beats hype every time.'],
+    arrogant: ['If I get sloppy and still cruise, that says more about the gap than anything.', 'There is no trap when the gap is this wide.'],
+    technical: ['We studied {his} best three upsets specifically so nothing catches us cold.', 'Film study kills complacency.'],
+    respectful: ['{He} took this fight for a reason. Never underestimate a hungry fighter.', 'Credit to {him} for showing up ready to scrap.'],
+  },
+  'q-pathway-dream': {
+    humble: ['Every fighter dreams of that stage, but you have to earn it fight by fight right here.', 'Win convincingly first, dream second.'],
+    confident: ['Give me one shot on Contender Series or inside the TUF House and I am walking out signed.', 'It is not if I get there, it is when.'],
+    diplomatic: ['Those platforms change lives. I respect both paths and will be ready whenever the call comes.', 'My job is making it impossible for matchmakers to ignore me.'],
+    arrogant: ['Put me on DWCS tomorrow and I finish my guy before the commentators finish reading his record.', 'Honestly I think they are already watching closely.'],
+    honest: ['It is definitely in the back of my mind, especially seeing teammates get those invites.', 'Getting signed is harder than fans think, so I am stacking real wins first.'],
+  },
+  'q-life-outside-cage': {
+    funny: ['Coffee, terrible movies, and pretending I do not check MMA Twitter.', 'Walking my dog slowly because my calves hate stairs after sparring.'],
+    humble: ['Quiet time with family keeps me grounded when everything else gets loud.', 'Simple routine: eat, recover, call home.'],
+    honest: ['Honestly it is hard to shut off fight brain during camp. I lean on good friends to pull me out of it.', 'Balance takes just as much discipline as cardio.'],
+    calm: ['Reading, cooking, decent sleep. Boring works at this level.', 'Peaceful evenings make sharp mornings.'],
+    dismissive: ['I will switch off when I retire. Right now it is all fight week.', 'Nothing exciting enough to make headlines.'],
+  },
+  'q-media-fatigue': {
+    promotional: ['Love it. The bigger the stage, the better the lights look on me.', 'Cameras mean people care. Let us sell this card out.'],
+    honest: ['Some days it drains you when you just want to cut weight and rest.', 'I enjoy half of it and endure the other half.'],
+    funny: ['Wait until you see how charismatic I am after I drink a gallon of water tomorrow.', 'I answer better with carbohydrates in my system.'],
+    dismissive: ['I am here because the contract says so. Ready to fight.', 'Keep the questions quick so I can hit the sauna.'],
+    provocative: ['Half these questions are terrible, so I might as well entertain the room myself.', 'Keep pointing the lens over here and I will keep giving you headlines.'],
+  },
+  'q-fighter-pay-curveball': {
+    diplomatic: ['Everyone in this room wants the sport to grow together so fighters get rewarded as the business climbs.', 'I let my manager handle negotiations and focus on earning leverage in the cage.'],
+    controversial: ['We put our brains on the line while the checks stay flat. Somebody has to say it out loud.', 'A lot of ranked fighters are still budgeting like part-time athletes.'],
+    honest: ['At the top it can change your life; starting out it is genuinely tough.', 'Wins and finishes buy leverage, plain and simple.'],
+    funny: ['I am smiling extra hard right now hoping a bonus checks out.', 'Pay me enough to stop fixing my own car between camps.'],
+    evasive: ['Ask the executives upstairs, not the fighter making weight tomorrow.', 'I am focused on Saturday, not spreadsheets.'],
+  },
+  'q-ducking-accusation': {
+    provocative: ['Names get real quiet when my contract hits their inbox.', 'Stop protecting records and sign the bout agreement.'],
+    arrogant: ['I do not blame them. Watching my tape ruins a good night of sleep.', 'Nobody wants to lose their rank to me on live TV.'],
+    diplomatic: ['Scheduling, injuries, and contracts happen. I only worry about the fighter brave enough to show up Saturday.', 'Respect to {opp} for stepping in.'],
+    honest: ['Hard to know what is business and what is fear from backstage. I just stay ready.', 'Matchmaking is messy sometimes.'],
+    funny: ['Maybe their phones went straight to airplane mode.', 'I heard a couple sudden hamstring pulls this month.'],
+  },
+  'q-cardio-question': {
+    confident: ['I can push five hard rounds tomorrow and still jog back to the hotel.', 'My third round is my best round.'],
+    technical: ['We pace off body output and breathing resets. Panic burns twice as much oxygen as volume.', 'Whoever controls the grappling exchanges controls the gas tank.'],
+    provocative: ['Watch {his} mouth open halfway through round two. You will have your answer.', 'I hope {he} packed an extra lung.'],
+    humble: ['Cardio never lies. I ran every painful interval camp threw at me so I would not break.', 'You respect the clock and trust your conditioning.'],
+    funny: ['Depends which one of us ate pizza after weigh-ins.', 'My lungs are still arguing with my coach about last Thursday.'],
+  },
+  'q-coach-trust': {
+    humble: ['One quiet voice keeps me grounded when thirty thousand people are screaming.', 'Trust takes years in the room before it works under the lights.'],
+    emotional: ['My coach believed in me when nobody else returned a call. Hearing them between rounds settles my whole chest.', 'We are family through win or loss.'],
+    calm: ['Clear, concrete adjustments. No yelling, no panic.', 'Just tell me the distance and the next read.'],
+    technical: ['Specific cues on feints, head position, and hip height win close rounds.', 'We drill short corner phrases for months.'],
+    funny: ['Mostly the one reminding me to stop dropping my left hand.', 'Whichever coach brought the cold towel fastest.'],
+  },
+  'q-role-model': {
+    humble: ['I want young fighters to see hard work, respect for partners, and showing up even after a tough loss.', 'It means a lot when kids watch these cards.'],
+    respectful: ['Competition can be fierce without getting ugly. I try to carry myself like a pro.', 'Martial arts teaches discipline first.'],
+    provocative: ['I am a prize fighter, not a babysitter. Watch me knock people out and mind your kids.', 'Honest emotion beats fake polite PR every time.'],
+    honest: ['I am human and I lose my cool sometimes, though I try to stay decent most weeks.', 'Not perfect, just real.'],
+    arrogant: ['If kids want to copy winning habits and confidence, they picked the right fighter.', 'Greatness never apologizes for being loud.'],
+  },
+  'q-sparring-war': {
+    dismissive: ['People love inventing gym rumors on fight week. Everything ran clean.', 'You do not believe half of what leaks out of locker rooms.'],
+    honest: ['We had one heated round, shook hands after, and scaled back smartly. That is MMA.', 'Hard rounds sharpen timing if you respect recovery.'],
+    technical: ['The last two weeks were crisp technical flow and speed drills, zero reckless damage.', 'Camp tapers properly so I peak Saturday night, not two Tuesdays ago.'],
+    funny: ['Only war I had was arguing over who left sweaty gloves in the van.', 'Wait until they hear about our brutal ping pong tournament.'],
+    arrogant: ['If anybody walked out of that sparring round worried, it was not me.', 'I eat hard rounds for breakfast.'],
+  },
+  'q-five-year-vision': {
+    confident: ['Undisputed belt around my waist, defending against every top contender on earth.', 'Hall of Fame trajectory starts with nights like this.'],
+    humble: ['Healthy, sharper every year, and proud of every fight I left inside the cage.', 'One honest step at a time gets you further than loud promises.'],
+    arrogant: ['Champion, rich, unbeaten over this stretch, and still making everyone chase me.', 'Holding gold while the division argues over second place.'],
+    diplomatic: ['Growing steadily with my team, competing at the highest stage, and building options after fighting.', 'Long careers require smart choices.'],
+    emotional: ['Taking care of my family for good and proving every doubter wrong.', 'Leaving something my hometown talks about for decades.'],
+  },
+  'q-unexpected-provocation': {
+    funny: ['Tell whoever shouted that to come put fifty bucks down and watch closely.', 'Great energy! Might buy them earplugs for round one though.'],
+    provocative: ['Stand up and say that after Saturday when {he} wakes up looking at the lights.', 'Easy to yell from row ten with zero gloves on.'],
+    arrogant: ['Bless them for believing in fairy tales. I end this whenever I feel like it.', 'Somebody get that fan a seat closer so they can watch reality hit.'],
+    calm: ['Fans are allowed to pick favorites. That is what makes live sports great.', 'Let Saturday answer it.'],
+    dismissive: ['Next real question, please.', 'Do not feed the cheap seats.'],
+  },
+  'q-weight-class-depth': {
+    respectful: ['Absolute shark tank from top to bottom. Every win here carries real weight.', 'Unranked guys in this division could headline anywhere else.'],
+    arrogant: ['Deep for everybody else, maybe. I still see clear daylight between me and the pack.', 'Put them all in a line and watch me clear it.'],
+    technical: ['The mix of elite wrestlers, slick strikers, and lifelong grapplers forces complete MMA skills.', 'Zero one-dimensional fighters survive top fifteen here.'],
+    diplomatic: ['Every era has tough divisions, and right now ours definitely brings fan-favorite matchups.', 'Great time to be competing at this weight.'],
+    controversial: ['Deep in talent, sure, though rankings reward loud mouths over merit half the time.', 'Half the top ten refuses to fight down the ladder.'],
+  },
+  'q-sponsor-pressure': {
+    diplomatic: ['Good partners want authentic athletes who perform cleanly. I balance respect and energy.', 'Long-term brand building means picking smart sponsors.'],
+    honest: ['Yeah, you think twice before crossing certain lines nowadays. That is just modern sports.', 'Sometimes I bite my tongue for a second, other times truth slips out.'],
+    provocative: ['If a brand cannot handle a fighter speaking honestly, they can sponsor golf instead.', 'Real fans spot fake polished quotes a mile away.'],
+    funny: ['Only time I hold back is when my manager starts furiously waving at me off-camera.', 'Depends how big the logo on my banner is!'],
+    controversial: ['Funny how promotions love chaos until someone asks an uncomfortable question.', 'Everyone profits off controversy right until a sponsor blinks.'],
+  },
+  'q-legacy-vs-money': {
+    honest: ['Both matter. Fighting destroys your body, so taking care of your family is part of a real legacy.', 'Early on legacy drives you; later bills get louder.'],
+    emotional: ['Legacy. Money fades eventually, while nights nobody forgets stay forever.', 'My name etched next to real champions means everything.'],
+    promotional: ['Give the fans wars and both follow automatically. Watch me stack both.', 'Superstars never have to choose between fame and greatness.'],
+    humble: ['Just grateful to earn an honest living doing something I love while chasing gold.', 'Leave the cage with your integrity intact first.'],
+    arrogant: ['Why pick one when I plan on holding the belt and breaking every gate record too?', 'Average fighters compromise. I take both.'],
   },
 };
 
@@ -704,6 +1096,16 @@ const ANSWER_BANK: Record<SocialTone, string[]> = {
     'There are a lot of talented fighters in line, and we will figure out the right next step with my team.',
     'Everyone has their own path. I just want fair opportunities and big tests.',
   ],
+  arrogant: [
+    'There are levels to this sport and I live on a floor {he} cannot reach.',
+    'You are watching someone who makes top competition look ordinary.',
+    'Save the dramatic build. I finish this cleanly.',
+  ],
+  provocative: [
+    'Keep talking into that mic because it is the last win {he} gets all week.',
+    'Show up ready or get embarrassed in front of everybody.',
+    'Half these fighters sell wolf tickets and freeze once the door locks.',
+  ],
   silent: ['No comment.'],
 };
 
@@ -722,6 +1124,8 @@ const CROWD_RESPONSE: Record<SocialTone, string[]> = {
   humble: ['Warm applause from the room.', 'The reporters nod appreciating the perspective.'],
   calm: ['A measured, composed silence settles over the podium.', 'The analysts respect the poise.'],
   diplomatic: ['A smooth answer that keeps every door open.', 'The promotion rep smiles faintly.'],
+  arrogant: ['A mix of loud boos and stunned laughter ripples through the venue.', 'Reporters immediately type out the pull-quote.'],
+  provocative: ['Cameras swing sharply toward the opponent as the room erupts.', 'That clip is going straight to every feed tonight.'],
   silent: ['The silence hangs there for a moment.', 'The moderator moves on quickly.'],
 };
 
@@ -740,12 +1144,16 @@ const EFFECTS: Record<SocialTone, SocialEffects> = {
   humble: { favorability: 6, mediaReputation: 4, rivalry: -3, confidence: 1 },
   calm: { mediaReputation: 4, confidence: 3, favorability: 2 },
   diplomatic: { mediaReputation: 5, promotionRelationship: 5, favorability: 3, rivalry: -2 },
+  arrogant: { hype: 8, controversy: 6, rivalry: 8, opponentFocus: 5, favorability: -4, followers: 350, sponsorRisk: 3 },
+  provocative: { hype: 10, controversy: 8, rivalry: 12, opponentFocus: 4, favorability: -2, followers: 500, sponsorRisk: 4, fineRisk: 4 },
   silent: { hype: -3, mediaReputation: -3, favorability: -1 },
 };
 
 const RISK: Partial<Record<SocialTone, string>> = {
   controversial: 'High chance of a fine and a sponsor complaint.',
   aggressive: 'Escalates the rivalry. Expect a response at the faceoff.',
+  arrogant: 'Divides the crowd and motivates your opponent.',
+  provocative: 'Directly baits the opponent and spikes hostility.',
   dismissive: 'Reads badly to a section of the audience.',
   silent: 'The promotion notices when you give them nothing.',
   evasive: 'Reporters will keep pushing the same point.',
@@ -843,11 +1251,11 @@ export function createSession(
   if (!c) return null;
   c.kind = kind;
 
-  // Career level history. A question archetype is blocked for ninety days or for the last
-  // twenty questions asked, whichever is longer.
+  // Career level history. A question archetype is blocked for 140 days or for the last
+  // thirty questions asked, whichever is longer.
   const sessions = Object.values(save.pressers).sort((x, y) => (x.date < y.date ? 1 : -1));
-  const recentByDate = sessions.filter((s) => daysBetween(s.date, save.date) < 90).flatMap((s) => s.questions.map((q) => q.id.split('|')[0]));
-  const recentByCount = sessions.flatMap((s) => s.questions.map((q) => q.id.split('|')[0])).slice(0, 20);
+  const recentByDate = sessions.filter((s) => daysBetween(s.date, save.date) < 140).flatMap((s) => s.questions.map((q) => q.id.split('|')[0]));
+  const recentByCount = sessions.flatMap((s) => s.questions.map((q) => q.id.split('|')[0])).slice(0, 30);
   const recent = new Set([...recentByDate, ...recentByCount]);
 
   const eligible = QUESTIONS.filter((q) => {
@@ -944,22 +1352,35 @@ export function answerQuestion(save: SaveGame, sessionId: string, questionId: st
   const oppCalm = opponent ? opponentTraits.has('humble') || opponentTraits.has('respectful') || opponentTraits.has('calm') || (opponent.personality?.ego ?? 50) <= 40 : false;
   let opponentLine = '';
   if (opponent) {
-    if (answer.tone === 'aggressive' || answer.tone === 'controversial') {
+    if (answer.tone === 'aggressive' || answer.tone === 'controversial' || answer.tone === 'provocative' || answer.tone === 'arrogant') {
       if (oppHot) {
-        opponentLine = ` ${opponent.name} jumps on the mic: "Keep talking like that and find out what happens when the door locks."`;
+        const hotLines = [
+          ` ${opponent.name} jumps on the mic: "Keep talking like that and find out what happens when the door locks."`,
+          ` ${opponent.name} shoots back: "Enjoy the headlines now, because Saturday gets ugly fast."`,
+          ` ${opponent.name} slams the mic down: "That big mouth is getting shut in round one."`,
+        ];
+        opponentLine = rng.pick(hotLines);
         const pair = save.relationships?.[[me!.id, opponent.id].sort().join('|')];
         if (pair) {
           pair.rivalry = Math.min(100, pair.rivalry + 6);
           pair.publicHostility = Math.min(100, pair.publicHostility + 5);
         }
       } else if (oppCalm) {
-        opponentLine = ` ${opponent.name} smiles and shakes ${fillPronouns('{his}', pronouns(opponent))} head: "Talk does not win rounds. See you in the cage."`;
+        const calmLines = [
+          ` ${opponent.name} smiles and shakes ${fillPronouns('{his}', pronouns(opponent))} head: "Talk does not win rounds. See you in the cage."`,
+          ` ${opponent.name} leans back calmly: "Lots of noise. We stick to our work."`,
+        ];
+        opponentLine = rng.pick(calmLines);
       } else {
-        opponentLine = ` ${opponent.name} answers back: "If you want to make this personal, we can settle it fight night."`;
+        const neutralHot = [
+          ` ${opponent.name} answers back: "If you want to make this personal, we can settle it fight night."`,
+          ` ${opponent.name} chuckles dryly: "Easy to sound invincible from behind a podium."`,
+        ];
+        opponentLine = rng.pick(neutralHot);
       }
-    } else if (answer.tone === 'respectful') {
+    } else if (answer.tone === 'respectful' || answer.tone === 'humble' || answer.tone === 'diplomatic') {
       if (oppCalm) {
-        opponentLine = ` ${opponent.name} nods in agreement: "Much respect. Both teams did the work, let's give the fans a great fight."`;
+        opponentLine = ` ${opponent.name} nods in agreement: "Much respect. Both teams did the work, let us give the fans a great fight."`;
         const pair = save.relationships?.[[me!.id, opponent.id].sort().join('|')];
         if (pair) {
           pair.respect = Math.min(100, pair.respect + 4);
@@ -969,12 +1390,18 @@ export function answerQuestion(save: SaveGame, sessionId: string, questionId: st
       } else {
         opponentLine = ` ${opponent.name} returns the courtesy and keeps focus on the matchup.`;
       }
-    } else if (answer.tone === 'funny' && oppHot) {
-      opponentLine = ` ${opponent.name} glares at the stage: "Laugh now. It will not be funny on Saturday."`;
-    } else if (answer.tone === 'technical') {
+    } else if (answer.tone === 'funny') {
+      opponentLine = oppHot
+        ? ` ${opponent.name} glares at the stage: "Laugh now. It will not be funny on Saturday."`
+        : ` ${opponent.name} cracks a brief grin: "Fair line. Good luck keeping that humor in round two."`;
+    } else if (answer.tone === 'technical' || answer.tone === 'calm') {
       opponentLine = oppCalm
         ? ` ${opponent.name} responds calmly: "Styles make fights. We prepared for every look you bring."`
         : ` ${opponent.name} brushes it off: "Game plans fade once the first clean shot lands."`;
+    } else if (answer.tone === 'dismissive' || answer.tone === 'evasive') {
+      opponentLine = oppHot
+        ? ` ${opponent.name} leans forward: "Ducking the question and ducking the smoke, huh?"`
+        : ` ${opponent.name} shrugs and lets the silence speak.`;
     }
   }
   question.reaction = `${crowd}${opponentLine}`;

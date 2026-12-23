@@ -18,7 +18,7 @@ import { CREATION_PRESETS, generateFighter, makeDevelopmentProfile, uniformConfi
 import { scheduleEvents } from './matchmaking';
 import { pushNews } from './history';
 import { ensureOfficials } from './officials';
-import { startRegionalCareer } from './regional';
+import { ensureFeaturedWorldActive, startRegionalCareer } from './regional';
 import { seedManagers, seedOpeningBalance } from './finance';
 import { MIN_REGIONAL_START_AGE } from '../config/regional';
 import { seedFinnishGyms, seedIceCageFighters } from '../data/finnish-data';
@@ -536,6 +536,10 @@ export function createNewGame(snapshot: SnapshotFile, opts: NewGameOptions): New
     if (!f.subAttributes) f.subAttributes = deriveSubAttributes(f);
     if (!f.movementStyle) f.movementStyle = deriveMovementStyle(f);
   }
+
+  // Initialize PFL and all featured regional promotions across every mode (fighter, regional, coach)
+  // so the entire MMA ecosystem runs events, rankings, transfers, and UFC call-ups continuously.
+  ensureFeaturedWorldActive(save, rng);
 
   // The officials roster is part of the world, so it exists from the first day rather than
   // appearing the first time a fight happens to need judges.

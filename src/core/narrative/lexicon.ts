@@ -76,6 +76,13 @@ export const STRIKE_NOUN: Record<StrikeAction, string[]> = {
   'leading-side-kick-cross': ['Leading Side Kick, rear cross', 'Leading Side Kick into a stepping cross', 'blast Leading Side Kick followed by the cross'],
   'stop-kick-side-step-hook': ['Jeet Tek, side step, counter hook', 'stop kick into a side step and counter hook', 'intercepting JKD angle counter'],
   'straight-lead-hook-leading-side-kick': ['straight lead, lead hook, Leading Side Kick', 'lead hand burst finished with a Leading Side Kick', 'JKD three-beat Leading Side Kick exit'],
+  // Stockton Pressure Fighting
+  'stockton-slap': ['Stockton Slap', 'open-palm Stockton Slap', 'slapping lead hand across the jaw'],
+  'jab-cross-jab-cross': ['jab, cross, jab, cross', 'four-punch straight flurry', 'non-stop one-two-one-two'],
+  'double-jab-cross-hook': ['double jab, cross, lead hook', 'doubled jab into cross and hook', 'four-beat Stockton boxing combo'],
+  'jab-body-cross-head-hook': ['jab, body cross, head hook', 'jab into a body cross and head hook', 'high-low Stockton combination'],
+  'body-hook-head-hook-cross': ['body hook, head hook, cross', 'digging body hook upstairs to hook and cross', 'low-high three-piece finish'],
+  'jab-cross-body-hook-head-hook': ['jab, cross, body hook, head hook', 'four-punch high-low barrage', 'one-two into body hook and head hook'],
 };
 
 export const LAND_VERB = [

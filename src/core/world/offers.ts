@@ -16,6 +16,7 @@ import { currentContender, fulfilContenderStatus, grantContenderStatus } from '.
 import { PROMOTION_ABBREVIATION, PROMOTION_MATCHMAKING } from '../config/branding';
 import { bookBout, findExistingOffer, offerBlockReason, offerKey, OFFER_COOLDOWN_DAYS, recentlyDeclined, type OfferIdentity } from './availability';
 import { isPlayerFighter } from './player-roster';
+import { orderEventCard } from './card-order';
 
 /**
  * Fight offers.
@@ -639,6 +640,9 @@ function acceptOffer(save: SaveGame, offer: FightOffer): Bout | null {
 
   const booking = bookBout(save, bout);
   if (!booking.created) return null;
+  // Re-evaluate the full event card so the newly accepted bout lands in its genuine
+  // merit-based slot alongside every other scheduled bout on the card.
+  orderEventCard(save, event);
   // A championship offer consumes the contender claim only once it is actually accepted. Consuming
   // it when the offer was made would lose the position for a player who declined.
   if (isChampionshipBout(bout)) fulfilContenderStatus(save, bout.divisionId, fighter.id, bout.id);

@@ -178,7 +178,7 @@ describe('TUF & DWCS comprehensive overhaul', () => {
 
     // DWCS contract also blocks external offers.
     const { save: save2, me: me2 } = makeRegionalCareer(405);
-    const inv = sendDwcsInvite(save2, me2, new Rng(405), { daysOut: 28 });
+    const inv = sendDwcsInvite(save2, me2, new Rng(405), { daysOut: 28, force: true });
     expect(inv).not.toBeNull();
     acceptDwcsInvite(save2, me2.id);
     expect(offerBlockReason(save2, me2, { eventDate: addDays(save2.date, 40) })).toBe('dwcs-contract');

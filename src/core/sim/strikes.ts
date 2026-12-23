@@ -89,6 +89,13 @@ export const STRIKE_PROFILE: Record<StrikeAction, StrikeProfile> = {
   'leading-side-kick-cross': { difficulty: 3.0, damage: 1.2, knockdown: 1.08, cost: 'kick', time: 'strikeCombination', counterExposure: 0.94, strikeCount: 2, cut: 0.5, label: 'Leading Side Kick, rear cross' },
   'stop-kick-side-step-hook': { difficulty: 3.0, damage: 1.02, knockdown: 0.98, cost: 'kick', time: 'strikeCombination', counterExposure: 0.88, strikeCount: 2, cut: 0.52, label: 'Jeet Tek, side step, counter hook' },
   'straight-lead-hook-leading-side-kick': { difficulty: 3.6, damage: 1.18, knockdown: 1.08, cost: 'kick', time: 'strikeCombination', counterExposure: 0.98, strikeCount: 3, cut: 0.62, label: 'straight lead, lead hook, Leading Side Kick' },
+  // Stockton Pressure Fighting
+  'stockton-slap': { difficulty: 1.5, damage: 0.56, knockdown: 0.14, cost: 'punch', time: 'strikeSingle', counterExposure: 1.05, strikeCount: 1, cut: 0.18, label: 'Stockton Slap' },
+  'jab-cross-jab-cross': { difficulty: 2.4, damage: 0.96, knockdown: 0.86, cost: 'punch', time: 'strikeCombination', counterExposure: 1.08, strikeCount: 4, cut: 0.85, label: 'jab, cross, jab, cross' },
+  'double-jab-cross-hook': { difficulty: 3.0, damage: 1.04, knockdown: 1.04, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.22, strikeCount: 4, cut: 0.92, label: 'double jab, cross, lead hook' },
+  'jab-body-cross-head-hook': { difficulty: 3.0, damage: 1.02, knockdown: 0.96, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.24, strikeCount: 3, cut: 0.72, label: 'jab, body cross, head hook' },
+  'body-hook-head-hook-cross': { difficulty: 3.4, damage: 1.08, knockdown: 1.06, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.32, strikeCount: 3, cut: 0.82, label: 'body hook, head hook, cross' },
+  'jab-cross-body-hook-head-hook': { difficulty: 3.8, damage: 1.12, knockdown: 1.08, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.3, strikeCount: 4, cut: 0.84, label: 'jab, cross, body hook, head hook' },
 };
 
 export const KICK_ACTIONS: StrikeAction[] = [
@@ -143,6 +150,11 @@ export const COMBINATION_ACTIONS: StrikeAction[] = [
   'leading-side-kick-cross',
   'stop-kick-side-step-hook',
   'straight-lead-hook-leading-side-kick',
+  'jab-cross-jab-cross',
+  'double-jab-cross-hook',
+  'jab-body-cross-head-hook',
+  'body-hook-head-hook-cross',
+  'jab-cross-body-hook-head-hook',
 ];
 
 export function isCombination(a: StrikeAction): boolean {

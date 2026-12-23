@@ -53,9 +53,9 @@ function makeBaseInput(overrides: Partial<Parameters<typeof buildCreatedFighter>
 }
 
 describe('Next expansion: 14 sub-attributes, style-weighted Ovr, tactics, interviews & migration', () => {
-  it('1. Defines exactly 14 detailed attributes and 8 movement styles with weights summing to 1.0', () => {
+  it('1. Defines exactly 14 detailed attributes and 9 movement styles with weights summing to 1.0', () => {
     expect(SUB_ATTRIBUTE_KEYS.length).toBe(14);
-    expect(MOVEMENT_STYLES.length).toBe(8);
+    expect(MOVEMENT_STYLES.length).toBe(9);
     for (const [style, weights] of Object.entries(STYLE_OVR_WEIGHTS)) {
       const sum = Object.values(weights).reduce((a, b) => a + b, 0);
       expect(sum, `Weight sum for ${style}`).toBeCloseTo(1.0, 6);

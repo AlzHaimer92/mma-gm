@@ -7,6 +7,7 @@ import { useGame } from '../store';
 import { EstimatedRating, KeyValues, Notice, Panel } from '../components';
 import { getBusiness } from '@core/world/business';
 import { isPlayerFighter } from '@core/world/player-roster';
+import { displayEventBouts, nextUnfinishedEventBout, openingEventBout } from '@core/world/card-order';
 
 export function EventPage() {
   const save = useGame((s) => s.save)!;
@@ -14,7 +15,11 @@ export function EventPage() {
   const event = eventId ? save.events[eventId] : null;
   if (!event) return <div className="page"><Notice kind="bad">Unknown event.</Notice></div>;
 
-  const bouts = event.boutIds.map((id) => save.bouts[id]).filter(Boolean).sort((a, b) => b.boutOrder - a.boutOrder);
+  const bouts = displayEventBouts(save, event);
+  const openingBout = openingEventBout(save, event);
+  const nextUnfinished = nextUnfinishedEventBout(save, event);
+  const completedCount = bouts.filter((b) => Boolean(b.resultId)).length;
+  const inProgress = completedCount > 0 && Boolean(nextUnfinished);
   const segments: { key: 'main' | 'prelim' | 'early-prelim'; label: string }[] = [
     { key: 'main', label: 'Main card' },
     { key: 'prelim', label: 'Preliminary card' },
@@ -33,14 +38,24 @@ export function EventPage() {
         </span>
         <span className="tag">{event.tier.replace('-', ' ')}</span>
         {event.status === 'completed' && <span className="tag good">completed</span>}
-        {bouts.some((b) => b.status !== 'canceled') && (() => {
-          const firstBout = [...bouts].filter((b) => b.status !== 'canceled').sort((a, b) => a.boutOrder - b.boutOrder)[0];
-          return firstBout ? (
-            <Link className="btn small primary" to={`/fight/${firstBout.id}?card=1`} style={{ marginLeft: 'auto' }}>
-              Watch full card
-            </Link>
-          ) : null;
-        })()}
+        {openingBout && (
+          <div className="row" style={{ gap: 8, marginLeft: 'auto', flexWrap: 'wrap' }}>
+            {inProgress && nextUnfinished ? (
+              <>
+                <Link className="btn small primary" to={`/fight/${nextUnfinished.id}?card=1`}>
+                  Continue card ({completedCount}/{bouts.length} done)
+                </Link>
+                <Link className="btn small" to={`/fight/${openingBout.id}?card=1`}>
+                  Opening bout
+                </Link>
+              </>
+            ) : (
+              <Link className="btn small primary" to={`/fight/${openingBout.id}?card=1`}>
+                {event.status === 'completed' ? 'Replay full card' : 'Watch full card'}
+              </Link>
+            )}
+          </div>
+        )}
       </div>
 
       {(() => {
@@ -57,7 +72,7 @@ export function EventPage() {
               <>
                 {' '}
                 Next scheduled bout:{' '}
-                <Link to={`/fight/${nextPending.id}`}>
+                <Link to={`/fight/${nextPending.id}?card=1`}>
                   {save.fighters[nextPending.fighterAId]?.name} vs {save.fighters[nextPending.fighterBId]?.name}
                 </Link>
               </>

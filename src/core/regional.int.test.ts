@@ -217,10 +217,11 @@ describe('the regional circuit', () => {
     }
     for (const e of save.pfp.entries) expect(save.fighters[e.fighterId].circuit).toBeFalsy();
     for (const bout of Object.values(save.bouts)) {
+      if (bout.status !== 'scheduled') continue;
       const regional = Boolean(save.events[bout.eventId]?.promotionId);
       for (const id of [bout.fighterAId, bout.fighterBId]) {
-        // A circuit fighter on a main card, or a main roster fighter on a regional card, is the
-        // one thing the separation exists to prevent. A graduate keeps their old regional bouts.
+        // A currently scheduled main card bout must never include a fighter on a regional circuit.
+        // Historical bouts are preserved when UFC fighters are later released to regional orgs.
         if (!regional) expect(save.fighters[id].circuit).toBeFalsy();
       }
     }
@@ -256,10 +257,18 @@ describe('the regional circuit', () => {
     expect(opponent.ranking).toBeNull();
     expect(opponent.ufcRecord.wins + opponent.ufcRecord.losses + opponent.ufcRecord.draws + opponent.ufcRecord.noContests).toBeLessThanOrEqual(3);
     expect(daysBetween(save.date, save.events[debut.eventId].date)).toBeLessThanOrEqual(90);
-    // No regional card is scheduled any more, and a few weeks on the main promotion is
-    // matching the new signing.
+    // After the call up, the player is no longer booked on regional cards, while the rest of the
+    // featured global promotions keep scheduling and running events.
     advance(save, { mode: 'month', stopOnDecision: false });
-    expect(Object.values(save.events).filter((e) => e.promotionId && e.status === 'announced' && e.date > save.date && e.boutIds.length === 0)).toHaveLength(0);
+    expect(
+      Object.values(save.bouts).filter(
+        (b) =>
+          save.events[b.eventId]?.promotionId &&
+          b.status === 'scheduled' &&
+          (b.fighterAId === me.id || b.fighterBId === me.id)
+      )
+    ).toHaveLength(0);
+    expect(Object.keys(save.regional?.circuits ?? {}).length).toBeGreaterThan(0);
   });
 });
 

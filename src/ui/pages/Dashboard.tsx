@@ -18,6 +18,7 @@ import { actionableMessages } from '@core/world/inbox';
 import { CALL_UP_THRESHOLD, callUpReadiness, promotionConfig, promotionOfFighter, TRYOUT_THRESHOLD } from '@core/world/regional';
 import { displayedPot } from '@core/world/pot';
 import { tufDaysRemaining } from '@core/world/pathways';
+import { getCardPlacementLabel, nextUnfinishedEventBout, openingEventBout, orderedEventBouts } from '@core/world/card-order';
 import { headliner } from '../headliner';
 
 export function DashboardPage() {
@@ -226,6 +227,7 @@ export function DashboardPage() {
               <KeyValues
                 rows={[
                   ['Days out', daysBetween(save.date, nextBout.date)],
+                  ['Card slot', getCardPlacementLabel(save, nextBout)],
                   ['Rounds', nextBout.scheduledRounds],
                   ['Weight', `${nextBout.contractedWeightLb} lb${nextBout.isCatchweight ? ' catchweight' : ''}`],
                   [
@@ -242,7 +244,27 @@ export function DashboardPage() {
                   ['Win bonus', formatMoney(nextBout.fighterAId === fighter?.id ? nextBout.purseA.win : nextBout.purseB.win)],
                 ]}
               />
-              <div className="row mt">
+              <div className="row mt" style={{ flexWrap: 'wrap', gap: 8 }}>
+                {save.date >= nextBout.date && (() => {
+                  const ev = save.events[nextBout.eventId];
+                  if (!ev) return null;
+                  const card = orderedEventBouts(save, ev);
+                  const doneCount = card.filter((b) => Boolean(b.resultId)).length;
+                  const nextUnfinished = nextUnfinishedEventBout(save, ev);
+                  const first = openingEventBout(save, ev);
+                  if (doneCount > 0 && nextUnfinished) {
+                    return (
+                      <Link className="btn primary" to={`/fight/${nextUnfinished.id}?card=1`}>
+                        Continue card ({doneCount}/{card.length} done)
+                      </Link>
+                    );
+                  }
+                  return first ? (
+                    <Link className="btn primary" to={`/fight/${first.id}?card=1`}>
+                      Watch full card
+                    </Link>
+                  ) : null;
+                })()}
                 <Link className="btn" to="/camp">
                   Training camp
                 </Link>

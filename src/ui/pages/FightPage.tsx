@@ -9,7 +9,8 @@ import { preFightBlocker, stageLabel, tasksForBout } from '@core/world/fightweek
 import { allOfficials, getOfficial, officialSummary } from '@core/world/officials';
 import type { GamePlanKey } from '@core/types/world';
 import { estimateRatings } from '@core/world/scouting';
-import { simulatePlayerBout } from '@core/world/tick';
+import { simulateCardBout, simulatePlayerBout } from '@core/world/tick';
+import { cardSegmentLabel, orderedEventBouts } from '@core/world/card-order';
 import {
   announcementHoldFor,
   atRoundBreak,
@@ -92,6 +93,11 @@ function prefersReducedMotion(): boolean {
 }
 
 export function FightPage() {
+  const { boutId } = useParams();
+  return <FightPageInner key={boutId ?? 'missing'} />;
+}
+
+function FightPageInner() {
   const save = useGame((s) => s.save)!;
   const runOperation = useGame((s) => s.runOperation);
   const mutate = useGame((s) => s.mutate);
@@ -362,7 +368,9 @@ export function FightPage() {
         return { ok: true, noOpReason: 'This fight has already been contested.', error: null, fromDate: null, toDate: null, daysAdvanced: 0, eventsResolved: [], headlines: [], stoppedBecause: null, navigateTo: null, summary: '' };
       }
       report('simulating-fight', 'Preparing judges and starting round one');
-      simulatePlayerBout(save, bout.id, plans);
+      const ev = save.events[bt.eventId];
+      const isMultiBoutCard = Boolean(ev && orderedEventBouts(save, ev).length > 1);
+      simulatePlayerBout(save, bout.id, plans, fullCardMode || isMultiBoutCard ? { resolveRemaining: false } : undefined);
       return { ok: true, noOpReason: null, error: null, fromDate: null, toDate: null, daysAdvanced: 0, eventsResolved: [], headlines: [], stoppedBecause: null, navigateTo: null, summary: '' };
     });
     if (!outcome.ok) {
@@ -374,6 +382,42 @@ export function FightPage() {
     }
     if (mode === 'instant') {
       // Even instant mode shows that something happened before the answer lands.
+      setVisible(Number.MAX_SAFE_INTEGER);
+      setTimeout(() => setRevealing(false), 900);
+    } else {
+      setVisible(0);
+    }
+  };
+
+  const runAiBout = async () => {
+    if (busy || result || bout.status !== 'scheduled' || save.date < bout.date) return;
+    setStartError(null);
+    setVisible(0);
+    setRoundGate(1);
+    setPaused(false);
+    setAnnounced(false);
+    setAnnounceStep(0);
+    setFightPlayback(bout.id);
+    if (mode === 'instant') setRevealing(true);
+    scrollTarget.current = mode === 'instant' ? 'result' : 'playback';
+    const outcome = await runOperation('simulate-fight', 'Preparing the bout', (report) => {
+      report('simulating-fight', 'Simulating judges and opening round');
+      const bt = save.bouts[bout.id];
+      if (!bt) return { ok: false, noOpReason: null, error: 'That bout no longer exists.', fromDate: null, toDate: null, daysAdvanced: 0, eventsResolved: [], headlines: [], stoppedBecause: null, navigateTo: null, summary: '' };
+      if (bt.resultId) {
+        return { ok: true, noOpReason: 'This fight has already been contested.', error: null, fromDate: null, toDate: null, daysAdvanced: 0, eventsResolved: [], headlines: [], stoppedBecause: null, navigateTo: null, summary: '' };
+      }
+      simulateCardBout(save, bout.id);
+      return { ok: true, noOpReason: null, error: null, fromDate: null, toDate: null, daysAdvanced: 0, eventsResolved: [], headlines: [], stoppedBecause: null, navigateTo: null, summary: '' };
+    });
+    if (!outcome.ok) {
+      setRevealing(false);
+      setFightPlayback(null);
+      scrollTarget.current = null;
+      setStartError(outcome.error ?? 'The bout could not be started.');
+      return;
+    }
+    if (mode === 'instant') {
       setVisible(Number.MAX_SAFE_INTEGER);
       setTimeout(() => setRevealing(false), 900);
     } else {
@@ -454,17 +498,24 @@ export function FightPage() {
       </div>
 
       {event && (() => {
-        if (fullCardMode) {
-          const orderedCard = event.boutIds
-            .map((id) => save.bouts[id])
-            .filter((x): x is Bout => Boolean(x) && x.status !== 'canceled')
-            .sort((x, y) => x.boutOrder - y.boutOrder);
+        const orderedCard = orderedEventBouts(save, event);
+        if (fullCardMode || (orderedCard.length > 1 && save.date >= event.date)) {
           const idx = orderedCard.findIndex((x) => x.id === bout.id);
+          const firstBout = orderedCard[0] ?? null;
           const nextBout = idx >= 0 && idx < orderedCard.length - 1 ? orderedCard[idx + 1] : null;
           const prevBout = idx > 0 ? orderedCard[idx - 1] : null;
+          const doneCount = orderedCard.filter((x) => Boolean(x.resultId)).length;
+          const segLabel = cardSegmentLabel(bout);
+          const crossingToMain =
+            nextBout && bout.cardSegment !== 'main' && nextBout.cardSegment === 'main';
           return (
-            <Panel title={`Full card broadcast · Bout ${idx + 1} of ${orderedCard.length} (${bout.cardSegment.replace('-', ' ')})`}>
+            <Panel title={`Event broadcast · Bout ${idx + 1} of ${orderedCard.length} · ${segLabel} (${doneCount}/${orderedCard.length} completed)`}>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                {idx > 0 && firstBout && !fullCardMode && (
+                  <Link className="btn small" to={`/fight/${firstBout.id}?card=1`}>
+                    Start from opening bout
+                  </Link>
+                )}
                 {prevBout && (
                   <Link className="btn small" to={`/fight/${prevBout.id}?card=1`}>
                     Previous: {save.fighters[prevBout.fighterAId]?.lastName} vs {save.fighters[prevBout.fighterBId]?.lastName}
@@ -475,10 +526,14 @@ export function FightPage() {
                 </Link>
                 {nextBout ? (
                   <Link className="btn small primary" to={`/fight/${nextBout.id}?card=1`} style={{ marginLeft: 'auto' }}>
-                    Next bout: {save.fighters[nextBout.fighterAId]?.lastName} vs {save.fighters[nextBout.fighterBId]?.lastName} ({nextBout.isMainEvent ? 'Main Event' : nextBout.isCoMain ? 'Co-Main' : nextBout.cardSegment})
+                    {crossingToMain ? 'Start Main Card: ' : 'Next bout: '}
+                    {save.fighters[nextBout.fighterAId]?.lastName} vs {save.fighters[nextBout.fighterBId]?.lastName} (
+                    {cardSegmentLabel(nextBout)})
                   </Link>
                 ) : (
-                  <span className="tag good" style={{ marginLeft: 'auto' }}>Main Event</span>
+                  <span className="tag good" style={{ marginLeft: 'auto' }}>
+                    {event.status === 'completed' ? 'Event complete' : 'Main Event'}
+                  </span>
                 )}
               </div>
             </Panel>
@@ -990,6 +1045,37 @@ export function FightPage() {
               </p>
             )}
             {isPlayerBout && visibility.showMoney && <Aftermath save={save} bout={bout} result={result} />}
+            {(() => {
+              const ev = save.events[bout.eventId];
+              if (!ev) return null;
+              const orderedCard = orderedEventBouts(save, ev);
+              if (orderedCard.length <= 1) return null;
+              const idx = orderedCard.findIndex((x) => x.id === bout.id);
+              const nextBout = idx >= 0 && idx < orderedCard.length - 1 ? orderedCard[idx + 1] : null;
+              const doneCount = orderedCard.filter((x) => Boolean(x.resultId)).length;
+              const crossingToMain =
+                nextBout && bout.cardSegment !== 'main' && nextBout.cardSegment === 'main';
+              return (
+                <div className="row mt" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {nextBout ? (
+                    <Link className="btn primary" to={`/fight/${nextBout.id}?card=1`}>
+                      {crossingToMain ? 'Start Main Card: ' : 'Next bout: '}
+                      {save.fighters[nextBout.fighterAId]?.lastName} vs {save.fighters[nextBout.fighterBId]?.lastName} (
+                      {cardSegmentLabel(nextBout)})
+                    </Link>
+                  ) : (
+                    <span className="tag good">
+                      {ev.status === 'completed'
+                        ? `Event complete (${doneCount}/${orderedCard.length})`
+                        : `Final bout (${doneCount}/${orderedCard.length} completed)`}
+                    </span>
+                  )}
+                  <Link className="btn" to={`/event/${ev.id}`}>
+                    Back to {ev.name} card
+                  </Link>
+                </div>
+              );
+            })()}
           </Panel>
         )}
 
@@ -1155,11 +1241,35 @@ export function FightPage() {
         })()}
 
         {!result && !isPlayerBout && (
-          <Panel title="Not yet contested">
-            <p className="dim">
-              This bout has not happened. Advance the calendar to the event date and it will be simulated with the rest
-              of the card.
-            </p>
+          <Panel title={save.date >= bout.date && bout.status === 'scheduled' ? 'Watch this bout live' : 'Not yet contested'}>
+            {save.date >= bout.date && bout.status === 'scheduled' ? (
+              <>
+                <p className="dim">
+                  This bout is live on tonight's card. Run it through the fight engine and continue down the event order.
+                </p>
+                <div className="row mt" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <label>Presentation</label>
+                  <select value={mode} disabled={busy} onChange={(e) => setMode(e.target.value as typeof mode)}>
+                    <option value="live">Live text</option>
+                    <option value="rounds">Round by round</option>
+                    <option value="instant">Instant result</option>
+                  </select>
+                  <button className="primary" disabled={busy} onClick={() => void runAiBout()}>
+                    {busy ? 'Preparing bout...' : 'Start this bout'}
+                  </button>
+                </div>
+                {startError && (
+                  <div className="notice bad mt" role="alert">
+                    <strong>The bout could not be started.</strong>
+                    <div>{startError}</div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="dim">
+                This bout has not happened. Advance the calendar to the event date and it will be ready to watch in card order.
+              </p>
+            )}
             <KeyValues
               rows={[
                 ['Booked on', formatDate(bout.bookedOn)],

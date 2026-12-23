@@ -38,6 +38,8 @@ export type SocialTone =
   | 'humble'
   | 'calm'
   | 'diplomatic'
+  | 'arrogant'
+  | 'provocative'
   | 'silent';
 
 export const TONE_LABEL: Record<SocialTone, string> = {
@@ -55,6 +57,8 @@ export const TONE_LABEL: Record<SocialTone, string> = {
   humble: 'Humble',
   calm: 'Calm',
   diplomatic: 'Diplomatic',
+  arrogant: 'Arrogant',
+  provocative: 'Provocative',
   silent: 'Say nothing',
 };
 
@@ -147,6 +151,8 @@ const OPENERS: Record<SocialTone, string[]> = {
   humble: ['I still have a lot to prove in this sport.', 'Every camp teaches me something new.', 'Credit to my team for keeping me grounded.'],
   calm: ['I am focused on what I can control.', 'No noise changes the game plan.', 'Stay steady and execute when the cage door shuts.'],
   diplomatic: ['Both sides have a job to do here.', 'I understand the business side and respect everyone involved.', 'We will handle it professionally.'],
+  arrogant: ['There are levels to this, and {he} is not on mine.', 'They put {him} in front of me because nobody else wanted it.', 'I could beat {him} on my worst night.'],
+  provocative: ['Keep smiling until the cage door locks.', 'I hope {he} trained harder than {he} talked this week.', 'Everybody is tough at the microphone until the first clean shot lands.'],
   silent: [],
 };
 
@@ -165,6 +171,8 @@ const CLOSERS: Record<SocialTone, string[]> = {
   humble: ['Back to work on Monday.', 'Grateful for the chance.', 'Nothing is given.'],
   calm: ['We are ready.', 'One round at a time.', 'Keep it simple.'],
   diplomatic: ['Happy to let things play out.', 'Everyone earns their spot.', 'Looking forward to the next step.'],
+  arrogant: ['Try to survive round one.', 'Remember who told you first.', 'Easy work.'],
+  provocative: ['Show up ready or get embarrassed.', 'See you at the faceoff.', 'Clip that.'],
   silent: [],
 };
 
@@ -607,12 +615,16 @@ const EFFECT_BY_TONE: Record<SocialTone, SocialEffects> = {
   humble: { favorability: 5, mediaReputation: 3, rivalry: -2 },
   calm: { mediaReputation: 3, confidence: 2, favorability: 2 },
   diplomatic: { mediaReputation: 4, promotionRelationship: 3, favorability: 2, rivalry: -2 },
+  arrogant: { hype: 7, favorability: -4, controversy: 6, rivalry: 7, opponentFocus: 5, followers: 350 },
+  provocative: { hype: 9, favorability: -2, controversy: 7, rivalry: 10, opponentFocus: 4, sponsorRisk: 4, followers: 450 },
   silent: { hype: -2, mediaReputation: -1, followers: -50 },
 };
 
 const RISK_TEXT: Partial<Record<SocialTone, string>> = {
   controversial: 'Likely to draw a fine or a sponsor complaint.',
   aggressive: 'Raises the temperature. The opponent will respond.',
+  arrogant: 'Fans either love the swagger or root against you.',
+  provocative: 'Directly baits the opponent and heats up the rivalry.',
   dismissive: 'Reads as disrespect to some of the audience.',
   silent: 'Saying nothing costs a little attention.',
   evasive: 'Reporters notice when a question is dodged.',

@@ -65,7 +65,7 @@ export const REGIONAL_LEVELS: Record<RegionalLevel, RegionalLevelConfig> = {
     scoutWeight: 0.6,
     attendance: [500, 2200],
     popularityScale: 0.22,
-    rosterSize: 14,
+    rosterSize: 16,
   },
   2: {
     label: 'National promotion',
@@ -76,7 +76,7 @@ export const REGIONAL_LEVELS: Record<RegionalLevel, RegionalLevelConfig> = {
     scoutWeight: 0.82,
     attendance: [1500, 5500],
     popularityScale: 0.32,
-    rosterSize: 14,
+    rosterSize: 16,
   },
   3: {
     label: 'Major international promotion',
@@ -87,11 +87,15 @@ export const REGIONAL_LEVELS: Record<RegionalLevel, RegionalLevelConfig> = {
     scoutWeight: 1,
     attendance: [5000, 16000],
     popularityScale: 0.5,
-    rosterSize: 14,
+    rosterSize: 18,
   },
 };
 
+export const PFL_PROMOTION_ID = 'rp-pfl';
+export const ICE_CAGE_PROMOTION_ID = 'rp-ice-cage';
+
 export const FEATURED_PROMOTION_IDS = [
+  'rp-pfl',
   'rp-lfa',
   'rp-cage-warriors',
   'rp-cffc',
@@ -101,9 +105,37 @@ export const FEATURED_PROMOTION_IDS = [
   'rp-ice-cage',
 ] as const;
 
+export function promotionCardLayout(promotion: RegionalPromotionConfig | null | undefined): {
+  total: number;
+  main: number;
+  prelim: number;
+} {
+  if (!promotion) return { total: 6, main: 3, prelim: 3 };
+  if (promotion.id === ICE_CAGE_PROMOTION_ID) return { total: 16, main: 8, prelim: 8 };
+  if (promotion.id === PFL_PROMOTION_ID) return { total: 10, main: 5, prelim: 5 };
+  if (promotion.level === 3) return { total: 8, main: 4, prelim: 4 };
+  return { total: 6, main: 3, prelim: 3 };
+}
+
 export const NORDIC_COUNTRIES = new Set(['Finland', 'Sweden', 'Norway', 'Denmark', 'Iceland']);
 
 export const REGIONAL_PROMOTIONS: RegionalPromotionConfig[] = [
+  {
+    id: 'rp-pfl',
+    name: 'PFL',
+    abbreviation: 'PFL',
+    level: 3,
+    country: 'United States',
+    countryCode: 'US',
+    region: 'north-america',
+    cities: ['New York', 'Las Vegas', 'Chicago', 'London', 'Paris', 'Riyadh'],
+    venueLabel: 'Arena',
+    blurb: 'Professional Fighters League. Major global MMA promotion featuring former Bellator champions, veterans, and elite rising talent across men\'s and women\'s divisions.',
+    featured: true,
+    reputation: 84,
+    mmaOnly: true,
+    accentColor: '#1d4ed8',
+  },
   {
     id: 'rp-lfa',
     name: 'LFA',

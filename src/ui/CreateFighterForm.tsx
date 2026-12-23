@@ -208,10 +208,18 @@ export function updateDraftBackground(
 ): CreatedFighterDraft {
   const preset = CREATION_PRESETS.find((p) => p.key === draft.presetKey) ?? CREATION_PRESETS[0];
   const validSigs = new Set(signaturesForBackground(bgId).map((s) => s.id));
+  const nextAllocation = overwriteStats ? allocateForBackground(bgId, preset.points) : { ...draft.allocation };
+  const nextMove = deriveMovementStyle({
+    id: `${draft.firstName}-${draft.lastName}`,
+    ratings: nextAllocation,
+    fightingBackground: bgId,
+    stance: draft.stance,
+  });
   return {
     ...draft,
     fightingBackground: bgId,
-    allocation: overwriteStats ? allocateForBackground(bgId, preset.points) : { ...draft.allocation },
+    allocation: nextAllocation,
+    movementStyle: nextMove,
     statsManuallyEdited: overwriteStats ? false : draft.statsManuallyEdited,
     signatureTechniques: (draft.signatureTechniques ?? []).filter((id) => validSigs.has(id)),
     favoriteCombos: sanitizeFavoriteCombos(draft.favoriteCombos, bgId),

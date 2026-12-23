@@ -23,6 +23,7 @@ export interface NewMessage {
   linkedBoutId?: string | null;
   linkedContractId?: string | null;
   linkedOfferId?: string | null;
+  linkedSponsorId?: string;
 }
 
 export function addInboxMessage(save: SaveGame, msg: NewMessage): InboxMessage {
@@ -43,6 +44,7 @@ export function addInboxMessage(save: SaveGame, msg: NewMessage): InboxMessage {
     linkedBoutId: msg.linkedBoutId ?? null,
     linkedContractId: msg.linkedContractId ?? null,
     linkedOfferId: msg.linkedOfferId ?? null,
+    ...(msg.linkedSponsorId ? { linkedSponsorId: msg.linkedSponsorId } : {}),
     status: 'unread',
     resolution: null,
     category: msg.category,

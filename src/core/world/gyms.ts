@@ -803,6 +803,7 @@ export interface GymDisciplineRatings {
   mma: number;
   sc: number;
   jkd: number;
+  stocktonPressure: number;
 }
 
 /**
@@ -823,6 +824,10 @@ export function gymDisciplineRatings(save: SaveGame, gym: Gym): GymDisciplineRat
     (gym.note ?? '').toLowerCase().includes('jkd') ||
     (gym.note ?? '').toLowerCase().includes('jeet kune do') ||
     staff.some((c) => c.name.toLowerCase().includes('cheung'));
+  const isStocktonGym =
+    gym.name.toLowerCase().includes('nick diaz academy') ||
+    (gym.note ?? '').toLowerCase().includes('stockton pressure') ||
+    staff.some((c) => c.name.toLowerCase().includes('nick diaz'));
 
   const base = gym.facilities * 0.38 + gym.reputation * 0.22 + avgCoach * 0.4;
   return {
@@ -834,6 +839,7 @@ export function gymDisciplineRatings(save: SaveGame, gym: Gym): GymDisciplineRat
     mma: clamp(Math.round(base * 0.6 + bestFor((c) => c.role === 'head-coach') * 0.4 + 4), 25, 99),
     sc: clamp(Math.round(base * 0.55 + bestFor((c) => c.role === 'strength-conditioning' || c.develops === 'cardio') * 0.45 + specBoost('cardio') * 0.9), 25, 99),
     jkd: clamp(Math.round(isJkdGym ? Math.max(92, bestFor((c) => c.role === 'head-coach' || c.role === 'striking-coach')) : base * 0.42 + bestFor((c) => c.role === 'striking-coach') * 0.25), 20, 99),
+    stocktonPressure: clamp(Math.round(isStocktonGym ? Math.max(90, bestFor((c) => c.role === 'head-coach' || c.role === 'submission-coach') + 8) : base * 0.45 + specBoost('cardio') * 0.5 + specBoost('durability') * 0.5), 20, 99),
   };
 }
 
@@ -849,13 +855,17 @@ export function gymSpecializationBonus(save: SaveGame, gym: Gym | undefined | nu
   const areaRating =
     key === 'wrestling'
       ? ratings.wrestling
-      : key === 'grappling' || key === 'submissions'
+      : key === 'grappling'
         ? ratings.bjj
-        : key === 'cardio'
-          ? ratings.sc
-          : key === 'striking'
-            ? Math.max(ratings.boxing, ratings.kickboxing, ratings.muayThai, ratings.jkd * 0.98)
-            : ratings.mma;
+        : key === 'submissions'
+          ? Math.max(ratings.bjj, ratings.stocktonPressure * 0.96)
+          : key === 'cardio'
+            ? Math.max(ratings.sc, ratings.stocktonPressure * 0.98)
+            : key === 'durability'
+              ? Math.max(ratings.mma, ratings.stocktonPressure * 0.96)
+              : key === 'striking'
+                ? Math.max(ratings.boxing, ratings.kickboxing, ratings.muayThai, ratings.jkd * 0.98, ratings.stocktonPressure * 0.95)
+                : ratings.mma;
   const qualityTerm = clamp((areaRating - 55) / 180, -0.08, 0.16);
   return clamp(1 + (specialized ? 0.08 : -0.02) + qualityTerm, 0.9, 1.24);
 }

@@ -13,6 +13,7 @@ export type ComboDiscipline =
   | 'boxing'
   | 'kickboxing-muay-thai'
   | 'jkd'
+  | 'stockton-pressure'
   | 'mma'
   | 'grappling-bjj';
 
@@ -20,6 +21,7 @@ export const COMBO_DISCIPLINE_LABEL: Record<ComboDiscipline, string> = {
   boxing: 'Boxing',
   'kickboxing-muay-thai': 'Kickboxing & Muay Thai',
   jkd: 'Jeet Kune Do',
+  'stockton-pressure': 'Stockton Pressure Fighting',
   mma: 'MMA',
   'grappling-bjj': 'Grappling & BJJ',
 };
@@ -44,15 +46,16 @@ export interface ComboDefinition {
 
 export const MAX_FAVORITE_COMBOS = 5;
 
-const BOXING_BGS: FightingBackgroundId[] = ['boxing', 'mma', 'kickboxing', 'dutch-kickboxing', 'muay-thai', 'combat-sambo', 'sanda', 'jkd', 'none'];
+const BOXING_BGS: FightingBackgroundId[] = ['boxing', 'stockton-pressure', 'mma', 'kickboxing', 'dutch-kickboxing', 'muay-thai', 'combat-sambo', 'sanda', 'jkd', 'none'];
 const KB_MT_BGS: FightingBackgroundId[] = ['kickboxing', 'dutch-kickboxing', 'muay-thai', 'karate', 'taekwondo', 'sanda', 'mma', 'combat-sambo', 'jkd', 'none'];
 const JKD_BGS: FightingBackgroundId[] = ['jkd', 'karate', 'kickboxing', 'taekwondo', 'sanda'];
+const STOCKTON_BGS: FightingBackgroundId[] = ['stockton-pressure', 'boxing', 'mma', 'bjj', 'none'];
 const MMA_BGS: FightingBackgroundId[] = [
-  'mma', 'boxing', 'kickboxing', 'dutch-kickboxing', 'muay-thai', 'wrestling', 'freestyle-wrestling',
+  'mma', 'boxing', 'stockton-pressure', 'kickboxing', 'dutch-kickboxing', 'muay-thai', 'wrestling', 'freestyle-wrestling',
   'greco-roman-wrestling', 'sambo', 'combat-sambo', 'sanda', 'jkd', 'judo', 'bjj', 'luta-livre', 'catch-wrestling', 'none',
 ];
 const GRAPPLING_BGS: FightingBackgroundId[] = [
-  'bjj', 'wrestling', 'freestyle-wrestling', 'greco-roman-wrestling', 'judo', 'sambo', 'combat-sambo', 'luta-livre', 'catch-wrestling', 'mma', 'none',
+  'bjj', 'stockton-pressure', 'wrestling', 'freestyle-wrestling', 'greco-roman-wrestling', 'judo', 'sambo', 'combat-sambo', 'luta-livre', 'catch-wrestling', 'mma', 'none',
 ];
 
 export const COMBO_CATALOG: ComboDefinition[] = [
@@ -396,6 +399,92 @@ export const COMBO_CATALOG: ComboDefinition[] = [
     positions: ['boxing-range', 'kick-range'],
     description: 'Rapid double lead-hand attack finished with a punishing Leading Side Kick exit.',
     keySkill: 'striking',
+  },
+
+  // 3b. Stockton Pressure Fighting combos
+  {
+    id: 'stockton-jab-cross-jab-cross',
+    label: 'Jab → Cross → Jab → Cross',
+    discipline: 'stockton-pressure',
+    kind: 'strike',
+    steps: ['Jab', 'Cross', 'Jab', 'Cross'],
+    strikeAction: 'jab-cross-jab-cross',
+    backgrounds: STOCKTON_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'High-volume straight flurry walking opponents down with non-stop output.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'stockton-double-jab-cross-hook',
+    label: 'Double Jab → Cross → Lead Hook',
+    discipline: 'stockton-pressure',
+    kind: 'strike',
+    steps: ['Jab', 'Jab', 'Cross', 'Lead Hook'],
+    strikeAction: 'double-jab-cross-hook',
+    backgrounds: STOCKTON_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Doubled range-finder forcing a shell before landing a heavy rear straight and tight hook.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'stockton-jab-body-cross-head-hook',
+    label: 'Jab → Body Cross → Head Hook',
+    discipline: 'stockton-pressure',
+    kind: 'strike',
+    steps: ['Jab', 'Body Cross', 'Head Hook'],
+    strikeAction: 'jab-body-cross-head-hook',
+    backgrounds: STOCKTON_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'High-low Stockton rhythm tapping upstairs, digging to the ribs, and looping back to the chin.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'stockton-body-hook-head-hook-cross',
+    label: 'Body Hook → Head Hook → Cross',
+    discipline: 'stockton-pressure',
+    kind: 'strike',
+    steps: ['Body Hook', 'Head Hook', 'Cross'],
+    strikeAction: 'body-hook-head-hook-cross',
+    backgrounds: STOCKTON_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Punishes the midsection first, climbs straight to the jaw, and finishes with a straight cross.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'stockton-jab-cross-body-hook-head-hook',
+    label: 'Jab → Cross → Body Hook → Head Hook',
+    discipline: 'stockton-pressure',
+    kind: 'strike',
+    steps: ['Jab', 'Cross', 'Body Hook', 'Head Hook'],
+    strikeAction: 'jab-cross-body-hook-head-hook',
+    backgrounds: STOCKTON_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Signature four-punch high-low barrage draining opponent cardio against the fence.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'stockton-long-boxing-clinch',
+    label: 'Long Boxing Combination → Clinch Entry',
+    discipline: 'stockton-pressure',
+    kind: 'mma-chain',
+    steps: ['Long Boxing Combination', 'Clinch Entry'],
+    strikeAction: 'jab-cross-jab-cross',
+    backgrounds: STOCKTON_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Crowds the opponent backwards with straight volume before locking into dirty boxing along the cage.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'stockton-body-punches-takedown',
+    label: 'Body Punches → Takedown Attempt',
+    discipline: 'stockton-pressure',
+    kind: 'mma-chain',
+    steps: ['Body Punches', 'Takedown Attempt'],
+    strikeAction: 'jab-body-cross-head-hook',
+    backgrounds: STOCKTON_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Lowers the opponent\'s defense with body volume before chaining into a level-change takedown.',
+    keySkill: 'grappling',
   },
 
   // 4. MMA combos (strike -> takedown / clinch / feint chains)

@@ -294,6 +294,7 @@ export function GymPage() {
           ['MMA', disc.mma],
           ['Strength & Conditioning', disc.sc],
           ['Jeet Kune Do (JKD)', disc.jkd],
+          ['Stockton Pressure Fighting', disc.stocktonPressure],
         ];
         const boosted = (Object.keys(gym.trainingPartners) as (keyof typeof gym.trainingPartners)[])
           .map((k) => ({ key: k, bonus: gymSpecializationBonus(save, gym, k) }))

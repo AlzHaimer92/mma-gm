@@ -1134,11 +1134,11 @@ export function answerPostFightInterview(
         if (offer) {
           sponsorOpportunity = `${offer.name} sent a sponsorship offer after your interview!`;
           addInboxMessage(save, {
-            sender: 'sponsor',
+            sender: 'contract-rep',
             senderName: offer.name,
             subject: `New sponsorship inquiry from ${offer.name}`,
             body: `Your post-fight interview caught our attention. ${offer.name} is interested in sponsoring ${me.name} (${offer.category.replace(/-/g, ' ')}). Check Money to review the terms.`,
-            category: 'sponsor',
+            category: 'career',
             requiresAction: true,
             choices: [
               { key: 'sponsor-accept', label: 'Accept sponsorship' },

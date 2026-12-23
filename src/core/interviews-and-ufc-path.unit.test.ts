@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Rng } from './rng';
-import type { SnapshotFile } from './data/schema';
-import type { FightResult } from './types/fight';
+import type { SnapshotFile } from './data/snapshot';
+import { emptyStatLine, type FightResult } from './types/fight';
 import { createNewGame } from './world/newgame';
 import { buildCreatedFighter } from './world/newgame';
 import {
@@ -20,7 +20,7 @@ import {
   evaluateDwcsEligibility,
   evaluateTufEligibility,
 } from './world/pathways';
-import { createDefaultFighterDraft, toCreateFighterInput, updateDraftDivisionOrBuild } from './world/identity-utils';
+import { createDefaultFighterDraft, toCreateFighterInput, updateDraftDivisionOrBuild } from '../ui/CreateFighterForm';
 
 const snap = JSON.parse(
   readFileSync(resolve(process.cwd(), 'public/data/snapshot-2026-10-01.json'), 'utf8')
@@ -56,13 +56,14 @@ function makeFakeBoutAndResult(
 ): FightResult {
   const eventId = Object.keys(save.events)[0];
   const zeroStats = {
+    ...emptyStatLine(),
     sigStrikesAttempted: 20,
     sigStrikesLanded: 12,
     totalStrikesAttempted: 30,
     totalStrikesLanded: 18,
-    headStrikesLanded: 8,
-    bodyStrikesLanded: 2,
-    legStrikesLanded: 2,
+    headLanded: 8,
+    bodyLanded: 2,
+    legLanded: 2,
     takedownsAttempted: 1,
     takedownsLanded: 1,
     knockdowns: 0,
@@ -270,9 +271,11 @@ describe('Harder, merit-based UFC entry criteria', () => {
     const strongTemplate = Object.values(save.fighters).find((f) => f.id !== me.id && f.id !== weakTemplate.id)!;
     weakTemplate.ratings = { striking: 44, grappling: 44, wrestling: 44, submissions: 44, cardio: 44, durability: 44 };
     weakTemplate.record = { wins: 1, losses: 5, draws: 0, noContests: 0 };
+    weakTemplate.isChampion = false;
     weakTemplate.ratingHistory = [];
     strongTemplate.ratings = { striking: 66, grappling: 66, wrestling: 66, submissions: 66, cardio: 66, durability: 66 };
     strongTemplate.record = { wins: 8, losses: 1, draws: 0, noContests: 0 };
+    strongTemplate.isChampion = false;
     strongTemplate.ratingHistory = [];
 
     me.record = { wins: 8, losses: 0, draws: 0, noContests: 0 };
@@ -304,7 +307,7 @@ describe('Harder, merit-based UFC entry criteria', () => {
   });
 
   it('requires convincing DWCS performances and does not auto-sign mediocre wins', () => {
-    const { save, me } = makeSave(702, 'rp-lfa');
+    const { me } = makeSave(702, 'rp-lfa');
     me.record = { wins: 8, losses: 1, draws: 0, noContests: 0 };
     me.methods = { koWins: 5, subWins: 1, decWins: 2, koLosses: 0, subLosses: 0, decLosses: 1 };
     me.winStreak = 5;

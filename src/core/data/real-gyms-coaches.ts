@@ -104,7 +104,7 @@ export const FLAGSHIP_GYM_OVERRIDES: GymLocationOverride[] = [
   { match: /^gracie barra holbrooks/i, city: 'Coventry', country: 'England', countryCode: 'GB-ENG' },
   { match: /^mma masters/i, city: 'Miami', country: 'United States', countryCode: 'US' },
   { match: /^team ferreira bjj/i, city: 'Pharr', country: 'United States', countryCode: 'US' },
-  { match: /^nick diaz academy/i, city: 'Stockton', country: 'United States', countryCode: 'US', specializations: ['submissions', 'striking'] },
+  { match: /^nick diaz academy/i, city: 'Stockton', country: 'United States', countryCode: 'US', specializations: ['striking', 'cardio', 'durability', 'submissions'] },
   { match: /^dragon's way martial arts academy/i, city: 'Hong Kong', country: 'China', countryCode: 'CN', specializations: ['striking', 'cardio'] },
   { match: /^helsinki|gb gym/i, city: 'Helsinki', country: 'Finland', countryCode: 'FI' },
   { match: /^tampere|sigma jiu/i, city: 'Tampere', country: 'Finland', countryCode: 'FI' },
@@ -262,35 +262,50 @@ export function ensureGymLocationsAndNickDiazAcademy(save: SaveGame): void {
       country: 'United States',
       countryCode: 'US',
       city: 'Stockton',
-      reputation: 76,
-      facilities: 72,
+      reputation: 85,
+      facilities: 78,
       capacity: 28,
       staffIds: [headId, nickId],
       fighterIds: [],
       trainingPartners: {
-        striking: 76,
-        grappling: 82,
-        wrestling: 72,
-        submissions: 86,
-        cardio: 88,
-        durability: 84,
+        striking: 84,
+        grappling: 84,
+        wrestling: 74,
+        submissions: 88,
+        cardio: 92,
+        durability: 88,
       },
       balance: 260000,
       monthlyCosts: 28000,
       revenueSharePct: 8,
-      culture: 78,
-      safety: 68,
-      hardSparringTendency: 66,
-      specializations: ['submissions', 'striking'],
+      culture: 84,
+      safety: 70,
+      hardSparringTendency: 68,
+      specializations: ['striking', 'cardio', 'durability', 'submissions'],
       championsProduced: 0,
       rankedProduced: 4,
       founded: '2016-01-01',
       isPlayerControlled: false,
       isReal: true,
-      note: 'Stockton, California academy rooted in Gracie Jiu-Jitsu, volume boxing, and tough wrestling rounds. Head trainer: Randy Spence. Academy coach: Nick Diaz.',
+      note: 'Stockton, California home of Stockton Pressure Fighting: volume boxing, body punching, relentless cardio, composure, durability, and Gracie Jiu-Jitsu submissions. Head trainer: Randy Spence. Academy coach: Nick Diaz.',
       recentResults: { wins: 0, losses: 0 },
     };
     save.gyms[NICK_DIAZ_ACADEMY_ID] = academy;
+  } else {
+    // Upgrade existing saved Nick Diaz Academy in place without duplicating staff or gym entries.
+    const existing = save.gyms[NICK_DIAZ_ACADEMY_ID];
+    const wanted: RatingKey[] = ['striking', 'cardio', 'durability', 'submissions'];
+    for (const k of wanted) {
+      if (!existing.specializations.includes(k)) existing.specializations.push(k);
+    }
+    if (existing.reputation < 85) existing.reputation = 85;
+    if (existing.trainingPartners.cardio < 92) existing.trainingPartners.cardio = 92;
+    if (existing.trainingPartners.durability < 88) existing.trainingPartners.durability = 88;
+    if (existing.trainingPartners.striking < 84) existing.trainingPartners.striking = 84;
+    if (existing.trainingPartners.submissions < 88) existing.trainingPartners.submissions = 88;
+    if (!existing.note || !existing.note.includes('Stockton Pressure Fighting')) {
+      existing.note = 'Stockton, California home of Stockton Pressure Fighting: volume boxing, body punching, relentless cardio, composure, durability, and Gracie Jiu-Jitsu submissions. Head trainer: Randy Spence. Academy coach: Nick Diaz.';
+    }
   }
 
   // Ensure Dragon's Way Martial Arts Academy (Hong Kong, China) exists once with its JKD Head Coach (OVR 95).
@@ -369,14 +384,14 @@ export const REAL_HIREABLE_COACHES: RealPersonalCoachSeed[] = [
   {
     id: 'pcoach-nate-diaz',
     name: 'Nate Diaz',
-    specialty: 'submissions',
-    level: 78,
+    specialty: 'stockton-pressure',
+    level: 86,
     experienceYears: 14,
-    monthlyFee: 5200,
+    monthlyFee: 6800,
     homeCity: 'Stockton',
     homeCountry: 'United States',
     affiliatedGymMatch: /nick diaz academy|gracie fighter stockton/i,
-    summary: 'Gracie Jiu-Jitsu black belt bringing Stockton volume boxing, guillotine/triangle timing, and relentless cardio grit.',
+    summary: 'Stockton Pressure Fighting Specialist covering high-volume boxing, body punching, relentless cardio, composure, durability, and Gracie Jiu-Jitsu submissions.',
   },
   {
     id: 'pcoach-john-danaher',

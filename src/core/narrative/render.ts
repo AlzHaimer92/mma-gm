@@ -304,6 +304,20 @@ export class FightNarrator {
           ? `${actor} intercepts ${target}'s forward pressure with a crisp Jeet Tek stop kick.`
           : `${actor} checks ${target} with a quick Jeet Tek stop kick.`;
       }
+      if (e.tags.includes('stockton-slap') && name === 'stockton-slap') {
+        return e.tags.includes('provocation')
+          ? `${actor} cracks ${target} with an open-palm Stockton Slap, disrupting rhythm and trying to pull ${target} into a fire fight.`
+          : `${actor} tags ${target} with a Stockton Slap.`;
+      }
+      if (e.tags.includes('pressed-through-damage')) {
+        return `${actor} ${verb} ${aNoun} cleanly, yet ${target} absorbs the shot and stays right in front of ${actor}.`;
+      }
+      if (e.tags.includes('stockton-pressure') && e.tags.includes('body-volume')) {
+        return `${actor} walks ${target} back with a high-volume ${noun}, mixing punishing body work upstairs to the head.`;
+      }
+      if (e.tags.includes('stockton-pressure')) {
+        return `${actor} keeps pressing forward with a long ${noun}, forcing ${target} onto the defensive.`;
+      }
       const angleExit = e.tags.includes('angle-exit') ? ' and angles out' : '';
       const isCounter = e.tags.includes('counter');
       const isKickCombo = name.includes('kick') && name.includes('-');
@@ -341,17 +355,26 @@ export class FightNarrator {
       if (e.tags.includes('jeet-tek') && name === 'jeet-tek') {
         return `${actor} clips ${target}'s entry with a partial Jeet Tek stop kick.`;
       }
+      if (e.tags.includes('stockton-slap') && name === 'stockton-slap') {
+        return `${actor} grazes ${target} with a Stockton Slap and keeps talking forward.`;
+      }
       return `${counterLead}${actor} ${this.anti.pick(this.rng, 'partial', PARTIAL_VERB)} ${aNoun}${from ? ` ${from}` : ''}${angleExit}.`;
     }
     if (e.result === 'blocked') {
       if (e.tags.includes('combo-interrupted')) {
         return `${target} shells up and interrupts the ${noun} from ${actor}.`;
       }
+      if (e.tags.includes('stockton-slap') && name === 'stockton-slap') {
+        return `${target} catches the Stockton Slap on the guard.`;
+      }
       return e.importance === 'trivial' && this.rng.chance(0.55) ? null : `The ${noun} from ${actor} ${this.anti.pick(this.rng, 'block', BLOCK_VERB)}.`;
     }
     if (e.result === 'slipped') {
       if (e.tags.includes('combo-interrupted')) {
         return `${target} slips off the line and breaks up the ${noun} from ${actor}.`;
+      }
+      if (e.tags.includes('stockton-slap') && name === 'stockton-slap') {
+        return `${target} slips past the Stockton Slap.`;
       }
       return this.rng.chance(0.5) ? null : `${actor} throws the ${noun} and it ${this.anti.pick(this.rng, 'slip', SLIP_VERB)}.`;
     }
@@ -516,16 +539,32 @@ export class FightNarrator {
     if (e.result === 'no-effect' && this.rng.chance(0.8)) return null;
     switch (e.action.name) {
       case 'press-forward':
+        if (e.tags.includes('cage-walkdown')) {
+          return `${actor} marches forward calmly and walks the opponent back toward the fence.`;
+        }
+        if (e.tags.includes('stockton-march')) {
+          return this.rng.chance(0.35) ? null : `${actor} keeps closing distance with relentless forward pressure.`;
+        }
         return this.rng.chance(0.55) ? null : `${actor} ${this.anti.pick(this.rng, 'closing', RANGE_CHANGE_PHRASE.closing)}.`;
       case 'retreat':
-        return e.tags.includes('clinch-break')
-          ? `${actor} breaks the clinch and gets back to range.`
-          : this.rng.chance(0.68)
-            ? null
-            : `${actor} ${this.anti.pick(this.rng, 'opening', RANGE_CHANGE_PHRASE.opening)}.`;
+        if (e.tags.includes('clinch-break')) {
+          return `${actor} breaks the clinch and gets back to range.`;
+        }
+        if (e.tags.includes('jkd-angle-control')) {
+          return this.rng.chance(0.45) ? null : `${actor} slides off the line economically to maintain intercepting range.`;
+        }
+        return this.rng.chance(0.68)
+          ? null
+          : `${actor} ${this.anti.pick(this.rng, 'opening', RANGE_CHANGE_PHRASE.opening)}.`;
       case 'circle':
+        if (e.tags.includes('jkd-angle-control')) {
+          return this.rng.chance(0.45) ? null : `${actor} cuts a sharp angle off the center line to read the incoming entry.`;
+        }
         return this.rng.chance(0.75) ? null : `${actor} ${this.anti.pick(this.rng, 'circling', RANGE_CHANGE_PHRASE.circling)}.`;
       case 'feint':
+        if (e.tags.includes('jkd-angle-control')) {
+          return this.rng.chance(0.45) ? null : `${actor} flicks a tight feint, controlling distance for an intercepting counter.`;
+        }
         return this.rng.chance(0.7) ? null : `${actor} ${this.anti.pick(this.rng, 'feint', RANGE_CHANGE_PHRASE.feint)}.`;
       case 'reset':
         return e.tags.includes('let-up')

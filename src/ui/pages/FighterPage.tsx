@@ -15,12 +15,30 @@ import { ageOn, daysBetween, formatDate, formatHeight, formatMoney, formatNumber
 import { METHOD_LABEL, type FightResult, type SubmissionName } from '@core/types/fight';
 import { ovrDisplayed, RATING_KEYS, RATING_LONG_LABEL } from '@core/types/fighter';
 import {
+  BACKGROUND_BY_ID,
+  FIGHTING_BACKGROUNDS,
+  SIGNATURE_TECHNIQUE_BY_ID,
+  signaturesForBackground,
+  type FightingBackgroundId,
+} from '@core/config/backgrounds';
+import {
+  availableCombosForBackground,
+  COMBO_BY_ID,
+  COMBO_DISCIPLINE_LABEL,
+  MAX_FAVORITE_COMBOS,
+  sanitizeFavoriteCombos,
+  type ComboDiscipline,
+} from '@core/config/combos';
+import { COACH_SPECIALTY_LABEL } from '@core/world/personal-coach';
+import {
   deriveMovementStyle,
   ensureSubAttributes,
   MOVEMENT_STYLE_META,
+  MOVEMENT_STYLES,
   SUB_ATTRIBUTE_DESC,
   SUB_ATTRIBUTE_GROUPS,
   SUB_ATTRIBUTE_LABEL,
+  type MovementStyle,
 } from '@core/config/attributes';
 import { healthReport } from '@core/world/health';
 import { deriveFighterStatus, FIGHTER_STATUS_LABEL, statusTone } from '@core/world/status';
@@ -123,6 +141,9 @@ export function FighterPage() {
   const [socialLog, setSocialLog] = useState<string[]>([]);
   const [editingFavSubs, setEditingFavSubs] = useState(false);
   const [editingBuild, setEditingBuild] = useState(false);
+  const [editingStyle, setEditingStyle] = useState(false);
+  const [editingFavCombos, setEditingFavCombos] = useState(false);
+  const [editingSignatures, setEditingSignatures] = useState(false);
   const fighter = fighterId ? save.fighters[fighterId] : null;
 
   if (!fighter) {
@@ -315,6 +336,9 @@ export function FighterPage() {
                 ['Country', fighter.country],
                 ['Hometown', fighter.hometown ?? <span className="faint">Unknown</span>],
                 ['Gym', gym ? <Link key="g" to={`/gym/${gym.id}`}>{gym.name}</Link> : <span className="faint">None</span>],
+                ['Personal coach', fighter.personalCoach
+                  ? `${fighter.personalCoach.name} (${COACH_SPECIALTY_LABEL[fighter.personalCoach.specialty]}, lvl ${fighter.personalCoach.level})`
+                  : <span className="faint">None</span>],
                 ['Octagon debut', fighter.octagonDebut ?? <span className="faint">Unknown</span>],
               ]}
             />
@@ -377,11 +401,14 @@ export function FighterPage() {
               const sw = deriveStrengthsWeaknesses(fighter);
               const moveStyle = fighter.movementStyle ?? deriveMovementStyle(fighter);
               const moveMeta = MOVEMENT_STYLE_META[moveStyle];
+              const baseArtId: FightingBackgroundId = fighter.fightingBackground ?? 'mma';
+              const baseArtDef = BACKGROUND_BY_ID[baseArtId] ?? BACKGROUND_BY_ID.mma;
               return (
                 <>
                   <div className="row mb" style={{ flexWrap: 'wrap', gap: 4 }}>
                     <span className="tag champ">{profile.primary.label}</span>
                     {profile.secondary && <span className="tag">{profile.secondary.label}</span>}
+                    <span className="tag" title={baseArtDef.description}>{baseArtDef.shortLabel}</span>
                     <span className="tag" title={moveMeta.description}>{moveMeta.label}</span>
                     {fighter.styleLabels.map((s) => (
                       <span className="tag" key={s.key}>
@@ -390,9 +417,79 @@ export function FighterPage() {
                     ))}
                   </div>
                   <p className="small dim">{profile.summary}</p>
+                  <div className="row mt" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div className="small">
+                      Base Martial Art: <strong>{baseArtDef.label}</strong>
+                    </div>
+                    {isMine && (
+                      <button
+                        type="button"
+                        className="small"
+                        onClick={() => setEditingStyle((v) => !v)}
+                      >
+                        {editingStyle ? 'Done' : 'Edit'}
+                      </button>
+                    )}
+                  </div>
                   <p className="small faint" style={{ marginTop: 4 }}>
                     Movement style: <strong>{moveMeta.label}</strong> - {moveMeta.description}
                   </p>
+                  {isMine && editingStyle && (
+                    <div className="mt" style={{ borderTop: '1px solid var(--border, #2b2b33)', paddingTop: 8 }}>
+                      <div className="field" style={{ marginBottom: 8 }}>
+                        <label className="small" style={{ fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Base Martial Art
+                        </label>
+                        <select
+                          value={baseArtId}
+                          onChange={(e) => {
+                            const nextBg = e.target.value as FightingBackgroundId;
+                            if (!BACKGROUND_BY_ID[nextBg]) return;
+                            const validSigs = new Set(signaturesForBackground(nextBg).map((s) => s.id));
+                            void mutate((st) => {
+                              const target = st.fighters[fighter.id];
+                              if (!target) return;
+                              target.fightingBackground = nextBg;
+                              target.signatureTechniques = (target.signatureTechniques ?? []).filter((id) => validSigs.has(id));
+                              target.favoriteCombos = sanitizeFavoriteCombos(target.favoriteCombos, nextBg);
+                            });
+                            showToast(`Base Martial Art updated to ${BACKGROUND_BY_ID[nextBg].label}.`);
+                          }}
+                        >
+                          {FIGHTING_BACKGROUNDS.map((bg) => (
+                            <option key={bg.id} value={bg.id}>
+                              {bg.label}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="small faint" style={{ marginTop: 4 }}>{baseArtDef.description}</p>
+                      </div>
+                      <div className="field">
+                        <label className="small" style={{ fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                          Movement Style
+                        </label>
+                        <select
+                          value={moveStyle}
+                          onChange={(e) => {
+                            const nextMove = e.target.value as MovementStyle;
+                            if (!MOVEMENT_STYLE_META[nextMove]) return;
+                            void mutate((st) => {
+                              const target = st.fighters[fighter.id];
+                              if (target) target.movementStyle = nextMove;
+                            });
+                            showToast(`Movement Style updated to ${MOVEMENT_STYLE_META[nextMove].label}.`);
+                          }}
+                        >
+                          {MOVEMENT_STYLES.map((ms) => (
+                            <option key={ms} value={ms}>
+                              {MOVEMENT_STYLE_META[ms].label}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="small faint" style={{ marginTop: 4 }}>{moveMeta.description}</p>
+                      </div>
+                    </div>
+                  )}
                   <div className="mt">
                     <div className="small" style={{ fontWeight: 600 }}>Strengths</div>
                     <ul className="small dim" style={{ paddingLeft: 16, margin: '4px 0 8px' }}>
@@ -499,6 +596,166 @@ export function FighterPage() {
                 </div>
               )}
             </div>
+            <div className="mt">
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <div className="small" style={{ fontWeight: 600 }}>
+                  Favorite combos ({(fighter.favoriteCombos ?? []).length} / {MAX_FAVORITE_COMBOS})
+                </div>
+                {isMine && (
+                  <button
+                    type="button"
+                    className="small"
+                    onClick={() => setEditingFavCombos((v) => !v)}
+                  >
+                    {editingFavCombos ? 'Done' : 'Edit'}
+                  </button>
+                )}
+              </div>
+              {(fighter.favoriteCombos ?? []).length === 0 ? (
+                <p className="small faint">No favorite combos selected.</p>
+              ) : (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
+                  {(fighter.favoriteCombos ?? []).map((id) => {
+                    const def = COMBO_BY_ID[id];
+                    return (
+                      <span className="tag" key={id} title={def?.description}>
+                        {def?.label ?? id}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {isMine && editingFavCombos && (() => {
+                const bg = fighter.fightingBackground ?? 'mma';
+                const pool = availableCombosForBackground(bg);
+                const disciplines = Array.from(new Set(pool.map((c) => c.discipline))) as ComboDiscipline[];
+                const current = sanitizeFavoriteCombos(fighter.favoriteCombos, bg);
+                return (
+                  <div className="mt" style={{ borderTop: '1px solid var(--border, #2b2b33)', paddingTop: 8 }}>
+                    <p className="small faint" style={{ marginBottom: 6 }}>
+                      Select up to {MAX_FAVORITE_COMBOS} favorite combinations available to {BACKGROUND_BY_ID[bg]?.label ?? bg}.
+                    </p>
+                    {disciplines.map((disc) => (
+                      <div key={disc} style={{ marginBottom: 8 }}>
+                        <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>
+                          {COMBO_DISCIPLINE_LABEL[disc]}
+                        </div>
+                        <div className="row tight" style={{ flexWrap: 'wrap', gap: 4 }}>
+                          {pool.filter((c) => c.discipline === disc).map((combo) => {
+                            const active = current.includes(combo.id);
+                            const disabled = !active && current.length >= MAX_FAVORITE_COMBOS;
+                            return (
+                              <button
+                                key={combo.id}
+                                type="button"
+                                className={active ? 'small primary' : 'small'}
+                                disabled={disabled}
+                                title={combo.description}
+                                onClick={() => {
+                                  const next = active
+                                    ? current.filter((x) => x !== combo.id)
+                                    : [...current, combo.id];
+                                  void mutate((st) => {
+                                    const target = st.fighters[fighter.id];
+                                    if (target) target.favoriteCombos = sanitizeFavoriteCombos(next, bg);
+                                  });
+                                  showToast(active ? `Removed ${combo.label}.` : `Added ${combo.label}.`);
+                                }}
+                              >
+                                {combo.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+            <div className="mt">
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <div className="small" style={{ fontWeight: 600 }}>
+                  Signature moves ({(fighter.signatureTechniques ?? []).length} / 3)
+                </div>
+                {isMine && (
+                  <button
+                    type="button"
+                    className="small"
+                    onClick={() => setEditingSignatures((v) => !v)}
+                  >
+                    {editingSignatures ? 'Done' : 'Edit'}
+                  </button>
+                )}
+              </div>
+              {(fighter.signatureTechniques ?? []).length === 0 ? (
+                <p className="small faint">No signature moves selected.</p>
+              ) : (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
+                  {(fighter.signatureTechniques ?? []).map((id) => {
+                    const def = SIGNATURE_TECHNIQUE_BY_ID[id];
+                    return (
+                      <span className="tag" key={id} title={def?.description}>
+                        {def?.label ?? id}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {isMine && editingSignatures && (() => {
+                const bg = fighter.fightingBackground ?? 'mma';
+                const pool = signaturesForBackground(bg);
+                const current = fighter.signatureTechniques ?? [];
+                return (
+                  <div className="mt" style={{ borderTop: '1px solid var(--border, #2b2b33)', paddingTop: 8 }}>
+                    <p className="small faint" style={{ marginBottom: 6 }}>
+                      Select up to 3 signature techniques available to {BACKGROUND_BY_ID[bg]?.label ?? bg}.
+                    </p>
+                    <div className="row tight" style={{ flexWrap: 'wrap', gap: 4 }}>
+                      {pool.map((sig) => {
+                        const active = current.includes(sig.id);
+                        const disabled = !active && current.length >= 3;
+                        return (
+                          <button
+                            key={sig.id}
+                            type="button"
+                            className={active ? 'small primary' : 'small'}
+                            disabled={disabled}
+                            title={sig.description}
+                            onClick={() => {
+                              const next = active
+                                ? current.filter((x) => x !== sig.id)
+                                : [...current, sig.id];
+                              void mutate((st) => {
+                                const target = st.fighters[fighter.id];
+                                if (target) target.signatureTechniques = next.slice(0, 3);
+                              });
+                              showToast(active ? `Removed ${sig.label}.` : `Added ${sig.label}.`);
+                            }}
+                          >
+                            {sig.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+            {(fighter.learnedTechniques ?? []).length > 0 && (
+              <div className="mt">
+                <div className="small" style={{ fontWeight: 600, marginBottom: 4 }}>
+                  Favorite & learned techniques
+                </div>
+                <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
+                  {(fighter.learnedTechniques ?? []).map((t) => (
+                    <span className="tag" key={t}>
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
             {isMine && (
               <table className="mt">
                 <tbody>
@@ -659,6 +916,31 @@ export function FighterPage() {
             ]}
             empty="No recorded fights in this save yet."
           />
+          {fighter.promotionHistory && fighter.promotionHistory.length > 0 && (
+            <div style={{ padding: '12px 14px', borderTop: '1px solid var(--border, #2b2b33)' }}>
+              <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Organization history</div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Organization</th>
+                    <th>Joined</th>
+                    <th>Left</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...fighter.promotionHistory].reverse().map((h, i) => (
+                    <tr key={`${h.promotionId}-${h.joinedOn}-${i}`}>
+                      <td>{h.promotionName}</td>
+                      <td className="nowrap dim small">{formatDate(h.joinedOn)}</td>
+                      <td className="nowrap dim small">{h.leftOn ? formatDate(h.leftOn) : <span className="good">Active</span>}</td>
+                      <td className="small dim">{h.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Panel>
       )}
 

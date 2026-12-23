@@ -587,9 +587,9 @@ export function runCampWeek(save: SaveGame, camp: TrainingCamp, rng: Rng): CampW
 
   const deltas = developWeek(fighter, save.date, input, rng);
   const gymObj = camp.gymId ? save.gyms[camp.gymId] : undefined;
-  const coachMods = personalCoachModifiers(fighter);
   for (const k of RATING_KEYS) {
     if (deltas[k] && deltas[k]! > 0) {
+      const coachMods = personalCoachModifiers(fighter, k);
       const specMult = gymSpecializationBonus(save, gymObj, k);
       deltas[k] = deltas[k]! * coachMods.developmentMult * specMult;
     }

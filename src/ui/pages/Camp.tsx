@@ -24,6 +24,7 @@ import {
 } from '@core/world/camp';
 import { activeInjuries, trainingCapacityOf } from '@core/world/health';
 import { gymLocation } from '@core/world/gyms';
+import { DRAGONS_WAY_ACADEMY_ID, NICK_DIAZ_ACADEMY_ID } from '@core/data/real-gyms-coaches';
 import { useGame } from '../store';
 import { planSourceLabel, recallPlan, rememberPlan } from '@core/world/gameplan-memory';
 import { Bar, KeyValues, Notice, Panel } from '../components';
@@ -399,15 +400,24 @@ export function CampPage() {
                 <label>Second gym</label>
                 <select value={secondGymId} onChange={(e) => setSecondGymId(e.target.value)}>
                   <option value="">Choose a gym</option>
-                  {Object.values(save.gyms)
-                    .filter((g) => g.id !== fighter.gymId)
-                    .sort((a, b) => b.reputation - a.reputation)
-                    .slice(0, 40)
-                    .map((g) => (
+                  {(() => {
+                    const others = Object.values(save.gyms)
+                      .filter((g) => g.id !== fighter.gymId)
+                      .sort((a, b) => b.reputation - a.reputation);
+                    const top = others.slice(0, 40);
+                    const seen = new Set(top.map((g) => g.id));
+                    for (const specialId of [NICK_DIAZ_ACADEMY_ID, DRAGONS_WAY_ACADEMY_ID]) {
+                      if (specialId !== fighter.gymId && !seen.has(specialId) && save.gyms[specialId]) {
+                        top.push(save.gyms[specialId]);
+                        seen.add(specialId);
+                      }
+                    }
+                    return top.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.name} ({gymLocation(g) ? `${gymLocation(g)}, ` : ''}reputation {g.reputation})
                       </option>
-                    ))}
+                    ));
+                  })()}
                 </select>
               </div>
             )}
@@ -417,15 +427,24 @@ export function CampPage() {
                 <label>Gym to visit</label>
                 <select value={visitGymId} onChange={(e) => setVisitGymId(e.target.value)}>
                   <option value="">Choose a gym</option>
-                  {Object.values(save.gyms)
-                    .filter((g) => g.id !== fighter.gymId)
-                    .sort((a, b) => b.reputation - a.reputation)
-                    .slice(0, 40)
-                    .map((g) => (
+                  {(() => {
+                    const others = Object.values(save.gyms)
+                      .filter((g) => g.id !== fighter.gymId)
+                      .sort((a, b) => b.reputation - a.reputation);
+                    const top = others.slice(0, 40);
+                    const seen = new Set(top.map((g) => g.id));
+                    for (const specialId of [NICK_DIAZ_ACADEMY_ID, DRAGONS_WAY_ACADEMY_ID]) {
+                      if (specialId !== fighter.gymId && !seen.has(specialId) && save.gyms[specialId]) {
+                        top.push(save.gyms[specialId]);
+                        seen.add(specialId);
+                      }
+                    }
+                    return top.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.name} ({gymLocation(g) ? `${gymLocation(g)}, ` : ''}reputation {g.reputation})
                       </option>
-                    ))}
+                    ));
+                  })()}
                 </select>
               </div>
             )}

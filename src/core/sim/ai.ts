@@ -277,6 +277,7 @@ function kickOptions(side: SideState, st: FightState): Weighted<StrikeAction>[] 
     opp.aggression > 0.68 ||
     opp.movementStyle === 'forward-pressure' ||
     opp.movementStyle === 'stationary-pressure' ||
+    opp.movementStyle === 'stockton-pressure-movement' ||
     opp.plan.pressure > 0.6;
   const highSpeedTiming = side.sub ? (side.sub.speed + side.sub.timing) >= 136 : false;
   if (isJkd || highSpeedTiming) {
@@ -330,13 +331,19 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   const kickBias = (styleKey === 'kickboxer' ? 1.1 : styleKey === 'muay-thai' ? 1.06 : styleKey === 'boxer' ? 0.86 : 1) * (1 + (moveBias?.kicking ?? 0));
   const muayThaiClinchBias = (styleKey === 'muay-thai' ? 1.15 : 1) * (1 + (moveBias?.clinch ?? 0));
   const isJkd = side.fighter.fightingBackground === 'jkd';
+  const isStockton =
+    side.fighter.fightingBackground === 'stockton-pressure' ||
+    side.movementStyle === 'stockton-pressure-movement';
+  const hasStocktonSlap = (side.fighter.signatureTechniques ?? []).includes('sig-stockton-slap');
   const opp = opponentOf(st, side);
   const oppPressuring =
     opp.aggression > 0.68 ||
     opp.movementStyle === 'forward-pressure' ||
     opp.movementStyle === 'stationary-pressure' ||
+    opp.movementStyle === 'stockton-pressure-movement' ||
     opp.plan.pressure > 0.6;
   const jkdComboBias = isJkd ? 2.1 : 0;
+  const stocktonComboBias = isStockton ? 2.15 : 0;
 
   const isOutside =
     side.movementStyle === 'mobile-outfighter' ||
@@ -346,6 +353,7 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   const isPressure =
     side.movementStyle === 'forward-pressure' ||
     side.movementStyle === 'stationary-pressure' ||
+    side.movementStyle === 'stockton-pressure-movement' ||
     side.plan.pressure > 0.65;
   const buildBias = buildAiBias(side.fighter.build);
   const comboBoost = 1 + (buildBias.combo ?? 0);
@@ -454,6 +462,17 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
       opts.push({ item: 'straight-lead-hook-leading-side-kick', weight: comboBudget * 0.09 * jb * speedIqBonus * learnedMult('straight-lead-hook-leading-side-kick') });
       opts.push({ item: 'stop-kick-side-step-hook', weight: comboBudget * 0.08 * jb * (oppPressuring ? 1.55 : 0.8) * learnedMult('stop-kick-side-step-hook') });
     }
+    if (isStockton || favStrikeSet.size > 0 || hasStocktonSlap) {
+      const sb = isStockton ? stocktonComboBias : 0.25;
+      opts.push({ item: 'jab-cross-jab-cross', weight: comboBudget * 0.14 * sb * speedIqBonus * learnedMult('jab-cross-jab-cross') });
+      opts.push({ item: 'double-jab-cross-hook', weight: comboBudget * 0.12 * sb * speedIqBonus * learnedMult('double-jab-cross-hook') });
+      opts.push({ item: 'jab-body-cross-head-hook', weight: comboBudget * 0.13 * sb * (0.8 + side.plan.bodyAttack) * learnedMult('jab-body-cross-head-hook') });
+      opts.push({ item: 'body-hook-head-hook-cross', weight: comboBudget * 0.11 * sb * (0.85 + side.plan.bodyAttack) * learnedMult('body-hook-head-hook-cross') });
+      opts.push({ item: 'jab-cross-body-hook-head-hook', weight: comboBudget * 0.12 * sb * (0.85 + side.plan.bodyAttack) * learnedMult('jab-cross-body-hook-head-hook') });
+      // Situational Stockton Slap: flavorful and real, strongly penalized if just thrown so it is never spammed.
+      const slapWeight = (hasStocktonSlap ? 0.13 : 0.07) * (isStockton ? 1.5 : 0.7) * (side.lastStrikeThrown === 'stockton-slap' ? 0.14 : 1);
+      opts.push({ item: 'stockton-slap', weight: slapWeight });
+    }
     opts.push(...kickOptions(side, st).map((k) => ({ item: k.item, weight: k.weight * 0.55 * kickBias })));
     opts.push({ item: 'knee', weight: 0.18 * side.tendencies.clinch * muayThaiClinchBias });
   } else {
@@ -490,6 +509,16 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
       opts.push({ item: 'hand-trap-lead-hook', weight: pocketComboBudget * 0.16 * jb * learnedMult('hand-trap-lead-hook') });
       opts.push({ item: 'side-step-counter-hook-cross', weight: pocketComboBudget * 0.14 * jb * learnedMult('side-step-counter-hook-cross') });
     }
+    if (isStockton || favStrikeSet.size > 0 || hasStocktonSlap) {
+      const sb = isStockton ? stocktonComboBias : 0.25;
+      opts.push({ item: 'jab-cross-jab-cross', weight: pocketComboBudget * 0.16 * sb * learnedMult('jab-cross-jab-cross') });
+      opts.push({ item: 'double-jab-cross-hook', weight: pocketComboBudget * 0.13 * sb * learnedMult('double-jab-cross-hook') });
+      opts.push({ item: 'jab-body-cross-head-hook', weight: pocketComboBudget * 0.15 * sb * learnedMult('jab-body-cross-head-hook') });
+      opts.push({ item: 'body-hook-head-hook-cross', weight: pocketComboBudget * 0.15 * sb * learnedMult('body-hook-head-hook-cross') });
+      opts.push({ item: 'jab-cross-body-hook-head-hook', weight: pocketComboBudget * 0.14 * sb * learnedMult('jab-cross-body-hook-head-hook') });
+      const slapWeight = (hasStocktonSlap ? 0.15 : 0.08) * (isStockton ? 1.4 : 0.65) * (side.lastStrikeThrown === 'stockton-slap' ? 0.14 : 1);
+      opts.push({ item: 'stockton-slap', weight: slapWeight });
+    }
     opts.push({ item: 'elbow', weight: 0.34 * side.tendencies.clinch * muayThaiClinchBias });
     opts.push({ item: 'knee', weight: 0.26 * side.tendencies.clinch * muayThaiClinchBias });
     opts.push({ item: 'uppercut', weight: 0.7 * boxerBias });
@@ -525,15 +554,18 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     name === 'body-jab-head-cross' ||
     name === 'body-hook-head-hook' ||
     name === 'jab-cross-body-hook' ||
+    name === 'jab-body-cross-head-hook' ||
+    name === 'body-hook-head-hook-cross' ||
+    name === 'jab-cross-body-hook-head-hook' ||
     name === 'body-hook-head-kick' ||
     name === 'straight-lead-cross-side-kick' ||
     name === 'leading-side-kick-cross'
-  ) target = rng.chance(0.48) ? 'body' : 'head';
+  ) target = rng.chance(0.55) ? 'body' : 'head';
   else if (name === 'front-kick' || name === 'teep-rear-roundhouse') target = rng.chance(0.55) ? 'body' : 'head';
   else if (rng.chance(clamp(side.plan.bodyAttack * 0.3, 0.03, 0.3))) target = 'body';
 
   const power =
-    name === 'jab' || name === 'jeet-tek'
+    name === 'jab' || name === 'jeet-tek' || name === 'stockton-slap'
       ? clamp(commit * 0.55, 0.1, 0.65)
       : name === 'leading-side-kick' ||
           name === 'body-hook-head-kick' ||
@@ -580,7 +612,12 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
             name === 'jeet-tek-lead-cross' ||
             name === 'leading-side-kick-cross' ||
             name === 'stop-kick-side-step-hook' ||
-            name === 'straight-lead-hook-leading-side-kick'
+            name === 'straight-lead-hook-leading-side-kick' ||
+            name === 'jab-cross-jab-cross' ||
+            name === 'double-jab-cross-hook' ||
+            name === 'jab-body-cross-head-hook' ||
+            name === 'body-hook-head-hook-cross' ||
+            name === 'jab-cross-body-hook-head-hook'
           ? clamp(commit * 0.78, 0.15, 0.88)
           : clamp(commit, 0.08, 1);
 
@@ -606,9 +643,9 @@ function takedownOptions(st: FightState, side: SideState): Weighted<WrestlingAct
   const tdMult = (td: WrestlingAction) => {
     let m = 1;
     if (signatureBonusForAction(side.fighter.signatureTechniques, td, pubPos)) m *= 1.28;
-    if (td === 'double-leg' && (favCombos.has('mma-jab-cross-double-leg') || favCombos.has('mma-leg-kick-jab-double-leg') || favCombos.has('bjj-double-leg-half-side'))) m *= 1.22;
-    if (td === 'single-leg' && (favCombos.has('mma-jab-level-change-single') || favCombos.has('bjj-single-leg-top-pass'))) m *= 1.22;
-    if (td === 'body-lock' && favCombos.has('mma-cross-lead-hook-body-lock')) m *= 1.22;
+    if (td === 'double-leg' && (favCombos.has('mma-jab-cross-double-leg') || favCombos.has('mma-leg-kick-jab-double-leg') || favCombos.has('bjj-double-leg-half-side') || favCombos.has('stockton-body-punches-takedown'))) m *= 1.22;
+    if (td === 'single-leg' && (favCombos.has('mma-jab-level-change-single') || favCombos.has('bjj-single-leg-top-pass') || favCombos.has('stockton-body-punches-takedown'))) m *= 1.22;
+    if (td === 'body-lock' && (favCombos.has('mma-cross-lead-hook-body-lock') || favCombos.has('stockton-long-boxing-clinch'))) m *= 1.22;
     if (td === 'guard-pull' && favCombos.has('bjj-guard-pull-triangle-armbar')) m *= 1.3;
     if (side.lastFailedTd === td && (side.failedTdCount ?? 0) >= 2) m *= 0.35;
     else if (side.lastFailedTd === td && (side.failedTdCount ?? 0) === 1) m *= 0.65;
@@ -754,10 +791,14 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
   }
 
   // A fighter who has been badly hurt by the opponent's power becomes more careful.
+  // High-composure Stockton Pressure fighters recover intent faster, though they still respect real danger.
   if (opp.fightStats.knockdowns > 0 && side.damage.head > 30) {
+    const composedStockton =
+      (side.fighter.fightingBackground === 'stockton-pressure' || side.movementStyle === 'stockton-pressure-movement') &&
+      (side.sub?.composure ?? 50) >= 62;
     for (const o of opts) {
-      if (o.item.action.kind === 'strike') o.weight *= 0.78;
-      if (o.item.action.kind === 'movement' && o.item.action.name === 'retreat') o.weight *= 1.4;
+      if (o.item.action.kind === 'strike') o.weight *= composedStockton ? 0.9 : 0.78;
+      if (o.item.action.kind === 'movement' && o.item.action.name === 'retreat') o.weight *= composedStockton ? 1.15 : 1.4;
     }
   }
 
@@ -770,10 +811,15 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
   const td = pickWeighted(rng, takedownOptions(st, side));
 
   const clinchBuildBonus = side.fighter.build === 'clinch-fighter' ? 1.28 : 1;
+  const stocktonDirtyBoxBonus =
+    side.fighter.fightingBackground === 'stockton-pressure' ||
+    side.movementStyle === 'stockton-pressure-movement'
+      ? 1.25
+      : 1;
   const opts: Weighted<Decision>[] = [
     {
-      item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(0.4) ? 'body' : 'head', power: 0.5 },
-      weight: 1.0 * side.paceTarget * clinchBuildBonus,
+      item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(0.45) ? 'body' : 'head', power: 0.5 },
+      weight: 1.0 * side.paceTarget * clinchBuildBonus * stocktonDirtyBoxBonus,
     },
     {
       item: { action: { kind: 'strike', name: 'knee' }, target: rng.chance(0.55) ? 'body' : 'head', power: 0.75 },

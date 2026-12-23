@@ -816,6 +816,7 @@ export function buildCoachWeeklyPlan(
     submissions: ['bjj', 'defense', 'bjj', 'clinch', 'scrimmage', 'tactics', 'recovery'],
     cardio: ['conditioning', 'boxing', 'wrestling', 'conditioning', 'striking', 'tactics', 'recovery'],
     jkd: ['striking', 'defense', 'tactics', 'conditioning', 'boxing', 'clinch', 'recovery'],
+    'stockton-pressure': ['boxing', 'conditioning', 'bjj', 'defense', 'clinch', 'scrimmage', 'recovery'],
     'all-around': ['striking', 'wrestling', 'bjj', 'conditioning', 'scrimmage', 'defense', 'recovery'],
   };
 

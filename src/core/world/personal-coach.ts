@@ -13,6 +13,7 @@ export type PersonalCoachSpecialty =
   | 'submissions'
   | 'cardio'
   | 'jkd'
+  | 'stockton-pressure'
   | 'all-around';
 
 export interface PersonalCoach {
@@ -43,6 +44,7 @@ export const COACH_SPECIALTY_LABEL: Record<PersonalCoachSpecialty, string> = {
   submissions: 'Submissions',
   cardio: 'Conditioning',
   jkd: 'Jeet Kune Do',
+  'stockton-pressure': 'Stockton Pressure Fighting Specialist',
   'all-around': 'All-around MMA',
 };
 
@@ -209,7 +211,13 @@ export function personalCoachModifiers(
   const specialtyMatch =
     coach.specialty === 'all-around' ||
     (focusRating !== undefined && coach.specialty === focusRating) ||
-    (coach.specialty === 'jkd' && (focusRating === 'striking' || focusRating === 'cardio'));
+    (coach.specialty === 'jkd' && (focusRating === 'striking' || focusRating === 'cardio')) ||
+    (coach.specialty === 'stockton-pressure' &&
+      (focusRating === 'striking' ||
+        focusRating === 'cardio' ||
+        focusRating === 'durability' ||
+        focusRating === 'submissions' ||
+        focusRating === 'grappling'));
   const coachingBonus = Math.round(((coach.level - 45) * 0.28 + expBonus * 10) * synergyFactor * (specialtyMatch ? 1.2 : 1));
   const developmentMult = clamp(
     1 + ((coach.level - 50) / 100) * 0.22 * synergyFactor * (specialtyMatch ? 1.25 : 0.9),

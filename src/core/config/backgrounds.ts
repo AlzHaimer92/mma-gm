@@ -30,6 +30,7 @@ export type FightingBackgroundId =
   | 'luta-livre'
   | 'catch-wrestling'
   | 'jkd'
+  | 'stockton-pressure'
   | 'mma'
   | 'none';
 
@@ -631,6 +632,27 @@ export const ALL_SIGNATURE_TECHNIQUES: SignatureTechniqueDef[] = [
   { id: 'jkd-combo-pak-low-cross', label: 'Pak Sao, Cross & Calf Kick', category: 'strike', simKeys: ['cross', 'calf-kick', 'jab-low-kick'], relativeBonus: 1.08, positions: ['boxing-range', 'kick-range'], description: 'Classic three-beat trap, straight exit, and stinging leg chop.', backgrounds: ['jkd'] },
   { id: 'jkd-combo-angle-upper-hook', label: 'Angle Step to Uppercut-Hook', category: 'strike', simKeys: ['uppercut-hook', 'uppercut', 'hook'], relativeBonus: 1.08, positions: ['pocket', 'boxing-range'], description: 'Stepping off the line to attack underneath and around the guard.', backgrounds: ['jkd'] },
   { id: 'jkd-combo-check-counter-exit', label: 'Check Hook to Pivot Reset', category: 'strike', simKeys: ['hook', 'side-kick'], relativeBonus: 1.08, positions: ['boxing-range', 'kick-range'], description: 'Pivoting intercept followed instantly by a clean distance reset.', backgrounds: ['jkd'] },
+
+  // Stockton Pressure Fighting - signature move, volume boxing, body work, dirty boxing, and BJJ
+  { id: 'sig-stockton-slap', label: 'Stockton Slap', category: 'strike', simKeys: ['stockton-slap'], relativeBonus: 1.09, positions: ['boxing-range', 'pocket', 'open-clinch'], description: 'Open-palm slap disrupting rhythm, stinging pride, and provoking opponents into exchanges.', backgrounds: ['stockton-pressure', 'boxing', 'mma'] },
+  { id: 'stk-high-volume-jab', label: 'High-Volume Jab', category: 'strike', simKeys: ['jab'], relativeBonus: 1.08, positions: ['long-range', 'boxing-range'], description: 'Persistent pawing and snapping jab keeping opponents pinned on the defensive.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-long-straight', label: 'Long Straight Punch', category: 'strike', simKeys: ['cross', 'jab-cross'], relativeBonus: 1.08, positions: ['long-range', 'boxing-range'], description: 'Full-extension straight shots fired down the pipe at relaxed rhythm.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-repeated-straights', label: 'Repeated Straight Punches', category: 'strike', simKeys: ['jab-cross-jab-cross', 'jab-cross'], relativeBonus: 1.09, positions: ['boxing-range', 'pocket'], description: 'Non-stop straight chains that overwhelm high guards through sheer output.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-double-jab', label: 'Double Jab', category: 'strike', simKeys: ['double-jab-cross', 'double-jab-cross-hook'], relativeBonus: 1.08, positions: ['long-range', 'boxing-range'], description: 'Doubled lead hand measuring distance and closing straight into combinations.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-body-jab', label: 'Body Jab', category: 'strike', simKeys: ['body-punch', 'body-jab-head-cross'], relativeBonus: 1.08, positions: ['long-range', 'boxing-range'], description: 'Taxing straight probe to the solar plexus that slows opponent footwork.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-body-cross', label: 'Body Cross', category: 'strike', simKeys: ['body-punch', 'jab-body-cross-head-hook'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Level-changing rear straight punched deep into the ribs.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-body-hook', label: 'Body Hook', category: 'strike', simKeys: ['body-punch', 'body-hook-head-hook-cross', 'jab-cross-body-hook-head-hook'], relativeBonus: 1.09, positions: ['boxing-range', 'pocket'], description: 'Short digging hook behind the elbows wearing down cardio over long rounds.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-head-body-combo', label: 'Head-Body Combination', category: 'strike', simKeys: ['jab-body-cross-head-hook', 'jab-cross-body-hook-head-hook', 'jab-cross-body-hook'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Alternating high-low flurries keeping the opponent guessing where the next shot lands.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-body-head-combo', label: 'Body-Head Combination', category: 'strike', simKeys: ['body-hook-head-hook-cross', 'body-hook-head-hook'], relativeBonus: 1.08, positions: ['boxing-range', 'pocket'], description: 'Drops the hands with sharp ribs shots before wrapping hooks upstairs.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-lead-hook', label: 'Lead Hook', category: 'strike', simKeys: ['hook', 'double-jab-cross-hook'], relativeBonus: 1.07, positions: ['boxing-range', 'pocket'], description: 'Tight relaxed hook catching opponents retreating along the fence.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-rear-hook', label: 'Rear Hook', category: 'strike', simKeys: ['hook', 'body-hook-head-hook-cross'], relativeBonus: 1.07, positions: ['boxing-range', 'pocket'], description: 'Looping rear hook keeping volume relentless inside close exchanges.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-uppercut', label: 'Uppercut', category: 'strike', simKeys: ['uppercut', 'jab-cross-uppercut'], relativeBonus: 1.07, positions: ['pocket', 'open-clinch'], description: 'Short climbing uppercut splitting narrow guards during dirty boxing exchanges.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-dirty-boxing', label: 'Dirty Boxing', category: 'clinch', simKeys: ['clinch-strike', 'hook'], relativeBonus: 1.09, positions: ['pocket', 'open-clinch', 'fence-clinch'], description: 'Constant collar-tie peppering that drains energy and punishes resting opponents.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-short-hooks', label: 'Short Hooks', category: 'clinch', simKeys: ['clinch-strike', 'hook'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch', 'fence-clinch'], description: 'Compact close-quarters hooks landed off the break and in tight ties.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-short-uppercuts', label: 'Short Uppercuts', category: 'clinch', simKeys: ['clinch-strike', 'uppercut'], relativeBonus: 1.08, positions: ['pocket', 'open-clinch', 'fence-clinch'], description: 'Fast inside uppercuts snapping heads back in clinch fights.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-clinch-punches', label: 'Clinch Punches', category: 'clinch', simKeys: ['clinch-strike'], relativeBonus: 1.08, positions: ['open-clinch', 'fence-clinch'], description: 'Steady volume punches along the fence keeping scorecards and tempo moving.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-hand-fighting', label: 'Hand Fighting', category: 'clinch', simKeys: ['clinch-strike', 'jab'], relativeBonus: 1.07, positions: ['boxing-range', 'open-clinch', 'fence-clinch'], description: 'Active wrist control and framing to create punching lanes and stop shots.', backgrounds: ['stockton-pressure'] },
+  { id: 'stk-back-control', label: 'Back Control', category: 'submission', simKeys: ['take-back', 'rear-naked-choke'], relativeBonus: 1.08, positions: ['top-side-control', 'top-mount', 'back-control', 'turtle-top'], description: 'Patient hook control and hand fighting to stay attached and hunt the neck.', backgrounds: ['stockton-pressure'] },
 ];
 
 export const SIGNATURE_TECHNIQUE_BY_ID: Record<string, SignatureTechniqueDef> = Object.fromEntries(
@@ -823,6 +845,44 @@ export const FIGHTING_BACKGROUNDS: FightingBackgroundDef[] = [
       'jkd-combo-lead-cross', 'jkd-combo-pak-cross', 'jkd-combo-side-lead', 'jkd-combo-lop-hook', 'jkd-combo-backfist-cross',
       'jkd-combo-low-high', 'jkd-combo-feint-intercept', 'jkd-combo-trap-elbow', 'jkd-combo-pendulum-kick-hook', 'jkd-combo-pak-low-cross',
       'jkd-combo-angle-upper-hook', 'jkd-combo-check-counter-exit',
+    ],
+  },
+  {
+    id: 'stockton-pressure',
+    label: 'Stockton Pressure Fighting',
+    shortLabel: 'Stockton',
+    description: 'High-volume boxing pressure, taxing body work, calm composure under fire, endless cardio, and dangerous BJJ submissions.',
+    statWeights: { striking: 1.18, grappling: 0.96, wrestling: 0.68, submissions: 1.08, cardio: 1.14, durability: 0.96 },
+    tacticalBias: { boxingPreference: 18, pressurePreference: 20, submissionPreference: 14, clinchPreference: 10, cageControlPreference: 10, kickPreference: -10 },
+    compatibleCoaches: ['stockton-pressure', 'submissions', 'striking', 'cardio', 'boxing', 'bjj', 'mma'],
+    signatureIds: [
+      'sig-stockton-slap',
+      'stk-high-volume-jab',
+      'stk-long-straight',
+      'stk-repeated-straights',
+      'stk-double-jab',
+      'stk-body-jab',
+      'stk-body-cross',
+      'stk-body-hook',
+      'stk-head-body-combo',
+      'stk-body-head-combo',
+      'stk-lead-hook',
+      'stk-rear-hook',
+      'stk-uppercut',
+      'stk-dirty-boxing',
+      'stk-short-hooks',
+      'stk-short-uppercuts',
+      'stk-clinch-punches',
+      'stk-hand-fighting',
+      'sig-rnc',
+      'sig-guillotine',
+      'sig-triangle',
+      'sig-armbar',
+      'sig-kimura',
+      'sig-darce',
+      'sig-anaconda',
+      'stk-back-control',
+      'sig-sweep',
     ],
   },
   {

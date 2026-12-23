@@ -12,6 +12,7 @@ import {
 } from '@core/world/fightweek';
 import { answerQuestion, applyMediaEffects, createSession, describeFaceoffBehavior, faceoffChoices, presserRng } from '@core/world/presser';
 import { isPlayerFighter } from '@core/world/player-roster';
+import { getCardPlacementLabel, nextUnfinishedEventBout, openingEventBout, orderedEventBouts } from '@core/world/card-order';
 import type { SocialEffects } from '@core/world/social';
 import {
   acceptOpponentMiss,
@@ -288,15 +289,45 @@ function StagePanel({ task, save, busy, onComplete, mutate, navigate }: StagePro
     // the same choices were offered twice on the same day and their effects applied twice.
     case 'ceremonial-weigh-in':
       return <CeremonialWeighInStage task={task} busy={busy} onComplete={onComplete} mutate={mutate} />;
-    case 'fight-night':
+    case 'fight-night': {
+      const currentBout = save.bouts[task.boutId];
+      const event = currentBout ? save.events[currentBout.eventId] : null;
+      const orderedCard = event ? orderedEventBouts(save, event) : [];
+      const firstBout = event ? openingEventBout(save, event) : null;
+      const nextUnfinished = event ? nextUnfinishedEventBout(save, event) : null;
+      const doneCount = orderedCard.filter((b) => Boolean(b.resultId)).length;
+      const inProgress = doneCount > 0 && Boolean(nextUnfinished);
+      const hasEarlierBouts = Boolean(firstBout && firstBout.id !== task.boutId);
+      const placement = currentBout ? getCardPlacementLabel(save, currentBout) : null;
       return (
         <Panel title="Fight night">
-          <p>Everything before the fight is done. The only thing left is the walk.</p>
-          <button className="primary" disabled={busy} onClick={() => navigate(`/fight/${task.boutId}`)}>
-            Enter fight
-          </button>
+          {placement && (
+            <p className="small dim">
+              Card slot: <strong>{placement}</strong>
+            </p>
+          )}
+          <p>Everything before the fight is done. Watch the entire event from the first preliminary bout or walk straight to your own fight.</p>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {inProgress && nextUnfinished ? (
+              <button className="primary" disabled={busy} onClick={() => navigate(`/fight/${nextUnfinished.id}?card=1`)}>
+                Continue card ({doneCount}/{orderedCard.length} done)
+              </button>
+            ) : hasEarlierBouts && firstBout ? (
+              <button className="primary" disabled={busy} onClick={() => navigate(`/fight/${firstBout.id}?card=1`)}>
+                Watch full card ({orderedCard.length} bouts)
+              </button>
+            ) : null}
+            <button
+              className={inProgress || hasEarlierBouts ? '' : 'primary'}
+              disabled={busy}
+              onClick={() => navigate(`/fight/${task.boutId}?card=1`)}
+            >
+              {hasEarlierBouts || inProgress ? 'Skip to my bout' : 'Enter fight'}
+            </button>
+          </div>
         </Panel>
       );
+    }
     default:
       return <SimpleStage task={task} busy={busy} onComplete={onComplete} />;
   }
