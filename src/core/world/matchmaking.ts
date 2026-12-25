@@ -24,6 +24,7 @@ import { NAME_BANKS } from '../data/names';
 import { fightNightName, numberedEventName } from '../config/branding';
 import { getPlayerFighterIds, isPlayerFighter as isControlledFighter } from './player-roster';
 import { orderEventCard } from './card-order';
+import { handleTufBoutCancellation } from './pathways';
 
 /**
  * Event generation and matchmaking.
@@ -1398,6 +1399,9 @@ export function cancelBout(save: SaveGame, bout: Bout, reason: string): void {
     }
   }
   resolveMessagesForBout(save, bout.id, `The bout was canceled: ${reason}`);
+  if (bout.pathwayKind === 'tuf') {
+    handleTufBoutCancellation(save, bout, reason);
+  }
 }
 
 /**

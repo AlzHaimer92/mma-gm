@@ -14,6 +14,7 @@ import { canCompete, applyWear, rollTrainingInjury, trainingCapacityOf } from '.
 import { applyDeltas, developSubAttributesWeek, developWeek, evenFocus } from './development';
 import { COACH_SPECIALTY_LABEL, type PersonalCoach, type PersonalCoachSpecialty } from './personal-coach';
 import { hasLiveBooking } from './availability';
+import { clearFightWeek } from './fightweek';
 import { computeResumeQuality, graduateToMainRoster } from './regional';
 import { getPlayerFighterIds } from './player-roster';
 
@@ -180,6 +181,8 @@ export interface TufMatch {
   boutId?: BoutId | null;
   method?: string | null;
   excitementScore?: number | null;
+  /** True when the bout was canceled with no advancing winner (for example double weight miss). */
+  canceled?: boolean;
 }
 
 export interface TufContractDecision {
@@ -1128,6 +1131,10 @@ export function runTufDay(save: SaveGame, rng: Rng, headlines: string[]): void {
   const pw = save.pathways;
   const season = pw?.activeTuf;
   if (!season || season.status !== 'active') return;
+  // Reconcile canceled, missing, or stalled TUF bouts before running the day's house events.
+  reconcileActiveTufSeason(save, rng);
+  if (!pw.activeTuf || pw.activeTuf.status !== 'active') return;
+
   if (season.lastProcessedDate === save.date) return;
   season.lastProcessedDate = save.date;
 
@@ -1144,7 +1151,7 @@ export function runTufDay(save: SaveGame, rng: Rng, headlines: string[]): void {
   season.coachFeedback ??= [];
 
   const upcomingPlayerMatch = season.matches.find(
-    (m) => !m.winnerId && (m.fighterAId === playerId || m.fighterBId === playerId)
+    (m) => !isTufMatchResolved(m) && (m.fighterAId === playerId || m.fighterBId === playerId)
   );
   const todaysSession = season.weeklyPlan?.find((s) => s.date === save.date) ?? null;
 
@@ -1303,64 +1310,187 @@ export function runTufDay(save: SaveGame, rng: Rng, headlines: string[]): void {
     if (season.houseLog.length > 36) season.houseLog.length = 36;
   }
 
-  // Safety check: if all finale bouts are done (or past endDate and finale resolved), wrap up cleanly.
-  if (season.finaleResolved) {
+  // Safety check: if all bouts are resolved or finale is done, wrap up cleanly.
+  if (season.status === 'active' && season.finaleResolved) {
     concludeTufSeason(save, season, rng);
   }
 }
 
-/** Handles a single resolved TUF bout from the REAL fight engine (`tick.ts -> applyResult`). */
-export function applyTufBoutResult(save: SaveGame, bout: Bout, result: FightResult, rng: Rng): void {
-  const pw = ensurePathwaysState(save);
-  const season = pw.activeTuf;
-  if (!season || season.status !== 'active') return;
-  const match = season.matches.find((m) => m.boutId === bout.id);
-  if (!match || match.winnerId) return;
+function isTufMatchResolved(match: TufMatch): boolean {
+  return Boolean(match.winnerId || match.canceled);
+}
 
-  const winnerId = result.winnerId ?? bout.fighterAId;
-  const loserId = winnerId === bout.fighterAId ? bout.fighterBId : bout.fighterAId;
-  const winner = save.fighters[winnerId];
-  const finished = isFinish(result.method);
-  const excitement = clamp(Math.round(result.fightQuality ?? 58), 10, 100);
+function tufRoundNumber(round: TufMatch['round']): 1 | 2 | 3 {
+  return round === 'quarterfinal' ? 1 : round === 'semifinal' ? 2 : 3;
+}
 
-  match.winnerId = winnerId;
-  match.finished = finished;
-  match.method = METHOD_LABEL[result.method];
-  match.excitementScore = excitement;
-  match.summary = `${winner?.name ?? winnerId} won by ${match.method}${finished ? ' (finish)' : ''}.`;
+function isFighterMissingOrRetired(save: SaveGame, fighterId: FighterId): boolean {
+  const f = save.fighters[fighterId];
+  return !f || Boolean(f.retired);
+}
 
-  const winPart = season.participants.find((p) => p.fighterId === winnerId);
-  const losePart = season.participants.find((p) => p.fighterId === loserId);
-  if (winPart) {
-    winPart.seasonWins = (winPart.seasonWins ?? 0) + 1;
-    if (finished) winPart.seasonFinishes = (winPart.seasonFinishes ?? 0) + 1;
-    winPart.peakExcitement = Math.max(winPart.peakExcitement ?? 0, excitement);
-    if (winPart.team === 'A') season.teamMoraleA = clamp(season.teamMoraleA + 4, 20, 100);
-    else season.teamMoraleB = clamp(season.teamMoraleB + 4, 20, 100);
+function didFighterMissWeighIn(save: SaveGame, bout: Bout, fighterId: FighterId): boolean {
+  const isA = bout.fighterAId === fighterId;
+  const recorded = isA ? bout.weighInA : bout.weighInB;
+  if (recorded && !recorded.madeWeight) return true;
+  const ws = save.weighIns?.[bout.id];
+  if (ws) {
+    if (ws.player?.fighterId === fighterId && (!ws.player.madeWeight || ws.player.outcome === 'pulled-out')) {
+      return true;
+    }
+    if (ws.opponent?.fighterId === fighterId && (!ws.opponent.madeWeight || ws.opponent.outcome === 'pulled-out')) {
+      return true;
+    }
   }
-  if (losePart) {
-    losePart.eliminatedRound = match.round === 'quarterfinal' ? 1 : match.round === 'semifinal' ? 2 : 3;
-    losePart.peakExcitement = Math.max(losePart.peakExcitement ?? 0, excitement);
+  return false;
+}
+
+function determineTufForfeitOutcome(
+  save: SaveGame,
+  bout: Bout,
+  reason: string
+): { winnerId: FighterId | null; loserId: FighterId | null; kind: 'missed-weight' | 'forfeit' | 'double-miss' | 'canceled'; label: string } {
+  const fa = save.fighters[bout.fighterAId];
+  const fb = save.fighters[bout.fighterBId];
+  const nameA = fa?.name ?? bout.fighterAId;
+  const nameB = fb?.name ?? bout.fighterBId;
+
+  const aOutMissing = isFighterMissingOrRetired(save, bout.fighterAId);
+  const bOutMissing = isFighterMissingOrRetired(save, bout.fighterBId);
+  if (aOutMissing && bOutMissing) {
+    return {
+      winnerId: null,
+      loserId: null,
+      kind: 'canceled',
+      label: `Canceled: neither ${nameA} nor ${nameB} could compete.`,
+    };
+  }
+  if (aOutMissing) {
+    return {
+      winnerId: bout.fighterBId,
+      loserId: bout.fighterAId,
+      kind: 'forfeit',
+      label: `${nameB} advanced by forfeit (${nameA} unavailable).`,
+    };
+  }
+  if (bOutMissing) {
+    return {
+      winnerId: bout.fighterAId,
+      loserId: bout.fighterBId,
+      kind: 'forfeit',
+      label: `${nameA} advanced by forfeit (${nameB} unavailable).`,
+    };
   }
 
-  season.houseLog ??= [];
-  season.houseLog.unshift({
-    date: result.date,
-    week: season.currentWeek ?? 1,
-    kind: 'elimination',
-    title: `${match.round === 'finale' ? 'TUF Finale' : match.round === 'semifinal' ? 'Semifinal result' : 'Quarterfinal result'}`,
-    detail: match.summary,
-  });
+  const aMissed = didFighterMissWeighIn(save, bout, bout.fighterAId);
+  const bMissed = didFighterMissWeighIn(save, bout, bout.fighterBId);
+  if (aMissed && bMissed) {
+    return {
+      winnerId: null,
+      loserId: null,
+      kind: 'double-miss',
+      label: `Canceled: both ${nameA} and ${nameB} missed weight.`,
+    };
+  }
+  if (aMissed) {
+    return {
+      winnerId: bout.fighterBId,
+      loserId: bout.fighterAId,
+      kind: 'missed-weight',
+      label: `${nameB} advanced by forfeit (${nameA} missed weight).`,
+    };
+  }
+  if (bMissed) {
+    return {
+      winnerId: bout.fighterAId,
+      loserId: bout.fighterBId,
+      kind: 'missed-weight',
+      label: `${nameA} advanced by forfeit (${nameB} missed weight).`,
+    };
+  }
 
-  const roundMatches = season.matches.filter((m) => m.round === match.round);
-  const roundDone = roundMatches.every((m) => Boolean(m.winnerId));
-  if (!roundDone) return;
+  // Fallback for medical/injury/commission withdrawals before weigh-in records are saved.
+  const lowerReason = reason.toLowerCase();
+  const mentionsA = Boolean(fa?.name && lowerReason.includes(fa.name.toLowerCase()));
+  const mentionsB = Boolean(fb?.name && lowerReason.includes(fb.name.toLowerCase()));
+  if (mentionsA && !mentionsB) {
+    return {
+      winnerId: bout.fighterBId,
+      loserId: bout.fighterAId,
+      kind: 'forfeit',
+      label: `${nameB} advanced by forfeit (${nameA} withdrew: ${reason}).`,
+    };
+  }
+  if (mentionsB && !mentionsA) {
+    return {
+      winnerId: bout.fighterAId,
+      loserId: bout.fighterBId,
+      kind: 'forfeit',
+      label: `${nameA} advanced by forfeit (${nameB} withdrew: ${reason}).`,
+    };
+  }
+
+  const aHealthy = fa ? canCompete(fa, save.date).ok : false;
+  const bHealthy = fb ? canCompete(fb, save.date).ok : false;
+  if (!aHealthy && bHealthy) {
+    return {
+      winnerId: bout.fighterBId,
+      loserId: bout.fighterAId,
+      kind: 'forfeit',
+      label: `${nameB} advanced by forfeit (${nameA} unable to compete).`,
+    };
+  }
+  if (!bHealthy && aHealthy) {
+    return {
+      winnerId: bout.fighterAId,
+      loserId: bout.fighterBId,
+      kind: 'forfeit',
+      label: `${nameA} advanced by forfeit (${nameB} unable to compete).`,
+    };
+  }
+
+  return {
+    winnerId: null,
+    loserId: null,
+    kind: 'canceled',
+    label: `Canceled: ${reason || 'the bout could not be held.'}`,
+  };
+}
+
+function advanceTufBracketIfReady(
+  save: SaveGame,
+  season: TufSeasonState,
+  completedRound: TufMatch['round'],
+  rng: Rng
+): void {
+  if (season.status !== 'active') return;
+  const roundMatches = season.matches.filter((m) => m.round === completedRound);
+  if (roundMatches.length === 0) return;
+  if (!roundMatches.every(isTufMatchResolved)) return;
+
+  const seenWinners = new Set<FighterId>();
+  const winners: FighterId[] = [];
+  for (const m of roundMatches) {
+    if (!m.winnerId) continue;
+    if (seenWinners.has(m.winnerId)) continue;
+    if (!save.fighters[m.winnerId]) continue;
+    seenWinners.add(m.winnerId);
+    winners.push(m.winnerId);
+  }
 
   const dates = season.roundDates ?? buildRoundDates(season.startedOn, season.durationWeeks ?? DEFAULT_TUF_DURATION_WEEKS);
-  if (match.round === 'quarterfinal') {
-    const winners = roundMatches.map((m) => m.winnerId!).filter(Boolean);
-    for (let i = 0; i < winners.length; i += 2) {
-      if (!winners[i + 1]) continue;
+
+  if (completedRound === 'quarterfinal') {
+    if (season.matches.some((m) => m.round === 'semifinal')) {
+      return;
+    }
+    if (winners.length <= 1) {
+      season.finaleResolved = true;
+      concludeTufSeason(save, season, rng);
+      return;
+    }
+    const pairedCount = Math.floor(winners.length / 2);
+    for (let i = 0; i < pairedCount * 2; i += 2) {
       const sfMatch: TufMatch = {
         id: `tuf-${season.season}-sf-${i / 2 + 1}`,
         round: 'semifinal',
@@ -1374,12 +1504,29 @@ export function applyTufBoutResult(save: SaveGame, bout: Bout, result: FightResu
       const d = dates.semifinals[i / 2] ?? addDays(save.date, 7);
       scheduleTufMatch(save, season, sfMatch, d < save.date ? addDays(save.date, 7) : d, `Semifinal ${i / 2 + 1}`);
     }
+    // Odd survivor count after a withdrawal or double miss: grant a real bye into the finale so nobody is stranded.
+    if (winners.length % 2 === 1) {
+      const byeFighterId = winners[winners.length - 1];
+      const byeName = save.fighters[byeFighterId]?.name ?? byeFighterId;
+      season.matches.push({
+        id: `tuf-${season.season}-sf-bye`,
+        round: 'semifinal',
+        fighterAId: byeFighterId,
+        fighterBId: byeFighterId,
+        winnerId: byeFighterId,
+        finished: false,
+        canceled: false,
+        method: 'bye',
+        excitementScore: 0,
+        summary: `${byeName} advanced to the finale by bye after an opponent withdrawal.`,
+      });
+    }
     if (season.playerFighterId && isPlayerFighter(save, season.playerFighterId)) {
       addInboxMessage(save, {
         sender: 'system',
         senderName: 'The Ultimate Fighter',
         subject: `TUF Season ${season.season}: Semifinals set`,
-        body: `All quarterfinal bouts are complete. Check the TUF bracket for the semifinal matchups and training schedule.`,
+        body: `All quarterfinal bouts are resolved. Check the TUF bracket for the semifinal matchups and training schedule.`,
         category: 'career',
         requiresAction: false,
         choices: [{ key: 'ack', label: 'Acknowledge' }],
@@ -1387,8 +1534,13 @@ export function applyTufBoutResult(save: SaveGame, bout: Bout, result: FightResu
         recipientFighterId: season.playerFighterId,
       });
     }
-  } else if (match.round === 'semifinal') {
-    const winners = roundMatches.map((m) => m.winnerId!).filter(Boolean);
+    return;
+  }
+
+  if (completedRound === 'semifinal') {
+    if (season.matches.some((m) => m.round === 'finale')) {
+      return;
+    }
     if (winners.length >= 2) {
       const finaleMatch: TufMatch = {
         id: `tuf-${season.season}-finale`,
@@ -1403,44 +1555,353 @@ export function applyTufBoutResult(save: SaveGame, bout: Bout, result: FightResu
       const d = dates.finale < save.date ? addDays(save.date, 7) : dates.finale;
       scheduleTufMatch(save, season, finaleMatch, d, 'Live Finale');
       season.endDate = d;
+      if (season.playerFighterId && isPlayerFighter(save, season.playerFighterId)) {
+        addInboxMessage(save, {
+          sender: 'system',
+          senderName: 'The Ultimate Fighter',
+          subject: `TUF Season ${season.season}: Finale locked in`,
+          body: `The finalists are decided. One more fight crowns the TUF Season ${season.season} winner.`,
+          category: 'career',
+          requiresAction: false,
+          choices: [{ key: 'ack', label: 'Acknowledge' }],
+          linkedFighterId: season.playerFighterId,
+          recipientFighterId: season.playerFighterId,
+        });
+      }
+      return;
     }
-    if (season.playerFighterId && isPlayerFighter(save, season.playerFighterId)) {
-      addInboxMessage(save, {
-        sender: 'system',
-        senderName: 'The Ultimate Fighter',
-        subject: `TUF Season ${season.season}: Finale locked in`,
-        body: `The finalists are decided. One more fight crowns the TUF Season ${season.season} winner.`,
-        category: 'career',
-        requiresAction: false,
-        choices: [{ key: 'ack', label: 'Acknowledge' }],
-        linkedFighterId: season.playerFighterId,
-        recipientFighterId: season.playerFighterId,
-      });
-    }
-  } else if (match.round === 'finale') {
+    // 0 or 1 surviving finalist: no finale can be staged, so conclude the season cleanly.
     season.finaleResolved = true;
     concludeTufSeason(save, season, rng);
+    return;
   }
+
+  season.finaleResolved = true;
+  concludeTufSeason(save, season, rng);
+}
+
+/**
+ * Resolves a canceled TUF bout (missed weight, catchweight refusal, injury withdrawal, or
+ * any other call to `cancelBout`) so neither the fighter nor the tournament bracket can hang.
+ */
+export function handleTufBoutCancellation(
+  save: SaveGame,
+  bout: Bout,
+  reason: string,
+  rng?: Rng
+): boolean {
+  const pw = save.pathways;
+  const season = pw?.activeTuf;
+  if (!season || season.status !== 'active') return false;
+  if (bout.pathwayKind !== 'tuf') return false;
+
+  const match = season.matches.find((m) => m.boutId === bout.id);
+  if (!match || isTufMatchResolved(match)) return false;
+
+  // Never leave fighter pointers attached to a canceled TUF bout.
+  const fa = save.fighters[bout.fighterAId];
+  const fb = save.fighters[bout.fighterBId];
+  if (fa?.nextBoutId === bout.id) fa.nextBoutId = null;
+  if (fb?.nextBoutId === bout.id) fb.nextBoutId = null;
+
+  const usedRng = rng ?? new Rng(hashString(`tuf-cancel-${save.seed}-${season.season}-${bout.id}`));
+  const outcome = determineTufForfeitOutcome(save, bout, reason);
+  const elimRound = tufRoundNumber(match.round);
+
+  if (outcome.winnerId) {
+    match.winnerId = outcome.winnerId;
+    match.finished = false;
+    match.canceled = false;
+    match.method = outcome.kind === 'missed-weight' ? 'forfeit (missed weight)' : 'forfeit';
+    match.excitementScore = 0;
+    match.summary = outcome.label;
+
+    const winPart = season.participants.find((p) => p.fighterId === outcome.winnerId);
+    const losePart = outcome.loserId ? season.participants.find((p) => p.fighterId === outcome.loserId) : null;
+    if (winPart) {
+      winPart.seasonWins = (winPart.seasonWins ?? 0) + 1;
+      if (winPart.team === 'A') season.teamMoraleA = clamp(season.teamMoraleA + 2, 20, 100);
+      else season.teamMoraleB = clamp(season.teamMoraleB + 2, 20, 100);
+    }
+    if (losePart) {
+      losePart.eliminatedRound = elimRound;
+    }
+  } else {
+    match.winnerId = null;
+    match.finished = false;
+    match.canceled = true;
+    match.method = outcome.kind === 'double-miss' ? 'canceled (both missed weight)' : 'canceled';
+    match.excitementScore = 0;
+    match.summary = outcome.label;
+
+    const partA = season.participants.find((p) => p.fighterId === match.fighterAId);
+    const partB = season.participants.find((p) => p.fighterId === match.fighterBId);
+    if (partA) partA.eliminatedRound = elimRound;
+    if (partB) partB.eliminatedRound = elimRound;
+  }
+
+  season.houseLog ??= [];
+  season.houseLog.unshift({
+    date: save.date,
+    week: season.currentWeek ?? 1,
+    kind: 'elimination',
+    title: `${match.round === 'finale' ? 'TUF Finale' : match.round === 'semifinal' ? 'Semifinal' : 'Quarterfinal'} ruling`,
+    detail: outcome.label,
+  });
+
+  const playerId = season.playerFighterId;
+  if (playerId && isPlayerFighter(save, playerId) && (bout.fighterAId === playerId || bout.fighterBId === playerId)) {
+    const playerWon = outcome.winnerId === playerId;
+    addInboxMessage(save, {
+      sender: 'system',
+      senderName: 'The Ultimate Fighter',
+      subject: playerWon
+        ? `TUF Season ${season.season}: Advanced by forfeit`
+        : outcome.winnerId === null
+          ? `TUF Season ${season.season}: Bout canceled`
+          : `TUF Season ${season.season}: Eliminated by forfeit`,
+      body: playerWon
+        ? `${outcome.label} You advance in the bracket.`
+        : `${outcome.label} The rest of the TUF season will continue and your contract and coach will be restored when the season concludes.`,
+      category: 'career',
+      requiresAction: false,
+      choices: [{ key: 'ack', label: 'Acknowledge' }],
+      linkedFighterId: playerId,
+      recipientFighterId: playerId,
+    });
+  }
+
+  advanceTufBracketIfReady(save, season, match.round, usedRng);
+  return true;
+}
+
+/**
+ * Safety net that scans an active TUF season for canceled, missing, or stale bouts,
+ * advances any completed rounds, and concludes the season if no viable bouts remain.
+ */
+export function reconcileActiveTufSeason(save: SaveGame, rng?: Rng): void {
+  const pw = save.pathways;
+  if (!pw?.activeTuf || pw.activeTuf.status !== 'active') return;
+  const usedRng = rng ?? new Rng(hashString(`tuf-rec-${save.seed}-${pw.activeTuf.season}-${save.date}`));
+
+  for (let pass = 0; pass < 4; pass++) {
+    const season = pw.activeTuf;
+    if (!season || season.status !== 'active') return;
+
+    let changed = false;
+    for (const m of [...season.matches]) {
+      if (isTufMatchResolved(m)) continue;
+      const bout = m.boutId ? save.bouts[m.boutId] : null;
+      if (!bout) {
+        const aOk = !isFighterMissingOrRetired(save, m.fighterAId);
+        const bOk = !isFighterMissingOrRetired(save, m.fighterBId);
+        const elimRound = tufRoundNumber(m.round);
+        if (aOk && !bOk) {
+          m.winnerId = m.fighterAId;
+          m.canceled = false;
+          m.method = 'forfeit';
+          m.summary = `${save.fighters[m.fighterAId]?.name ?? m.fighterAId} advanced by forfeit (opponent unavailable).`;
+          const losePart = season.participants.find((p) => p.fighterId === m.fighterBId);
+          if (losePart) losePart.eliminatedRound = elimRound;
+        } else if (!aOk && bOk) {
+          m.winnerId = m.fighterBId;
+          m.canceled = false;
+          m.method = 'forfeit';
+          m.summary = `${save.fighters[m.fighterBId]?.name ?? m.fighterBId} advanced by forfeit (opponent unavailable).`;
+          const losePart = season.participants.find((p) => p.fighterId === m.fighterAId);
+          if (losePart) losePart.eliminatedRound = elimRound;
+        } else {
+          m.winnerId = null;
+          m.canceled = true;
+          m.method = 'canceled';
+          m.summary = 'Canceled: bout could not be scheduled.';
+          const partA = season.participants.find((p) => p.fighterId === m.fighterAId);
+          const partB = season.participants.find((p) => p.fighterId === m.fighterBId);
+          if (partA) partA.eliminatedRound = elimRound;
+          if (partB) partB.eliminatedRound = elimRound;
+        }
+        const fa = save.fighters[m.fighterAId];
+        const fb = save.fighters[m.fighterBId];
+        if (m.boutId && fa?.nextBoutId === m.boutId) fa.nextBoutId = null;
+        if (m.boutId && fb?.nextBoutId === m.boutId) fb.nextBoutId = null;
+        m.finished = false;
+        changed = true;
+        continue;
+      }
+
+      if (bout.status === 'canceled') {
+        if (handleTufBoutCancellation(save, bout, bout.cancelReason ?? 'Bout was canceled.', usedRng)) {
+          changed = true;
+        }
+        continue;
+      }
+
+      if (bout.status === 'completed' && bout.resultId && save.history.results[bout.resultId]) {
+        applyTufBoutResult(save, bout, save.history.results[bout.resultId], usedRng);
+        changed = true;
+        continue;
+      }
+
+      if (isFighterMissingOrRetired(save, bout.fighterAId) || isFighterMissingOrRetired(save, bout.fighterBId)) {
+        bout.status = 'canceled';
+        bout.cancelReason = bout.cancelReason ?? 'A fighter is no longer available to compete.';
+        clearFightWeek(save, bout.id);
+        handleTufBoutCancellation(save, bout, bout.cancelReason, usedRng);
+        changed = true;
+      }
+    }
+
+    if (!pw.activeTuf || pw.activeTuf.status !== 'active') return;
+
+    // Ensure completed rounds always trigger the next stage or season conclusion.
+    for (const r of ['quarterfinal', 'semifinal', 'finale'] as const) {
+      if (pw.activeTuf && pw.activeTuf.status === 'active') {
+        const beforeCount = pw.activeTuf.matches.length;
+        advanceTufBracketIfReady(save, pw.activeTuf, r, usedRng);
+        if (!pw.activeTuf || pw.activeTuf.status !== 'active') return;
+        if (pw.activeTuf.matches.length !== beforeCount) changed = true;
+      }
+    }
+
+    const activeSeason = pw.activeTuf;
+    if (!activeSeason || activeSeason.status !== 'active') return;
+
+    if (activeSeason.finaleResolved) {
+      concludeTufSeason(save, activeSeason, usedRng);
+      return;
+    }
+
+    const openMatches = activeSeason.matches.filter((m) => !isTufMatchResolved(m));
+    if (openMatches.length === 0) {
+      activeSeason.finaleResolved = true;
+      concludeTufSeason(save, activeSeason, usedRng);
+      return;
+    }
+
+    // Past season end window with zero live scheduled bouts: prevent an indefinite hang.
+    const liveScheduledCount = openMatches.filter((m) => m.boutId && save.bouts[m.boutId]?.status === 'scheduled').length;
+    if (liveScheduledCount === 0 && activeSeason.endDate && save.date > addDays(activeSeason.endDate, 14)) {
+      for (const m of openMatches) {
+        m.winnerId = null;
+        m.canceled = true;
+        m.finished = false;
+        m.method = 'canceled';
+        m.summary = 'Canceled: season window expired with no active bout.';
+      }
+      activeSeason.finaleResolved = true;
+      concludeTufSeason(save, activeSeason, usedRng);
+      return;
+    }
+
+    if (!changed) break;
+  }
+}
+
+/** Handles a single resolved TUF bout from the REAL fight engine (`tick.ts -> applyResult`). */
+export function applyTufBoutResult(save: SaveGame, bout: Bout, result: FightResult, rng: Rng): void {
+  const pw = ensurePathwaysState(save);
+  const season = pw.activeTuf;
+  if (!season || season.status !== 'active') return;
+  const match = season.matches.find((m) => m.boutId === bout.id);
+  if (!match || isTufMatchResolved(match)) return;
+
+  let winnerId = result.winnerId;
+  let tiebreaker = false;
+  if (!winnerId) {
+    // Draws/no contests cannot stall a single-elimination bracket: resolve deterministically.
+    tiebreaker = true;
+    const totals = result.scorecards.reduce(
+      (acc, sc) => {
+        for (const r of sc.rounds) {
+          acc.a += r.a;
+          acc.b += r.b;
+        }
+        return acc;
+      },
+      { a: 0, b: 0 }
+    );
+    if (totals.a !== totals.b) {
+      winnerId = totals.a > totals.b ? bout.fighterAId : bout.fighterBId;
+    } else {
+      winnerId = rng.chance(0.5) ? bout.fighterAId : bout.fighterBId;
+    }
+  }
+  const loserId = winnerId === bout.fighterAId ? bout.fighterBId : bout.fighterAId;
+  const winner = save.fighters[winnerId];
+  const finished = isFinish(result.method);
+  const excitement = clamp(Math.round(result.fightQuality ?? 58), 10, 100);
+
+  match.winnerId = winnerId;
+  match.finished = finished;
+  match.canceled = false;
+  match.method = tiebreaker ? `${METHOD_LABEL[result.method]} (tiebreaker)` : METHOD_LABEL[result.method];
+  match.excitementScore = excitement;
+  match.summary = `${winner?.name ?? winnerId} won by ${match.method}${finished ? ' (finish)' : ''}.`;
+
+  const winPart = season.participants.find((p) => p.fighterId === winnerId);
+  const losePart = season.participants.find((p) => p.fighterId === loserId);
+  if (winPart) {
+    winPart.seasonWins = (winPart.seasonWins ?? 0) + 1;
+    if (finished) winPart.seasonFinishes = (winPart.seasonFinishes ?? 0) + 1;
+    winPart.peakExcitement = Math.max(winPart.peakExcitement ?? 0, excitement);
+    if (winPart.team === 'A') season.teamMoraleA = clamp(season.teamMoraleA + 4, 20, 100);
+    else season.teamMoraleB = clamp(season.teamMoraleB + 4, 20, 100);
+  }
+  if (losePart) {
+    losePart.eliminatedRound = tufRoundNumber(match.round);
+    losePart.peakExcitement = Math.max(losePart.peakExcitement ?? 0, excitement);
+  }
+
+  season.houseLog ??= [];
+  season.houseLog.unshift({
+    date: result.date,
+    week: season.currentWeek ?? 1,
+    kind: 'elimination',
+    title: `${match.round === 'finale' ? 'TUF Finale' : match.round === 'semifinal' ? 'Semifinal result' : 'Quarterfinal result'}`,
+    detail: match.summary,
+  });
+
+  advanceTufBracketIfReady(save, season, match.round, rng);
 }
 
 export function concludeTufSeason(save: SaveGame, season: TufSeasonState, rng: Rng): void {
   if (season.status === 'completed') return;
   const pw = ensurePathwaysState(save);
   const finale = season.matches.find((m) => m.round === 'finale');
-  const champId = finale?.winnerId ?? season.matches[season.matches.length - 1]?.winnerId ?? null;
-  const runnerUpId = finale ? (finale.fighterAId === champId ? finale.fighterBId : finale.fighterAId) : null;
+  const fallbackWinnerMatch = [...season.matches].reverse().find((m) => Boolean(m.winnerId));
+  const champId = finale?.winnerId ?? fallbackWinnerMatch?.winnerId ?? null;
+  const hasRealFinale = Boolean(finale && finale.fighterAId !== finale.fighterBId && champId && (finale.fighterAId === champId || finale.fighterBId === champId));
+  const runnerUpId = hasRealFinale && finale ? (finale.fighterAId === champId ? finale.fighterBId : finale.fighterAId) : null;
 
   season.status = 'completed';
   season.championId = champId;
   season.signedFighterIds = [];
   season.contractDecisions = [];
 
+  // Cancel any leftover scheduled TUF bouts so no orphaned fight stays on the calendar or blocks bookings.
+  for (const b of Object.values(save.bouts)) {
+    if (b.pathwayKind !== 'tuf' || b.status !== 'scheduled') continue;
+    b.status = 'canceled';
+    b.cancelReason = b.cancelReason ?? `TUF Season ${season.season} concluded.`;
+    const ev = save.events[b.eventId];
+    if (ev) {
+      ev.boutIds = ev.boutIds.filter((id) => id !== b.id);
+      if (!ev.canceledBoutIds) ev.canceledBoutIds = [];
+      if (!ev.canceledBoutIds.includes(b.id)) ev.canceledBoutIds.push(b.id);
+    }
+    clearFightWeek(save, b.id);
+    const fa = save.fighters[b.fighterAId];
+    const fb = save.fighters[b.fighterBId];
+    if (fa?.nextBoutId === b.id) fa.nextBoutId = null;
+    if (fb?.nextBoutId === b.id) fb.nextBoutId = null;
+  }
+
   // Evaluate UFC contracts fairly based on placement, decisiveness, skill, excitement, and growth.
   for (const part of season.participants) {
     const f = save.fighters[part.fighterId];
     if (!f) continue;
-    const isChamp = part.fighterId === champId;
-    const isRunnerUp = part.fighterId === runnerUpId;
+    const isChamp = champId !== null && part.fighterId === champId;
+    const isRunnerUp = runnerUpId !== null && part.fighterId === runnerUpId;
     const role: TufContractDecision['role'] = isChamp
       ? 'champion'
       : isRunnerUp
@@ -1487,12 +1948,22 @@ export function concludeTufSeason(save: SaveGame, season: TufSeasonState, rng: R
   // Always restore player's original coach & resolve temporary TUF contract.
   restoreOriginalCoach(save, season);
 
+  const seasonBoutIds = new Set<string>(
+    season.matches.map((m) => m.boutId).filter((id): id is string => Boolean(id))
+  );
+  const shouldClearTufPointer = (boutId: string | null | undefined): boolean => {
+    if (!boutId) return false;
+    if (seasonBoutIds.has(boutId)) return true;
+    const b = save.bouts[boutId];
+    return !b || b.pathwayKind === 'tuf';
+  };
+
   const playerId = season.playerFighterId;
   if (playerId && save.fighters[playerId]) {
     const player = save.fighters[playerId];
     const playerEarned = season.signedFighterIds.includes(playerId);
-    // Cancel any leftover pending TUF nextBoutId pointer on player.
-    if (player.nextBoutId && save.bouts[player.nextBoutId]?.pathwayKind === 'tuf') {
+    // Cancel any leftover or missing TUF nextBoutId pointer on player.
+    if (shouldClearTufPointer(player.nextBoutId)) {
       player.nextBoutId = null;
     }
     if (playerEarned && player.circuit) {
@@ -1527,11 +1998,11 @@ export function concludeTufSeason(save: SaveGame, season: TufSeasonState, rng: R
     });
   }
 
-  // Clear stale TUF nextBoutId pointers on NPC participants and graduate any who earned a contract.
+  // Clear stale or missing TUF nextBoutId pointers on NPC participants and graduate any who earned a contract.
   for (const part of season.participants) {
     const f = save.fighters[part.fighterId];
     if (!f) continue;
-    if (f.nextBoutId && save.bouts[f.nextBoutId]?.pathwayKind === 'tuf') {
+    if (shouldClearTufPointer(f.nextBoutId)) {
       f.nextBoutId = null;
     }
     if (part.fighterId !== playerId && season.signedFighterIds.includes(part.fighterId) && f.circuit) {
@@ -1539,10 +2010,12 @@ export function concludeTufSeason(save: SaveGame, season: TufSeasonState, rng: R
     }
   }
 
-  const champName = save.fighters[champId ?? '']?.name ?? champId ?? 'Unknown';
+  const champName = champId ? (save.fighters[champId]?.name ?? champId) : null;
   pushNews(save, {
     date: save.date,
-    headline: `${champName} wins The Ultimate Fighter Season ${season.season}`,
+    headline: champName
+      ? `${champName} wins The Ultimate Fighter Season ${season.season}`
+      : `The Ultimate Fighter Season ${season.season} concludes without a champion`,
     body: `${season.signedFighterIds.length} fighter(s) earned a ${PROMOTION_NAME} contract from the season.`,
     tags: ['tuf', season.divisionId],
     fighterIds: champId ? [champId] : [],
@@ -1564,12 +2037,15 @@ export function advanceTufRound(save: SaveGame): { ok: boolean; message: string;
   if (!season || season.status === 'completed') {
     return { ok: false, message: 'No active TUF season to advance.', season: null };
   }
-  const rng = new Rng(hashString(`tuf-adv-${save.seed}-${season.season}-${season.matches.filter((m) => m.winnerId).length}`));
-  const open = season.matches.filter((m) => !m.winnerId);
-  if (open.length === 0) return { ok: false, message: 'Current round already resolved.', season };
+  const rng = new Rng(hashString(`tuf-adv-${save.seed}-${season.season}-${season.matches.filter(isTufMatchResolved).length}`));
+  const open = season.matches.filter((m) => !isTufMatchResolved(m));
+  if (open.length === 0) {
+    reconcileActiveTufSeason(save, rng);
+    return { ok: false, message: 'Current round already resolved.', season };
+  }
 
   const roundName = open[0].round;
-  for (const m of open) {
+  for (const m of open.filter((match) => match.round === roundName)) {
     const a = save.fighters[m.fighterAId];
     const b = save.fighters[m.fighterBId];
     const ovrA = a ? ovrDisplayed(a.ratings) : 65;
@@ -1593,6 +2069,7 @@ export function advanceTufRound(save: SaveGame): { ok: boolean; message: string;
 
     m.winnerId = winnerId;
     m.finished = finished;
+    m.canceled = false;
     m.excitementScore = excitement;
     m.method = finished ? 'finish' : 'decision';
     const winName = aWins ? a?.name ?? m.fighterAId : b?.name ?? m.fighterBId;
@@ -1607,55 +2084,25 @@ export function advanceTufRound(save: SaveGame): { ok: boolean; message: string;
       else season.teamMoraleB = clamp(season.teamMoraleB + 4, 20, 100);
     }
     if (losePart) {
-      losePart.eliminatedRound = roundName === 'quarterfinal' ? 1 : roundName === 'semifinal' ? 2 : 3;
+      losePart.eliminatedRound = tufRoundNumber(roundName);
       losePart.peakExcitement = Math.max(losePart.peakExcitement ?? 0, excitement);
     }
   }
 
-  const winners = open.map((m) => m.winnerId!).filter(Boolean);
-  const dates = season.roundDates ?? buildRoundDates(season.startedOn, season.durationWeeks ?? DEFAULT_TUF_DURATION_WEEKS);
+  advanceTufBracketIfReady(save, season, roundName, rng);
+
+  if (!pw.activeTuf || pw.activeTuf.status === 'completed') {
+    const champName = season.championId ? (save.fighters[season.championId]?.name ?? season.championId) : 'No champion';
+    return {
+      ok: true,
+      message: `TUF Season ${season.season} concluded. ${champName === 'No champion' ? 'No champion was crowned.' : `${champName} won the tournament.`}`,
+      season,
+    };
+  }
   if (roundName === 'quarterfinal') {
-    for (let i = 0; i < winners.length; i += 2) {
-      if (!winners[i + 1]) continue;
-      const sfMatch: TufMatch = {
-        id: `tuf-${season.season}-sf-${i / 2 + 1}`,
-        round: 'semifinal',
-        fighterAId: winners[i],
-        fighterBId: winners[i + 1],
-        winnerId: null,
-        finished: false,
-        summary: null,
-      };
-      season.matches.push(sfMatch);
-      scheduleTufMatch(save, season, sfMatch, dates.semifinals[i / 2] ?? addDays(save.date, 7), `Semifinal ${i / 2 + 1}`);
-    }
     return { ok: true, message: `TUF Season ${season.season} quarterfinals complete. Semifinals are set.`, season };
   }
-
-  if (roundName === 'semifinal') {
-    if (winners.length >= 2) {
-      const finaleMatch: TufMatch = {
-        id: `tuf-${season.season}-finale`,
-        round: 'finale',
-        fighterAId: winners[0],
-        fighterBId: winners[1],
-        winnerId: null,
-        finished: false,
-        summary: null,
-      };
-      season.matches.push(finaleMatch);
-      scheduleTufMatch(save, season, finaleMatch, dates.finale, 'Live Finale');
-    }
-    return { ok: true, message: `TUF Season ${season.season} semifinals complete. The finale is locked in.`, season };
-  }
-
-  concludeTufSeason(save, season, rng);
-  const champName = save.fighters[season.championId ?? '']?.name ?? season.championId ?? 'Unknown';
-  return {
-    ok: true,
-    message: `TUF Season ${season.season} concluded. ${champName} won the tournament and earned a ${PROMOTION_NAME} contract.`,
-    season,
-  };
+  return { ok: true, message: `TUF Season ${season.season} semifinals complete. The finale is locked in.`, season };
 }
 
 // ---------------------------------------------------------------------------

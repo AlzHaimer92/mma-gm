@@ -53,7 +53,7 @@ export function TufPage() {
     const myPart = season.participants.find((p) => p.fighterId === me.id);
     const myPartner = myPart?.sparringPartnerId ? save.fighters[myPart.sparringPartnerId] : null;
     const upcomingPlayerMatch = season.matches.find(
-      (m) => !m.winnerId && (m.fighterAId === me.id || m.fighterBId === me.id)
+      (m) => !m.winnerId && !m.canceled && (m.fighterAId === me.id || m.fighterBId === me.id)
     );
     const playerBoutReady = Boolean(upcomingPlayerMatch?.boutId && upcomingPlayerMatch.date && save.date >= upcomingPlayerMatch.date);
     const origCoachName = season.originalCoachBackup?.personalCoach?.name ?? 'None';
@@ -247,8 +247,9 @@ export function TufPage() {
           <Panel title="Tournament bracket">
             <ul className="plain small">
               {season.matches.map((m) => {
-                const ready = Boolean(m.boutId && !m.winnerId && m.date && save.date >= m.date);
+                const ready = Boolean(m.boutId && !m.winnerId && !m.canceled && m.date && save.date >= m.date);
                 const isMine = m.fighterAId === me.id || m.fighterBId === me.id;
+                const isBye = m.method === 'bye' || m.fighterAId === m.fighterBId;
                 return (
                   <li key={m.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--border, #26262e)' }}>
                     <div>
@@ -256,10 +257,16 @@ export function TufPage() {
                       {m.date && <span className="dim"> · {formatDate(m.date)}</span>}
                     </div>
                     <div>
-                      <strong>{save.fighters[m.fighterAId]?.name ?? m.fighterAId}</strong> vs{' '}
-                      <strong>{save.fighters[m.fighterBId]?.name ?? m.fighterBId}</strong>
+                      {isBye ? (
+                        <><strong>{save.fighters[m.fighterAId]?.name ?? m.fighterAId}</strong> (bye)</>
+                      ) : (
+                        <>
+                          <strong>{save.fighters[m.fighterAId]?.name ?? m.fighterAId}</strong> vs{' '}
+                          <strong>{save.fighters[m.fighterBId]?.name ?? m.fighterBId}</strong>
+                        </>
+                      )}
                     </div>
-                    {m.winnerId ? (
+                    {m.winnerId || m.canceled ? (
                       <div className="dim">{m.summary}</div>
                     ) : ready && isMine && m.boutId ? (
                       <div className="row tight mt" style={{ gap: 6 }}>
