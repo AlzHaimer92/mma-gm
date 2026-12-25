@@ -92,10 +92,14 @@ export const REGIONAL_LEVELS: Record<RegionalLevel, RegionalLevelConfig> = {
 };
 
 export const PFL_PROMOTION_ID = 'rp-pfl';
+export const ONE_PROMOTION_ID = 'rp-one-championship';
+export const RIZIN_PROMOTION_ID = 'rp-rizin';
 export const ICE_CAGE_PROMOTION_ID = 'rp-ice-cage';
 
 export const FEATURED_PROMOTION_IDS = [
   'rp-pfl',
+  'rp-one-championship',
+  'rp-rizin',
   'rp-lfa',
   'rp-cage-warriors',
   'rp-cffc',
@@ -112,7 +116,9 @@ export function promotionCardLayout(promotion: RegionalPromotionConfig | null | 
 } {
   if (!promotion) return { total: 6, main: 3, prelim: 3 };
   if (promotion.id === ICE_CAGE_PROMOTION_ID) return { total: 16, main: 8, prelim: 8 };
-  if (promotion.id === PFL_PROMOTION_ID) return { total: 10, main: 5, prelim: 5 };
+  if (promotion.id === PFL_PROMOTION_ID || promotion.id === ONE_PROMOTION_ID || promotion.id === RIZIN_PROMOTION_ID) {
+    return { total: 10, main: 5, prelim: 5 };
+  }
   if (promotion.level === 3) return { total: 8, main: 4, prelim: 4 };
   return { total: 6, main: 3, prelim: 3 };
 }
@@ -135,6 +141,38 @@ export const REGIONAL_PROMOTIONS: RegionalPromotionConfig[] = [
     reputation: 84,
     mmaOnly: true,
     accentColor: '#1d4ed8',
+  },
+  {
+    id: 'rp-one-championship',
+    name: 'ONE Championship',
+    abbreviation: 'ONE',
+    level: 3,
+    country: 'Singapore',
+    countryCode: 'SG',
+    region: 'asia',
+    cities: ['Bangkok', 'Singapore', 'Tokyo', 'Manila', 'Kuala Lumpur', 'Jakarta'],
+    venueLabel: 'Indoor Stadium',
+    blurb: 'Asia\'s premier global MMA promotion featuring world champions, elite strikers, and top grapplers competing across men\'s and women\'s weight classes.',
+    featured: true,
+    reputation: 83,
+    mmaOnly: true,
+    accentColor: '#eab308',
+  },
+  {
+    id: 'rp-rizin',
+    name: 'RIZIN Fighting Federation',
+    abbreviation: 'RIZIN',
+    level: 3,
+    country: 'Japan',
+    countryCode: 'JP',
+    region: 'asia',
+    cities: ['Saitama', 'Tokyo', 'Osaka', 'Nagoya', 'Yokohama', 'Fukuoka'],
+    venueLabel: 'Super Arena',
+    blurb: 'Japan\'s flagship MMA stage known for massive arena spectacles, technical specialists, and star-studded championship bouts.',
+    featured: true,
+    reputation: 79,
+    mmaOnly: true,
+    accentColor: '#b91c1c',
   },
   {
     id: 'rp-lfa',

@@ -50,8 +50,9 @@ export function rankingPointsFor(input: RankingPointsInput): number {
     if (input.isTitleFight) pts *= 1.25;
     if (input.shortNotice) pts *= 1.12;
     // Beating someone ranked well above you is worth more than beating a peer.
-    if (input.ownRank !== null && input.opponentRank !== null && input.opponentRank < input.ownRank) {
-      pts *= 1 + clamp((input.ownRank - input.opponentRank) / 22, 0, 0.5);
+    const effectiveOwnRank = input.ownRank ?? (input.opponentRank !== null ? 16 : null);
+    if (effectiveOwnRank !== null && input.opponentRank !== null && input.opponentRank < effectiveOwnRank) {
+      pts *= 1 + clamp((effectiveOwnRank - input.opponentRank) / 18, 0, 0.65);
     }
     return pts;
   }
@@ -192,8 +193,8 @@ export function headToHeadAdjustment(
 
 /** The margin a head to head correction clears the opponent by. */
 export const HEAD_TO_HEAD_MARGIN = 1.0;
-/** The most a single head to head result can be worth, so one win clears a beaten opponent above you. */
-export const HEAD_TO_HEAD_MAX_BONUS = 32;
+/** The most a single head to head result can be worth, so a clear upset places the winner above the opponent they just beat. */
+export const HEAD_TO_HEAD_MAX_BONUS = 72;
 
 /** How recent a head to head win has to be to override the points order. */
 export const HEAD_TO_HEAD_WINDOW_DAYS = 730;
@@ -217,7 +218,13 @@ function recentUnansweredLosses(save: SaveGame, fighter: Fighter): FighterId[] {
   return out;
 }
 
-export function recomputeDivision(save: SaveGame, divisionId: DivisionId, reasonBySlot: Map<FighterId, string>): RankingUpdate {
+export function recomputeDivision(
+  save: SaveGame,
+  divisionId: DivisionId,
+  reasonBySlot: Map<FighterId, string>,
+  opts: { applyInactivity?: boolean } = {}
+): RankingUpdate {
+  const applyInactivity = opts.applyInactivity ?? true;
   const table = save.rankings[divisionId];
   const previous = new Map(table.entries.map((e) => [e.fighterId, e.rank]));
   const ledger = rankingLedger(save, divisionId);
@@ -235,7 +242,8 @@ export function recomputeDivision(save: SaveGame, divisionId: DivisionId, reason
   for (const f of eligible) {
     // The ledger is the memory, not the truncated display list, so a fighter outside the top
     // fifteen keeps everything they have earned.
-    const decayed = Math.max(RANKING_POINTS_FLOOR, (ledger[f.id] ?? 0) + inactivityDecay(f, save.date));
+    const raw = ledger[f.id] ?? 0;
+    const decayed = applyInactivity ? Math.max(RANKING_POINTS_FLOOR, raw + inactivityDecay(f, save.date)) : Math.max(RANKING_POINTS_FLOOR, raw);
     ledger[f.id] = decayed;
     pointsOf.set(f.id, decayed);
   }

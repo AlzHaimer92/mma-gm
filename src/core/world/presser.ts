@@ -1612,22 +1612,282 @@ export interface FaceoffChoice {
 export function faceoffChoices(rivalry: number, opponent: Fighter | null = null): FaceoffChoice[] {
   const p = pronouns(opponent);
   const them = opponent ? p.him : 'them';
-  const base: FaceoffChoice[] = [
-    { key: 'stare', label: 'Hold the stare', detail: 'Say nothing and do not blink first.', effects: { hype: 4, confidence: 2 }, risk: null },
-    { key: 'handshake', label: 'Offer a handshake', detail: 'End the build on good terms.', effects: { favorability: 5, rivalry: -8, hype: -1 }, risk: null },
-    { key: 'smile', label: 'Smile and step back', detail: 'Refuse to give them the moment.', effects: { favorability: 3, hype: -2, opponentFocus: 2 }, risk: null },
-    { key: 'talk', label: `Say something to ${them}`, detail: 'A few words nobody else hears.', effects: { hype: 6, rivalry: 6, opponentFocus: 4 }, risk: 'The other camp will respond.' },
-  ];
-  if (rivalry > 45) {
-    base.push({
+  return [
+    { key: 'stare', label: 'Hold the stare', detail: 'Say nothing and lock eyes without blinking.', effects: { hype: 4, confidence: 1 }, risk: null },
+    { key: 'handshake', label: 'Offer a handshake', detail: 'Keep it respectful and extend a hand.', effects: { favorability: 6, rivalry: -8, hype: -1 }, risk: null },
+    { key: 'smile', label: 'Smile and step back', detail: 'Laugh off the tension and let them overreact.', effects: { favorability: 3, hype: 2, controversy: 1 }, risk: null },
+    { key: 'step-in', label: 'Step in close', detail: 'Close the gap forehead-to-forehead and own the frame.', effects: { hype: 8, rivalry: 7, controversy: 3 }, risk: 'Security may step between you.' },
+    { key: 'provoke', label: `Provoke ${them}`, detail: `Drop a sharp taunt inches from ${them}.`, effects: { hype: 9, rivalry: 10, controversy: 5, favorability: -2 }, risk: 'Expect an immediate reaction.' },
+    { key: 'middle-finger', label: 'Show middle finger', detail: 'Flash the cameras and opponent a defiant salute.', effects: { hype: 12, controversy: 11, rivalry: 13, favorability: -4, fineRisk: 18 }, risk: 'Public backlash and possible commission warning.' },
+    {
       key: 'shove',
-      label: `Push ${them} back`,
-      detail: `Put hands on ${them} in front of the cameras.`,
-      effects: { hype: 14, controversy: 12, rivalry: 15, fineRisk: 45, favorability: -4 },
+      label: `Push ${them}`,
+      detail: `Shove ${them} back in front of the cameras.`,
+      effects: { hype: 15, controversy: 14, rivalry: rivalry > 45 ? 18 : 14, fineRisk: 48, favorability: -5 },
       risk: 'Likely fine and possible commission action.',
-    });
+    },
+  ];
+}
+
+export type FaceoffReactionKind =
+  | 'push-back'
+  | 'refuse-handshake'
+  | 'shake-hands'
+  | 'provoke-back'
+  | 'laugh'
+  | 'aggressive-stare'
+  | 'step-up'
+  | 'step-back'
+  | 'middle-finger'
+  | 'respect';
+
+export interface FaceoffResolution {
+  reactionKind: FaceoffReactionKind;
+  reactionText: string;
+  rivalryDelta: number;
+  mediaDelta: number;
+  respectDelta: number;
+  hostilityDelta: number;
+  /** Always 0 so face-off button picks never grant an artificial combat advantage. */
+  fightStatBonus: 0;
+}
+
+/**
+ * Resolves the opponent's live reaction to a player face-off action based on personality traits,
+ * composure/self-control, aggression, rivalry, and prior meeting history. Never grants combat stats.
+ */
+export function resolveFaceoffInteraction(
+  _player: Fighter | null,
+  opponent: Fighter | null,
+  choiceKey: string,
+  rivalry: number,
+  priorMeetings: number,
+  rng: Rng
+): FaceoffResolution {
+  const name = opponent?.name ?? 'Your opponent';
+  const traits = new Set(opponent?.personality?.traits ?? []);
+  const composure = opponent?.subAttributes?.composure ?? 55;
+  const aggression = opponent?.tendencies?.pressure ?? 0.5;
+  const hotHeaded = traits.has('hot-tempered') || traits.has('aggressive') || traits.has('controversial') || aggression >= 0.72 || composure < 48;
+  const respectful = traits.has('friendly') || traits.has('respectful') || traits.has('humble');
+  const calm = traits.has('calm') || traits.has('patient') || traits.has('disciplined') || traits.has('strategic') || composure >= 72;
+  const showman = traits.has('showman') || traits.has('arrogant');
+  const rematchTag = priorMeetings > 0 ? ' Memories of your last fight clearly hang in the air.' : '';
+
+  if (choiceKey === 'handshake') {
+    if (rivalry >= 65 || (hotHeaded && rivalry >= 35)) {
+      return {
+        reactionKind: 'refuse-handshake',
+        reactionText: `${name} ignores your outstretched hand, slaps it aside, and locks onto your chin with a cold stare.${rematchTag}`,
+        rivalryDelta: 10,
+        mediaDelta: 7,
+        respectDelta: -6,
+        hostilityDelta: 9,
+        fightStatBonus: 0,
+      };
+    }
+    if (showman && rng.chance(0.45)) {
+      return {
+        reactionKind: 'laugh',
+        reactionText: `${name} glances down at your hand, laughs straight into the cameras, and waves you off before turning to pose.${rematchTag}`,
+        rivalryDelta: 4,
+        mediaDelta: 6,
+        respectDelta: -3,
+        hostilityDelta: 4,
+        fightStatBonus: 0,
+      };
+    }
+    return {
+      reactionKind: 'shake-hands',
+      reactionText: `${name} nods once and shakes your hand firmly, keeping the exchange respectful before stepping back into stance.${rematchTag}`,
+      rivalryDelta: -6,
+      mediaDelta: 2,
+      respectDelta: 8,
+      hostilityDelta: -6,
+      fightStatBonus: 0,
+    };
   }
-  return base;
+
+  if (choiceKey === 'shove') {
+    if (hotHeaded || rivalry >= 55) {
+      return {
+        reactionKind: 'push-back',
+        reactionText: `${name} erupts immediately and shoves you back hard as security dives in between both camps.${rematchTag}`,
+        rivalryDelta: 16,
+        mediaDelta: 14,
+        respectDelta: -10,
+        hostilityDelta: 14,
+        fightStatBonus: 0,
+      };
+    }
+    if (calm) {
+      return {
+        reactionKind: 'laugh',
+        reactionText: `${name} absorbs the push without flinching, flashes a slow smirk toward the crowd, and lets you eat the heat from the promoter.${rematchTag}`,
+        rivalryDelta: 9,
+        mediaDelta: 10,
+        respectDelta: -4,
+        hostilityDelta: 7,
+        fightStatBonus: 0,
+      };
+    }
+    return {
+      reactionKind: 'step-up',
+      reactionText: `${name} resets their feet instantly and steps right back into your chest, fists balled tight until officials force space.${rematchTag}`,
+      rivalryDelta: 12,
+      mediaDelta: 12,
+      respectDelta: -7,
+      hostilityDelta: 10,
+      fightStatBonus: 0,
+    };
+  }
+
+  if (choiceKey === 'middle-finger') {
+    if (hotHeaded || (showman && rng.chance(0.55))) {
+      return {
+        reactionKind: 'middle-finger',
+        reactionText: `${name} grins wide and shoots both middle fingers right back in your face as cameras erupt around the stage.${rematchTag}`,
+        rivalryDelta: 14,
+        mediaDelta: 13,
+        respectDelta: -8,
+        hostilityDelta: 12,
+        fightStatBonus: 0,
+      };
+    }
+    if (respectful && composure >= 60) {
+      return {
+        reactionKind: 'step-back',
+        reactionText: `${name} shakes their head slowly, steps half a pace back, and refuses to stoop to the cameras.${rematchTag}`,
+        rivalryDelta: 6,
+        mediaDelta: 8,
+        respectDelta: -5,
+        hostilityDelta: 5,
+        fightStatBonus: 0,
+      };
+    }
+    return {
+      reactionKind: 'aggressive-stare',
+      reactionText: `${name} doesn't blink at the gesture, jaw locked tight with pure hostility as the promoter edges closer.${rematchTag}`,
+      rivalryDelta: 10,
+      mediaDelta: 9,
+      respectDelta: -6,
+      hostilityDelta: 9,
+      fightStatBonus: 0,
+    };
+  }
+
+  if (choiceKey === 'provoke' || choiceKey === 'talk') {
+    if (hotHeaded) {
+      return {
+        reactionKind: 'provoke-back',
+        reactionText: `${name} snaps straight back with a loud stream of trash talk, pointing inches from your nose as the room roars.${rematchTag}`,
+        rivalryDelta: 11,
+        mediaDelta: 10,
+        respectDelta: -5,
+        hostilityDelta: 9,
+        fightStatBonus: 0,
+      };
+    }
+    if (calm) {
+      return {
+        reactionKind: 'laugh',
+        reactionText: `${name} chuckles quietly, taps a finger to their temple, and holds an effortless deadpan stare while you finish talking.${rematchTag}`,
+        rivalryDelta: 5,
+        mediaDelta: 6,
+        respectDelta: 1,
+        hostilityDelta: 3,
+        fightStatBonus: 0,
+      };
+    }
+    return {
+      reactionKind: 'aggressive-stare',
+      reactionText: `${name} bites down on the mouthpiece energy, leans forward silently, and replies with an unblinking glare.${rematchTag}`,
+      rivalryDelta: 8,
+      mediaDelta: 7,
+      respectDelta: -2,
+      hostilityDelta: 6,
+      fightStatBonus: 0,
+    };
+  }
+
+  if (choiceKey === 'step-in') {
+    if (hotHeaded || rivalry >= 45) {
+      return {
+        reactionKind: 'step-up',
+        reactionText: `${name} meets you head-on, forehead pressing hard into yours with zero give until officials separate the stare.${rematchTag}`,
+        rivalryDelta: 10,
+        mediaDelta: 9,
+        respectDelta: -2,
+        hostilityDelta: 8,
+        fightStatBonus: 0,
+      };
+    }
+    if (calm || respectful) {
+      return {
+        reactionKind: 'aggressive-stare',
+        reactionText: `${name} holds their exact line, chin tucked and breathing steady without yielding an inch.${rematchTag}`,
+        rivalryDelta: 4,
+        mediaDelta: 5,
+        respectDelta: 2,
+        hostilityDelta: 2,
+        fightStatBonus: 0,
+      };
+    }
+    return {
+      reactionKind: 'step-back',
+      reactionText: `${name} gives half a step to keep punching range clean and nods briefly toward the cameras.${rematchTag}`,
+      rivalryDelta: 2,
+      mediaDelta: 4,
+      respectDelta: 1,
+      hostilityDelta: 1,
+      fightStatBonus: 0,
+    };
+  }
+
+  if (choiceKey === 'smile') {
+    if (hotHeaded) {
+      return {
+        reactionKind: 'provoke-back',
+        reactionText: `${name} visibly bristles at the smirk and barks a sharp warning as security keeps an eye on the gap.${rematchTag}`,
+        rivalryDelta: 7,
+        mediaDelta: 6,
+        respectDelta: -3,
+        hostilityDelta: 6,
+        fightStatBonus: 0,
+      };
+    }
+    return {
+      reactionKind: 'respect',
+      reactionText: `${name} offers a faint nod back, breaks the stare cleanly, and focuses straight ahead toward fight night.${rematchTag}`,
+      rivalryDelta: -1,
+      mediaDelta: 3,
+      respectDelta: 4,
+      hostilityDelta: -1,
+      fightStatBonus: 0,
+    };
+  }
+
+  // Default: hold the stare
+  if (respectful && rivalry < 30) {
+    return {
+      reactionKind: 'respect',
+      reactionText: `${name} keeps it clean, holds a focused stare, and closes the moment with a subtle nod of respect.${rematchTag}`,
+      rivalryDelta: 0,
+      mediaDelta: 3,
+      respectDelta: 4,
+      hostilityDelta: 0,
+      fightStatBonus: 0,
+    };
+  }
+  return {
+    reactionKind: 'aggressive-stare',
+    reactionText: `${name} locks eyes straight through you without flinching, holding the tension until the promoter calls time.${rematchTag}`,
+    rivalryDelta: rivalry >= 40 ? 4 : 2,
+    mediaDelta: 4,
+    respectDelta: 1,
+    hostilityDelta: 2,
+    fightStatBonus: 0,
+  };
 }
 
 /**

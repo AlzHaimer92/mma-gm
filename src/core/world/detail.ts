@@ -27,11 +27,25 @@ export interface DetailContext {
 export function detailForBout(save: SaveGame, bout: Bout, ctx: DetailContext = {}): SimDetail {
   if (ctx.override) return ctx.override;
 
-  const playerId = save.player.fighterId;
+  const playerIds = save.player.fighterIds && save.player.fighterIds.length > 0
+    ? save.player.fighterIds
+    : save.player.fighterId
+      ? [save.player.fighterId]
+      : [];
   const playerGym = save.player.gymId;
 
   // Anything the player is part of is always recorded in full.
-  if (playerId && (bout.fighterAId === playerId || bout.fighterBId === playerId)) return 'full';
+  if (playerIds.some((pid) => bout.fighterAId === pid || bout.fighterBId === pid)) return 'full';
+  // Undercard/sibling AI bouts on a player's own event card always keep full play-by-play too.
+  if (playerIds.length > 0) {
+    const ev = save.events[bout.eventId];
+    if (ev && ev.boutIds.some((bid) => {
+      const sibling = save.bouts[bid];
+      return sibling && playerIds.some((pid) => sibling.fighterAId === pid || sibling.fighterBId === pid);
+    })) {
+      return 'full';
+    }
+  }
   if (playerGym) {
     const a = save.fighters[bout.fighterAId];
     const b = save.fighters[bout.fighterBId];

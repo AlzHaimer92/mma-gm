@@ -10,7 +10,7 @@ import {
   tasksForBout,
   type FightWeekTask,
 } from '@core/world/fightweek';
-import { answerQuestion, applyMediaEffects, createSession, describeFaceoffBehavior, faceoffChoices, presserRng } from '@core/world/presser';
+import { answerQuestion, applyMediaEffects, createSession, describeFaceoffBehavior, faceoffChoices, presserRng, resolveFaceoffInteraction } from '@core/world/presser';
 import { isPlayerFighter } from '@core/world/player-roster';
 import { getCardPlacementLabel, nextUnfinishedEventBout, openingEventBout, orderedEventBouts } from '@core/world/card-order';
 import type { SocialEffects } from '@core/world/social';
@@ -730,20 +730,33 @@ function FaceoffStage({ task, busy, onComplete, mutate }: { task: FightWeekTask;
             style={{ textAlign: 'left' }}
             onClick={() =>
               onComplete(() => {
+                let reactionLine = '';
                 mutate((s) => {
-                  const f = s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                  const f = meId ? s.fighters[meId] : s.player.fighterId ? s.fighters[s.player.fighterId] : null;
+                  const opp = opponent ? s.fighters[opponent.id] : null;
                   if (f) {
-                    // The same applier the press conference uses, so the fine this option warns
-                    // about is actually charged, the rivalry it promises actually moves, and the
-                    // opponent focus it costs actually reaches their camp. This used to read
-                    // three of the six declared effects and drop the rest.
                     const rng = new Rng(s.rng);
-                    applyMediaEffects(s, f, task.boutId, c.effects, `Faceoff: ${c.label}`, rng, 'faceoff');
+                    const rel = opp ? s.relationships?.[`${[f.id, opp.id].sort().join(':')}`] : null;
+                    const priorMeetings = rel?.fights?.length ?? 0;
+                    const res = resolveFaceoffInteraction(f, opp, c.key, rivalry, priorMeetings, rng);
+                    reactionLine = res.reactionText;
+                    const combinedEffects = {
+                      ...c.effects,
+                      hype: (c.effects.hype ?? 0) + Math.round(res.mediaDelta * 0.4),
+                      rivalry: (c.effects.rivalry ?? 0) + Math.round(res.rivalryDelta * 0.5),
+                      opponentFocus: 0,
+                    };
+                    applyMediaEffects(s, f, task.boutId, combinedEffects, `Faceoff: ${c.label}`, rng, 'faceoff');
+                    if (rel) {
+                      rel.respect = Math.max(0, Math.min(100, rel.respect + res.respectDelta));
+                      rel.publicHostility = Math.max(0, Math.min(100, rel.publicHostility + res.hostilityDelta));
+                      rel.rivalry = Math.max(0, Math.min(100, rel.rivalry + Math.round(res.rivalryDelta * 0.4)));
+                    }
                     s.rng = rng.getState();
                   }
-                  completeStage(s, task.id, `${c.label}. ${c.detail}`);
+                  completeStage(s, task.id, `${c.label}. ${reactionLine || c.detail}`);
                 });
-                return `${c.label} at the faceoff.`;
+                return reactionLine ? `${c.label}. ${reactionLine}` : `${c.label} at the faceoff.`;
               })
             }
           >

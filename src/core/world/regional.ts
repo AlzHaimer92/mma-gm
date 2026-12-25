@@ -4,17 +4,25 @@ import {
   FEATURED_PROMOTION_IDS,
   ICE_CAGE_PROMOTION_ID,
   MIN_REGIONAL_START_AGE,
+  ONE_PROMOTION_ID,
   PFL_PROMOTION_ID,
   PRO_AGE,
   promotionCardLayout,
   PROVING_GROUND_ID,
   REGIONAL_LEVELS,
   REGIONAL_PROMOTION_BY_ID,
+  RIZIN_PROMOTION_ID,
   type RegionalPromotionConfig,
 } from '../config/regional';
 import { PROMOTION_ABBREVIATION, PROMOTION_CONTRACTS, PROMOTION_NAME } from '../config/branding';
 import { bankForCountry } from '../data/names';
 import { PFL_ACTIVE_DIVISIONS, PFL_SEED_ROSTER, type PflSeedFighter } from '../data/pfl-roster';
+import {
+  GLOBAL_ORG_SEED_ROSTER,
+  ONE_ACTIVE_DIVISIONS,
+  RIZIN_ACTIVE_DIVISIONS,
+  type GlobalOrgSeedFighter,
+} from '../data/global-org-rosters';
 import { estimatedBirthDate } from '../data/real-fighter';
 import { clamp, Rng } from '../rng';
 import { addDays, ageOn, dayOfWeek, daysBetween, formatDate, formatMoney, type BoutId, type FighterId, type IsoDate } from '../types/common';
@@ -32,7 +40,7 @@ import { createFightOffer } from './offers';
 import { createContractOffer, createPromotionContractOffer, generateContract, hasActiveContract, signContractOffer } from './economy';
 import { addInboxMessage, resolveMessagesForOffer } from './inbox';
 import { pushNews } from './history';
-import { moveFighterToGym } from './gyms';
+import { assignBestGymForFighter, moveFighterToGym } from './gyms';
 import { orderEventCard } from './card-order';
 import { offerPlayerDebut } from './debut';
 import type { NegotiationRound } from '../types/world';
@@ -93,7 +101,7 @@ export interface RegionalState {
 }
 
 export const CALL_UP_THRESHOLD = 91;
-export const AI_DIRECT_CALL_UP_THRESHOLD = 83;
+export const AI_DIRECT_CALL_UP_THRESHOLD = 86;
 export const TRYOUT_THRESHOLD = 74;
 const TRYOUT_COOLDOWN_DAYS = 330;
 const CALL_UP_REOFFER_DAYS = 180;
@@ -112,6 +120,8 @@ const ICE_CAGE_ACTIVE_DIVISIONS: DivisionId[] = [
 
 const FEATURED_DEFAULT_DIVISIONS: Record<string, DivisionId[]> = {
   [PFL_PROMOTION_ID]: PFL_ACTIVE_DIVISIONS,
+  [ONE_PROMOTION_ID]: ONE_ACTIVE_DIVISIONS,
+  [RIZIN_PROMOTION_ID]: RIZIN_ACTIVE_DIVISIONS,
   [ICE_CAGE_PROMOTION_ID]: ICE_CAGE_ACTIVE_DIVISIONS,
   'rp-lfa': ['lightweight', 'welterweight', 'featherweight', 'bantamweight'],
   'rp-cage-warriors': ['lightweight', 'welterweight', 'featherweight', 'bantamweight'],
@@ -314,6 +324,9 @@ export function generateRegionalFighter(
     { promotionId: promotion.id, promotionName: promotion.name, joinedOn: save.date, leftOn: null, reason: opts.amateur ? 'amateur debut' : 'signed' },
   ];
   save.fighters[f.id] = f;
+  if (!isPlayerFighter(save, f.id)) {
+    assignBestGymForFighter(save, f, rng);
+  }
   if (save.regional && !opts.amateur) {
     save.regional.points[f.id] = clamp(f.record.wins * 3 - f.record.losses * 2 + f.winStreak * 2 + (targetOvr - level.rosterOvr) * 1.2 + rng.range(0, 6), 0, 60);
   }
@@ -412,6 +425,7 @@ export function seedPflRoster(save: SaveGame, rng: Rng): number {
       { promotionId: PFL_PROMOTION_ID, promotionName: pfl.name, joinedOn: save.date, leftOn: null, reason: seed.formerBellator ? 'Bellator merger roster' : 'active roster' },
     ];
     save.fighters[f.id] = f;
+    assignBestGymForFighter(save, f, rng);
     signRegionalDeal(save, f, pfl, false);
     state.points[f.id] = clamp((seed.ovr - 62) * 1.8 + seed.wins * 0.6 - seed.losses * 0.8 + (seed.isChampion ? 18 : 0) + rng.range(0, 6), 6, 80);
     if (seed.isChampion) {
@@ -433,9 +447,128 @@ export function seedPflRoster(save: SaveGame, rng: Rng): number {
   return added;
 }
 
+function normalizeFighterKey(name: string): string {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function buildSeedRatings(baseRatings: Fighter['ratings'], seed: Pick<GlobalOrgSeedFighter, 'style' | 'ovr'>): Fighter['ratings'] {
+  const biases: Record<GlobalOrgSeedFighter['style'], Partial<Record<keyof Fighter['ratings'], number>>> = {
+    striker: { striking: 7, cardio: 2, wrestling: -4, submissions: -4 },
+    wrestler: { wrestling: 8, grappling: 4, cardio: 2, submissions: -3, striking: -3 },
+    grappler: { grappling: 7, submissions: 8, wrestling: 2, striking: -4 },
+    'all-around': { striking: 2, grappling: 2, wrestling: 2, cardio: 2 },
+  };
+  const out = { ...baseRatings };
+  const styleBias = biases[seed.style] ?? {};
+  const keys = Object.keys(out) as (keyof Fighter['ratings'])[];
+  for (const k of keys) {
+    out[k] = clamp(Math.round(seed.ovr + (styleBias[k] ?? 0) + ((baseRatings[k] - ovrDisplayed(baseRatings)) * 0.35)), 35, 95);
+  }
+  const avg = keys.reduce((s, k) => s + out[k], 0) / keys.length;
+  const shift = seed.ovr - avg;
+  for (const k of keys) out[k] = clamp(Math.round(out[k] + shift), 35, 95);
+  return out;
+}
+
+/** Seeds curated real MMA fighters for ONE, RIZIN, KSW, Cage Warriors, Ares FC, and ICE CAGE with strict accent-insensitive deduplication. */
+export function seedGlobalOrgRosters(save: SaveGame, rng: Rng): number {
+  const state = regionalStateOf(save);
+  const existingNames = new Set(Object.values(save.fighters).map((f) => normalizeFighterKey(f.name)));
+  let added = 0;
+
+  for (const seed of GLOBAL_ORG_SEED_ROSTER) {
+    const promo = promotionConfig(seed.promotionId);
+    if (!promo) continue;
+    const keyName = normalizeFighterKey(seed.name);
+    if (existingNames.has(keyName)) continue;
+    const bank = bankForCountry(seed.country) ?? pickNameBank(rng);
+    const idPrefix = promo.abbreviation.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6) || 'org';
+    const f = generateFighter(rng, {
+      divisionId: seed.divisionId,
+      targetOvr: seed.ovr,
+      spread: 6,
+      age: seed.age,
+      today: save.date,
+      idPrefix,
+      idNumber: ++save.counters.fighter,
+      countryBank: bank,
+    });
+    const parts = seed.name.split(/\s+/);
+    f.name = seed.name;
+    f.firstName = parts[0] ?? seed.name;
+    f.lastName = parts.slice(1).join(' ') || parts[0] || '';
+    f.nickname = seed.nickname ?? null;
+    f.isRealPerson = true;
+    f.ageAtSnapshot = seed.age;
+    f.birthDate = estimatedBirthDate(f.id, seed.age, save.snapshot.snapshotDate);
+    f.birthDateEstimated = true;
+    f.country = seed.country;
+    f.countryCode = seed.countryCode;
+    f.ratings = buildSeedRatings(f.ratings, seed);
+    const ko = seed.koWins ?? Math.round(seed.wins * 0.4);
+    const sub = Math.min(seed.wins - ko, seed.subWins ?? Math.round(seed.wins * 0.25));
+    f.record = { wins: seed.wins, losses: seed.losses, draws: 0, noContests: 0 };
+    f.methods = {
+      koWins: ko,
+      subWins: sub,
+      decWins: Math.max(0, seed.wins - ko - sub),
+      koLosses: Math.round(seed.losses * 0.35),
+      subLosses: Math.round(seed.losses * 0.25),
+      decLosses: Math.max(0, seed.losses - Math.round(seed.losses * 0.35) - Math.round(seed.losses * 0.25)),
+    };
+    f.winStreak = seed.isChampion ? rng.int(2, 5) : seed.losses <= 1 ? Math.min(seed.wins, rng.int(2, 4)) : rng.int(0, 2);
+    f.lossStreak = 0;
+    f.ufcRecord = emptyRecord();
+    f.circuit = promo.id;
+    f.ranking = null;
+    f.isChampion = false;
+    f.isInterimChampion = false;
+    f.contractId = null;
+    f.gymId = null;
+    f.popularity = clamp(seed.popularity, 10, 95);
+    f.regionalPopularity = { [promo.region]: clamp(Math.round(seed.popularity * 1.05), 10, 98) };
+    f.development.hiddenCeiling = clamp(Math.max(seed.ovr, seed.pot), 45, 96);
+    f.lastFightDate = addDays(save.date, -rng.int(35, 160));
+    f.fame = generateFame(rng, f);
+    f.fame.recognition = Math.max(f.fame.recognition, seed.popularity);
+    f.fame.drawingPower = Math.max(f.fame.drawingPower, Math.round(seed.popularity * 0.9));
+    f.social = generateSocial(rng, f);
+    updatePot(save, f);
+    f.potConfidence = potConfidenceFor(f, save.date);
+    f.ratingHistory = [
+      { date: save.date, ratings: historyRatings(f.ratings), ovr: ovrDisplayed(historyRatings(f.ratings)), pot: f.pot, longevity: f.longevity, reason: `signed with ${promo.abbreviation}` },
+    ];
+    f.promotionHistory = [
+      { promotionId: promo.id, promotionName: promo.name, joinedOn: save.date, leftOn: null, reason: 'active roster' },
+    ];
+    save.fighters[f.id] = f;
+    assignBestGymForFighter(save, f, rng);
+    signRegionalDeal(save, f, promo, false);
+    state.points[f.id] = clamp((seed.ovr - 62) * 1.8 + seed.wins * 0.6 - seed.losses * 0.8 + (seed.isChampion ? 18 : 0) + rng.range(0, 6), 6, 80);
+    if (seed.isChampion) {
+      const key = championKey(promo.id, seed.divisionId);
+      if (!state.champions[key]) {
+        state.champions[key] = f.id;
+        state.reigns.push({
+          promotionId: promo.id,
+          divisionId: seed.divisionId,
+          fighterId: f.id,
+          wonOn: addDays(save.date, -rng.int(60, 320)),
+          wonBoutId: null,
+          lostOn: null,
+          defenses: rng.int(0, 2),
+        });
+      }
+    }
+    existingNames.add(keyName);
+    added++;
+  }
+  return added;
+}
+
 /**
- * Ensures PFL and all featured regional promotions are initialized, populated with active
- * rosters and champions, and scheduled on the global calendar regardless of game mode.
+ * Ensures PFL, ONE Championship, RIZIN, and all featured regional promotions are initialized,
+ * populated with active rosters and champions, and scheduled on the global calendar regardless of game mode.
  */
 export function ensureFeaturedWorldActive(save: SaveGame, rng: Rng): void {
   const state = regionalStateOf(save);
@@ -452,7 +585,16 @@ export function ensureFeaturedWorldActive(save: SaveGame, rng: Rng): void {
     if (!state.circuits[promoId]) {
       state.circuits[promoId] = {
         divisions: baseDivs,
-        eventNumber: promoId === PFL_PROMOTION_ID ? rng.int(10, 24) : promoId === ICE_CAGE_PROMOTION_ID ? rng.int(4, 14) : rng.int(18, 140),
+        eventNumber:
+          promoId === PFL_PROMOTION_ID
+            ? rng.int(10, 24)
+            : promoId === ONE_PROMOTION_ID
+              ? rng.int(165, 178)
+              : promoId === RIZIN_PROMOTION_ID
+                ? rng.int(46, 56)
+                : promoId === ICE_CAGE_PROMOTION_ID
+                  ? rng.int(4, 14)
+                  : rng.int(18, 140),
       };
     } else {
       for (const d of baseDivs) {
@@ -462,6 +604,7 @@ export function ensureFeaturedWorldActive(save: SaveGame, rng: Rng): void {
   }
 
   seedPflRoster(save, rng);
+  seedGlobalOrgRosters(save, rng);
 
   for (const [promoId, circuit] of Object.entries(state.circuits)) {
     const promo = promotionConfig(promoId);
@@ -489,6 +632,13 @@ export function ensureFeaturedWorldActive(save: SaveGame, rng: Rng): void {
   }
 
   scheduleRegionalCards(save, rng);
+
+  // Guarantee pre-seeded regional fighters (e.g. Finnish ICE CAGE seeds) also start with a fitting home gym.
+  for (const f of Object.values(save.fighters)) {
+    if (f.circuit && !f.retired && f.activityStatus === 'active' && !isPlayerFighter(save, f.id) && !f.gymId) {
+      assignBestGymForFighter(save, f, rng);
+    }
+  }
 }
 
 /** Keeps the roster of a promotion's division at its size, topping it up after departures. */
@@ -1352,7 +1502,7 @@ export function callUpReadiness(save: SaveGame, f: Fighter): CallUpReadiness {
   add('level', 'Organization prestige', levelPts, promotion ? `${promotion.name} (${level.label}, rep ${resume.orgPrestige})` : 'Unknown');
 
   const ovr = ovrDisplayed(f.ratings);
-  add('ability', 'Ability against the main roster', clamp((ovr - 60) * 1.45, -18, 18), `Ovr ${ovr} (main roster standard roughly 60+)`);
+  add('ability', 'Ability against the main roster', clamp((ovr - 62) * 1.15, -18, 12), `Ovr ${ovr} (Ovr alone never guarantees a UFC deal)`);
 
   const age = ageOn(f.birthDate, save.date) ?? f.ageAtSnapshot ?? 26;
   const upside = age <= 24 && f.pot >= ovr + 8 ? 4 : age <= 26 && f.pot >= ovr + 5 ? 2 : 0;
@@ -1816,15 +1966,19 @@ export function runRegionalWeek(save: SaveGame, rng: Rng, headlines: string[]): 
     directCandidates.sort((a, b) => b.priority - a.priority);
     for (const c of directCandidates) {
       if (directCallUps >= 3) break;
-      const promoteRoll = c.promotionId === PFL_PROMOTION_ID ? 0.55 : isRegionalChampion(save, c.fighter) ? 0.48 : 0.32;
+      const majorOrg =
+        c.promotionId === PFL_PROMOTION_ID ||
+        c.promotionId === ONE_PROMOTION_ID ||
+        c.promotionId === RIZIN_PROMOTION_ID;
+      const promoteRoll = majorOrg ? 0.55 : isRegionalChampion(save, c.fighter) ? 0.48 : 0.32;
       if (!rng.chance(promoteRoll)) continue;
       graduateToMainRoster(save, c.fighter, 'npc', rng);
       headlines.push(`${c.fighter.name} signed by ${PROMOTION_ABBREVIATION} from ${promotionConfig(c.promotionId)?.abbreviation ?? 'the regional circuit'}.`);
       directCallUps++;
     }
 
-    // Monthly AI DWCS showcase & bidirectional org transfers keep the whole MMA ecosystem alive.
-    runAiDwcsShowcase(save, rng, headlines);
+    // Monthly global org transfers keep the whole MMA ecosystem alive.
+    // The monthly 6-8 bout DWCS card is simulated via the real fight engine in tick.ts.
     runGlobalTransfersPass(save, rng, headlines);
 
     // Ensure every active promotion division stays replenished after call-ups, transfers, and retirements.
@@ -1889,50 +2043,6 @@ export function transferFighterBetweenPromotions(
   return true;
 }
 
-/** Monthly AI showcase mimicking DWCS call-ups across all active regional and international organizations. */
-function runAiDwcsShowcase(save: SaveGame, rng: Rng, headlines: string[]): number {
-  const state = save.regional;
-  if (!state) return 0;
-  const eligible: Fighter[] = [];
-  for (const [promotionId, circuit] of Object.entries(state.circuits)) {
-    for (const divisionId of circuit.divisions) {
-      for (const f of circuitRoster(save, promotionId, divisionId)) {
-        if (isPlayerFighter(save, f.id) || hasLiveBooking(save, f) || hasOpenOffer(save, f.id)) continue;
-        const age = ageOn(f.birthDate, save.date) ?? 26;
-        const ovr = ovrDisplayed(f.ratings);
-        const total = f.record.wins + f.record.losses;
-        const finishes = f.methods.koWins + f.methods.subWins;
-        if (age <= 31 && total >= 5 && f.record.wins >= 4 && f.winStreak >= 2 && ovr >= 60 && finishes >= 2) {
-          eligible.push(f);
-        }
-      }
-    }
-  }
-  if (eligible.length < 2) return 0;
-  const sorted = eligible.sort((a, b) => ovrDisplayed(b.ratings) + b.winStreak * 3 - (ovrDisplayed(a.ratings) + a.winStreak * 3));
-  let signed = 0;
-  const featured = rng.shuffle(sorted.slice(0, Math.min(12, sorted.length))).slice(0, 2);
-  for (const prospect of featured) {
-    const winChance = clamp(0.45 + (ovrDisplayed(prospect.ratings) - 62) * 0.03 + prospect.winStreak * 0.04, 0.35, 0.82);
-    const finishChance = clamp(0.48 + (prospect.methods.koWins + prospect.methods.subWins) / Math.max(1, prospect.record.wins) * 0.25, 0.3, 0.78);
-    if (rng.chance(winChance) && rng.chance(finishChance)) {
-      const origin = promotionConfig(prospect.circuit)?.name ?? 'the regional circuit';
-      graduateToMainRoster(save, prospect, 'npc', rng);
-      pushNews(save, {
-        date: save.date,
-        headline: `${prospect.name} wins ${PROMOTION_ABBREVIATION} contract on DWCS`,
-        body: `Competing out of ${origin}, ${prospect.name} impressed on Dana White's Contender Series with a stoppage win to earn a main-roster deal.`,
-        tags: ['roster', 'regional', prospect.divisionId],
-        fighterIds: [prospect.id],
-        importance: 2,
-      });
-      headlines.push(`${prospect.name} earned a ${PROMOTION_ABBREVIATION} contract via DWCS.`);
-      signed++;
-    }
-  }
-  return signed;
-}
-
 /** Bidirectional monthly AI transfers between all featured promotions (Ice Cage, CW, LFA, KSW, CFFC, Ares, UAEW, PFL). */
 function runGlobalTransfersPass(save: SaveGame, rng: Rng, headlines: string[]): number {
   const state = save.regional;
@@ -1963,9 +2073,11 @@ function runGlobalTransfersPass(save: SaveGame, rng: Rng, headlines: string[]): 
 
     let targetPool: RegionalPromotionConfig[] = [];
     let reason = 'free agency signing';
+    const isMajorOrgId = (id: string | null | undefined) =>
+      id === PFL_PROMOTION_ID || id === ONE_PROMOTION_ID || id === RIZIN_PROMOTION_ID;
     // Moving up: rising fighters in smaller orgs step up to bigger stages.
     if (cur.level < 3 && ((f.winStreak >= 2 && ovr >= (cur.level === 1 ? 54 : 60)) || (f.record.wins >= 6 && f.pot >= 74))) {
-      targetPool = promos.filter((p) => p.id !== cur.id && p.level > cur.level && (p.id !== PFL_PROMOTION_ID || ovr >= 64));
+      targetPool = promos.filter((p) => p.id !== cur.id && p.level > cur.level && (!isMajorOrgId(p.id) || ovr >= 64));
       reason = `signed up from ${cur.abbreviation}`;
     } else if (cur.level === 3 && f.lossStreak >= 2 && ovr <= 69) {
       // Moving down: struggling fighters drop to rebuild momentum in smaller orgs.
@@ -1973,7 +2085,7 @@ function runGlobalTransfersPass(save: SaveGame, rng: Rng, headlines: string[]): 
       reason = `moved to rebuild from ${cur.abbreviation}`;
     } else if (rng.chance(0.08)) {
       // Lateral move between peer organizations.
-      targetPool = promos.filter((p) => p.id !== cur.id && p.level === cur.level && (p.id !== PFL_PROMOTION_ID || ovr >= 66));
+      targetPool = promos.filter((p) => p.id !== cur.id && p.level === cur.level && (!isMajorOrgId(p.id) || ovr >= 66));
       reason = `free agency move from ${cur.abbreviation}`;
     }
     if (targetPool.length === 0) continue;
@@ -1983,7 +2095,7 @@ function runGlobalTransfersPass(save: SaveGame, rng: Rng, headlines: string[]): 
     if (!rng.chance(cur.level < dest.level ? 0.25 : 0.16)) continue;
 
     if (transferFighterBetweenPromotions(save, f, dest, reason, rng)) {
-      if (dest.id === PFL_PROMOTION_ID || cur.id === PFL_PROMOTION_ID || dest.level === 3) {
+      if (isMajorOrgId(dest.id) || isMajorOrgId(cur.id) || dest.level === 3) {
         pushNews(save, {
           date: save.date,
           headline: `${f.name} moves from ${cur.abbreviation} to ${dest.name}`,

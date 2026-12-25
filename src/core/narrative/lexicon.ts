@@ -83,6 +83,9 @@ export const STRIKE_NOUN: Record<StrikeAction, string[]> = {
   'jab-body-cross-head-hook': ['jab, body cross, head hook', 'jab into a body cross and head hook', 'high-low Stockton combination'],
   'body-hook-head-hook-cross': ['body hook, head hook, cross', 'digging body hook upstairs to hook and cross', 'low-high three-piece finish'],
   'jab-cross-body-hook-head-hook': ['jab, cross, body hook, head hook', 'four-punch high-low barrage', 'one-two into body hook and head hook'],
+  'jab-cross-body-hook-cross-hook': ['jab, cross, body hook, cross, lead hook', 'five-punch Stockton volume chain', 'five-piece combo upstairs and downstairs'],
+  'double-jab-cross-lead-hook-body-head': ['double jab, cross, lead hook, body hook, head hook', 'six-punch high-low pressure wave', 'relentless six-shot Stockton swarm'],
+  'stockton-seven-punch-flurry': ['seven-punch boxing flurry', 'non-stop seven-shot Stockton barrage', 'long chain of straights and body hooks'],
 };
 
 export const LAND_VERB = [

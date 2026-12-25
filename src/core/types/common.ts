@@ -86,7 +86,8 @@ export type BuildType =
   | 'wrestler'
   | 'grappler'
   | 'clinch-fighter'
-  | 'agile';
+  | 'agile'
+  | 'nate-diaz-inspired';
 
 /**
  * Roster relationship with the promotion. The richer display status, which also covers

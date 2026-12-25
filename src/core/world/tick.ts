@@ -1,5 +1,5 @@
 import { DIFFICULTY } from '../config/calibration';
-import { DIVISIONS, DIVISION_BY_ID, type DivisionId } from '../config/divisions';
+import { contractedWeight, DIVISIONS, DIVISION_BY_ID, type DivisionId } from '../config/divisions';
 import { narrateResult } from '../narrative/render';
 import { applyDetail, detailForBout, shouldNarrate, shouldSummarizeRounds, type DetailContext, type SimDetail } from './detail';
 import { clamp, hashString, Rng } from '../rng';
@@ -22,10 +22,12 @@ import {
   notePeakOvr,
   potConfidenceFor,
   retirementChance,
+  shouldSuggestPlayerRetirement,
   tryLearnCrossBackgroundTechnique,
 } from './development';
 import { invalidatePot, prunePotCache, refreshPotForAll, updatePot } from './pot';
 import {
+  assignBestGymForFighter,
   GYM_DEBT_CHOICES,
   GYM_DEBT_REPUTATION_LOSS,
   GYM_RUNWAY_WARNING_MONTHS,
@@ -97,8 +99,8 @@ import { ROSTER_TARGET_SCALE } from '../config/matchmaking';
 import { featureEnabled } from '../types/save';
 import { MATCHMAKING } from '../config/matchmaking';
 import { mainRosterFighters, popularityScaleFor } from './circuit';
-import { applyRegionalResult, promotionConfig, runAnnualProspectIntake, runRegionalWeek, transferFighterBetweenPromotions } from './regional';
-import { FEATURED_PROMOTION_IDS, PFL_PROMOTION_ID, REGIONAL_LEVELS } from '../config/regional';
+import { applyRegionalResult, circuitRoster, generateRegionalFighter, graduateToMainRoster, promotionConfig, runAnnualProspectIntake, runRegionalWeek, transferFighterBetweenPromotions } from './regional';
+import { FEATURED_PROMOTION_IDS, ONE_PROMOTION_ID, PFL_PROMOTION_ID, REGIONAL_LEVELS, RIZIN_PROMOTION_ID } from '../config/regional';
 import { applyBonusAward, record } from './finance';
 import { advancePersonalCoachMonth } from './personal-coach';
 import { generateContextualCareerMessage } from './inbox-conversations';
@@ -106,6 +108,9 @@ import {
   applyDwcsBoutResult,
   applyTufBoutResult,
   DWCS_PROMOTION_ID,
+  type DwcsAppearance,
+  ensurePathwaysState,
+  evaluateDanaWhiteDecision,
   maybeSendPathwayInvites,
   runTufDay,
   TUF_PROMOTION_ID,
@@ -744,6 +749,20 @@ export function applyResult(save: SaveGame, bout: Bout, result: FightResult, rng
   // rather than for every title bout that champion subsequently wins.
   const championBefore = save.rankings[bout.divisionId]?.championId ?? null;
   const titleNotes = applyTitleOutcome(save, result);
+  const postFightReasons = new Map<FighterId, string>();
+  if (result.winnerId) {
+    const winner = save.fighters[result.winnerId];
+    const loser = save.fighters[result.winnerId === a.id ? b.id : a.id];
+    if (winner && loser) {
+      postFightReasons.set(winner.id, `beat ${loser.name}`);
+      postFightReasons.set(loser.id, `lost to ${winner.name}`);
+    }
+  } else {
+    postFightReasons.set(a.id, `drew with ${b.name}`);
+    postFightReasons.set(b.id, `drew with ${a.name}`);
+  }
+  recomputeDivision(save, result.divisionId, postFightReasons, { applyInactivity: false });
+  recomputePfp(save);
   // Winning an eliminator earns the number one contender position, and the standing contender
   // losing gives it up. Without this an eliminator was a label that meant nothing.
   // Published here only, with the division tag and below title-change importance. They used to
@@ -1159,6 +1178,29 @@ function weeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): void 
   withLiveCampIndex(save, () => runWeeklyMaintenance(save, rng, headlines));
 }
 
+function smartAiFocus(fighter: Fighter, gym: SaveGame['gyms'][string] | null): Record<RatingKey, number> {
+  const weights: Record<RatingKey, number> = {
+    striking: 1,
+    grappling: 1,
+    wrestling: 1,
+    submissions: 1,
+    cardio: 1,
+    durability: 0.7,
+  };
+  const rankedWeak = [...RATING_KEYS].sort((a, b) => fighter.ratings[a] - fighter.ratings[b]);
+  if (rankedWeak[0]) weights[rankedWeak[0]] += 0.9;
+  if (rankedWeak[1]) weights[rankedWeak[1]] += 0.45;
+  if (gym) {
+    for (const spec of gym.specializations) {
+      weights[spec] += 0.4;
+    }
+  }
+  const total = RATING_KEYS.reduce((s, k) => s + weights[k], 0);
+  const out = evenFocus();
+  for (const k of RATING_KEYS) out[k] = weights[k] / total;
+  return out;
+}
+
 function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): void {
   const diff = DIFFICULTY[save.settings.difficulty];
   const playerFighterId = save.player.fighterId;
@@ -1214,7 +1256,12 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
       finalizeCamp(save, camp, rng);
     } else {
       // Out of camp development and recovery.
+      const isHuman = isPlayerFighter(save, fighter.id);
+      if (!fighter.gymId && !isHuman && fighter.activityStatus === 'active') {
+        assignBestGymForFighter(save, fighter, rng);
+      }
       const gym = fighter.gymId ? save.gyms[fighter.gymId] : null;
+      const aiFocus = isHuman ? evenFocus() : smartAiFocus(fighter, gym);
       const capacity = trainingCapacityOf(fighter, save.date);
       const coachQuality = gym ? gym.staffIds.map((id) => save.staff[id]?.quality ?? 0).reduce((s, q, _, arr) => s + q / arr.length, 0) : 20;
       const deltas = developWeek(
@@ -1224,7 +1271,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
           // Capacity is applied once, by developWeek through trainingCapacity. Folding it in here
           // as well squared every injury's restriction.
           trainingQuality: 0.42,
-          focus: evenFocus(),
+          focus: aiFocus,
           coaching: coachQuality,
           partners: gym ? gym.trainingPartners : { striking: 25, grappling: 25, wrestling: 25, submissions: 25, cardio: 25, durability: 25 },
           activity: fighter.lastFightDate ? clamp(1 - daysBetween(fighter.lastFightDate, save.date) / 500, 0, 1) : 0.4,
@@ -1238,7 +1285,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
         if (deltas[k] && deltas[k]! > 0) deltas[k] = deltas[k]! * gymSpecializationBonus(save, gym, k);
       }
       fighter.ratings = applyDeltas(fighter.ratings, deltas);
-      fighter.subAttributes = developSubAttributesWeek(fighter, evenFocus(), deltas, 'balanced');
+      fighter.subAttributes = developSubAttributesWeek(fighter, aiFocus, deltas, 'balanced');
       // Allow AI fighters to gradually pick up cross-background techniques via a local deterministic
       // RNG so the shared world RNG stream stays untouched.
       if (fighter.id !== playerFighterId && !save.player.fighterIds?.includes(fighter.id)) {
@@ -1727,6 +1774,33 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
         );
       }
     }
+    // Optional retirement suggestion for player fighters, never forces retirement.
+    for (const pid of getPlayerFighterIds(save)) {
+      const pf = save.fighters[pid];
+      if (!pf || pf.retired || pf.nextBoutId) continue;
+      const reason = shouldSuggestPlayerRetirement(pf, save.date);
+      if (!reason) continue;
+      const recent = save.inbox.some(
+        (m) =>
+          m.subject.startsWith(`Retirement discussion: ${pf.name}`) &&
+          daysBetween(m.date, save.date) < 180
+      );
+      if (recent) continue;
+      addInboxMessage(save, {
+        sender: 'head-coach',
+        senderName: 'Corner & Medical Team',
+        subject: `Retirement discussion: ${pf.name}`,
+        body: reason,
+        category: 'career',
+        requiresAction: false,
+        choices: [
+          { key: 'retire-keep-fighting', label: 'Keep fighting' },
+          { key: 'retire-now', label: 'Retire on my terms' },
+        ],
+        linkedFighterId: pf.id,
+        recipientFighterId: pf.id,
+      });
+    }
   }
 
   // New prospects entering the roster.
@@ -1755,8 +1829,7 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
       const contract = generateContract(prospect, save, rng, { isPlayerFighter: false });
       save.contracts[contract.id] = contract;
       prospect.contractId = contract.id;
-      const gyms = Object.values(save.gyms).filter((g) => g.fighterIds.length < g.capacity);
-      if (gyms.length > 0) moveFighterToGym(save, prospect.id, rng.weighted(gyms, (g) => g.reputation).id);
+      assignBestGymForFighter(save, prospect, rng);
       const pathways = ['signed off a regional title run', 'signed after a contender series win', 'signed as a short notice replacement', 'signed after a regional tournament win'];
       pushNews(save, {
         date: save.date,
@@ -1804,7 +1877,10 @@ function runWeeklyMaintenance(save: SaveGame, rng: Rng, headlines: string[]): vo
   scheduleEvents(save, rng, 200);
   // The regional circuit runs its own calendar, cards and call up review. Absent for every save
   // that did not start on it, so nothing here touches their random sequence.
-  if (save.regional) runRegionalWeek(save, rng, headlines);
+  if (save.regional) {
+    runRegionalWeek(save, rng, headlines);
+    runMonthlyDwcsEvent(save, rng, headlines);
+  }
   // Invite-only TUF / DWCS evaluations (only acts on eligible regional players).
   if (save.player.mode === 'fighter') maybeSendPathwayInvites(save, rng, headlines);
 
@@ -2226,9 +2302,10 @@ export function runUfcCutsPass(save: SaveGame, rng: Rng, headlines: string[]): n
     );
     if (!rng.chance(cutChance)) continue;
 
-    // Place higher-Ovr/recognizable veterans into PFL or L3 promotions; others drop to L1/L2 to rebuild.
+    // Place higher-Ovr/recognizable veterans into PFL, ONE, RIZIN, or L3 promotions; others drop to L1/L2 to rebuild.
     // Prefer organizations that already run the fighter's weight class.
-    const highTierPool = featured.filter((p) => p.id === PFL_PROMOTION_ID || p.level === 3);
+    const majorIds = new Set<string>([PFL_PROMOTION_ID, ONE_PROMOTION_ID, RIZIN_PROMOTION_ID]);
+    const highTierPool = featured.filter((p) => majorIds.has(p.id) || p.level === 3);
     const rebuildPool = featured.filter((p) => p.level <= 2);
     const basePool =
       ovr >= 71 || fame >= 58
@@ -2236,9 +2313,10 @@ export function runUfcCutsPass(save: SaveGame, rng: Rng, headlines: string[]): n
         : (rebuildPool.length > 0 ? rebuildPool : featured);
     const sameDivPool = basePool.filter((p) => save.regional?.circuits[p.id]?.divisions.includes(f.divisionId));
     const targetPool = sameDivPool.length > 0 ? sameDivPool : basePool;
+    const majorPool = targetPool.filter((p) => majorIds.has(p.id));
     const weightedDest =
-      ovr >= 73 && rng.chance(0.45)
-        ? targetPool.find((p) => p.id === PFL_PROMOTION_ID) ?? rng.pick(targetPool)
+      ovr >= 73 && majorPool.length > 0 && rng.chance(0.6)
+        ? rng.pick(majorPool)
         : rng.pick(targetPool);
     if (!weightedDest) continue;
 
@@ -3027,7 +3105,7 @@ export function simulateCardBout(
       championB: fb.isChampion,
     };
   }
-  const result = resolveBout(save, bout, rng, playerPlan);
+  const result = resolveBout(save, bout, rng, playerPlan, { override: 'full' });
   const event = save.events[bout.eventId];
   if (event) {
     const remaining = event.boutIds.some((id) => save.bouts[id]?.status === 'scheduled');
@@ -3089,7 +3167,7 @@ export function simulatePlayerBout(
       championB: fb.isChampion,
     };
   }
-  const result = resolveBout(save, bout, rng, playerPlan);
+  const result = resolveBout(save, bout, rng, playerPlan, { override: 'full' });
   const event = save.events[bout.eventId];
   if (event) {
     resolveEvent(save, event.id, rng, {}, [result]);
@@ -3099,6 +3177,239 @@ export function simulatePlayerBout(
   save.pendingDecision = null;
   persistRng(save, rng);
   return result;
+}
+
+/**
+ * Runs a real monthly Dana White's Contender Series card (6-8 bouts) using the full fight engine
+ * and evaluates every fighter with evaluateDanaWhiteDecision for performance-driven contracts.
+ */
+export function runMonthlyDwcsEvent(save: SaveGame, rng: Rng, headlines: string[]): FightCardEvent | null {
+  if (!save.regional) return null;
+  const pw = ensurePathwaysState(save);
+  const month = save.date.slice(0, 7);
+  if (pw.lastAiDwcsMonth === month) return null;
+  pw.lastAiDwcsMonth = month;
+
+  const targetBouts = rng.int(6, 8);
+  const eligibleByDiv = new Map<DivisionId, Fighter[]>();
+  const allEligible: Fighter[] = [];
+  const openOfferIds = openOfferFighterIds(save);
+
+  for (const [promotionId, circuit] of Object.entries(save.regional.circuits)) {
+    for (const divisionId of circuit.divisions) {
+      for (const f of circuitRoster(save, promotionId, divisionId)) {
+        if (isPlayerFighter(save, f.id) || hasLiveBooking(save, f) || openOfferIds.has(f.id)) continue;
+        if (!canCompete(f, save.date).ok) continue;
+        const age = ageOn(f.birthDate, save.date) ?? 26;
+        const ovr = ovrDisplayed(f.ratings);
+        const total = f.record.wins + f.record.losses;
+        if (age <= 32 && total >= 3 && f.record.wins >= 2 && ovr >= 56) {
+          allEligible.push(f);
+          const list = eligibleByDiv.get(divisionId) ?? [];
+          list.push(f);
+          eligibleByDiv.set(divisionId, list);
+        }
+      }
+    }
+  }
+
+  const usedIds = new Set<FighterId>();
+  const pairs: { a: Fighter; b: Fighter; divisionId: DivisionId }[] = [];
+
+  const shuffledDivs = rng.shuffle([...eligibleByDiv.keys()]);
+  for (const divId of shuffledDivs) {
+    if (pairs.length >= targetBouts) break;
+    const pool = rng
+      .shuffle((eligibleByDiv.get(divId) ?? []).filter((f) => !usedIds.has(f.id)))
+      .sort((x, y) => ovrDisplayed(y.ratings) + y.winStreak * 2 - (ovrDisplayed(x.ratings) + x.winStreak * 2));
+    for (let i = 0; i + 1 < pool.length && pairs.length < targetBouts; i += 2) {
+      const a = pool[i];
+      const b = pool[i + 1];
+      usedIds.add(a.id);
+      usedIds.add(b.id);
+      pairs.push({ a, b, divisionId: divId });
+    }
+  }
+
+  // Top up with fresh same-division regional prospects so every monthly DWCS card fields 6-8 real bouts.
+  const featuredPromos = FEATURED_PROMOTION_IDS
+    .map((id) => promotionConfig(id))
+    .filter((p): p is NonNullable<ReturnType<typeof promotionConfig>> => Boolean(p));
+  const fallbackPool = rng.shuffle(allEligible.filter((f) => !usedIds.has(f.id)));
+  let idx = 0;
+  while (pairs.length < targetBouts && featuredPromos.length > 0) {
+    const a = fallbackPool[idx++];
+    const promo = promotionConfig(a?.circuit) ?? rng.pick(featuredPromos);
+    const divId = a?.divisionId ?? rng.pick(DIVISIONS).id;
+    const fighterA = a ?? generateRegionalFighter(save, rng, promo, divId, { age: rng.int(21, 28), ovr: rng.int(60, 71) });
+    const fighterB = generateRegionalFighter(save, rng, rng.pick(featuredPromos), divId, {
+      age: rng.int(21, 28),
+      ovr: clamp(ovrDisplayed(fighterA.ratings) + rng.int(-4, 4), 56, 74),
+    });
+    usedIds.add(fighterA.id);
+    usedIds.add(fighterB.id);
+    pairs.push({ a: fighterA, b: fighterB, divisionId: divId });
+  }
+
+  if (pairs.length === 0) return null;
+
+  const eventId = `ev-dwcs-${month}-${++save.counters.event}`;
+  const mainCount = Math.ceil(pairs.length / 2);
+  const prelimCount = pairs.length - mainCount;
+  const event: FightCardEvent = {
+    id: eventId,
+    name: `Dana White's Contender Series - ${month}`,
+    date: save.date,
+    city: 'Las Vegas',
+    country: 'United States',
+    countryCode: 'US',
+    venue: 'APEX Studio',
+    tier: 'apex',
+    boutIds: [],
+    status: 'announced',
+    attendance: 320,
+    drawScore: 44,
+    fightOfTheNightBoutId: null,
+    performanceBonusFighterIds: [],
+    bonusAmount: 0,
+    plannedBouts: pairs.length,
+    plannedMain: mainCount,
+    plannedPrelim: prelimCount,
+    plannedEarly: 0,
+    announcedBoutIds: [],
+    weighInBoutIds: [],
+    contestedBoutIds: [],
+    canceledBoutIds: [],
+    promotionId: DWCS_PROMOTION_ID,
+  };
+  save.events[eventId] = event;
+
+  const signedNames: string[] = [];
+  const results: FightResult[] = [];
+  for (let i = 0; i < pairs.length; i++) {
+    const { a, b, divisionId } = pairs[i];
+    const boutId = `bout-${++save.counters.bout}`;
+    const isMain = i >= prelimCount;
+    const bout: Bout = {
+      id: boutId,
+      eventId,
+      date: save.date,
+      fighterAId: a.id,
+      fighterBId: b.id,
+      divisionId,
+      contractedWeightLb: contractedWeight(divisionId, false),
+      scheduledRounds: 3,
+      isTitleFight: false,
+      isInterimTitleFight: false,
+      titleIneligibleFighterIds: [],
+      isMainEvent: i === pairs.length - 1,
+      isCoMain: i === pairs.length - 2,
+      cardSegment: isMain ? 'main' : 'prelim',
+      boutOrder: i + 1,
+      isCatchweight: false,
+      status: 'scheduled',
+      resultId: null,
+      bookedOn: save.date,
+      replacementHistory: [],
+      cancelReason: null,
+      purseA: { show: 5000, win: 5000 },
+      purseB: { show: 5000, win: 5000 },
+      weighInA: null,
+      weighInB: null,
+      bookingReason: `DWCS monthly showcase (${month})`,
+      bookingKind: 'dwcs',
+      pathwayKind: 'dwcs',
+    };
+    save.bouts[boutId] = bout;
+    event.boutIds.push(boutId);
+    event.announcedBoutIds.push(boutId);
+    bookBout(save, bout);
+
+    const res = resolveBout(save, bout, rng, undefined, { override: 'full' });
+    event.contestedBoutIds.push(boutId);
+    results.push(res);
+
+    const minutes = Math.max(1, (res.endRound - 1) * 5 + (res.endTimeSeconds ?? 300) / 60);
+    const excitement = clamp(Math.round(res.fightQuality ?? 58), 10, 100);
+    const finished = isFinish(res.method);
+
+    for (const [fighter, opponent, stats] of [
+      [a, b, res.totalsA],
+      [b, a, res.totalsB],
+    ] as const) {
+      if (isPlayerFighter(save, fighter.id)) continue;
+      const won = res.winnerId === fighter.id;
+      const activityScore = clamp(
+        Math.round(
+          (stats.sigStrikesAttempted / minutes) * 4.5 +
+            (stats.sigStrikesLanded / minutes) * 4 +
+            stats.knockdowns * 14 +
+            stats.submissionAttempts * 10 +
+            stats.takedownsAttempted * 4
+        ),
+        15,
+        100
+      );
+      const decision = evaluateDanaWhiteDecision(
+        fighter,
+        opponent,
+        {
+          won,
+          finished,
+          endRound: res.endRound,
+          excitementScore: excitement,
+          activityScore,
+          method: METHOD_LABEL[res.method],
+        },
+        rng
+      );
+      const entry: DwcsAppearance = {
+        id: `dwcs-m-${pw.dwcsSeason}-${boutId}-${fighter.id}`,
+        season: pw.dwcsSeason,
+        date: save.date,
+        eventId,
+        boutId,
+        fighterId: fighter.id,
+        opponentId: opponent.id,
+        opponentName: opponent.name,
+        divisionId,
+        won,
+        finished,
+        method: METHOD_LABEL[res.method],
+        excitementScore: excitement,
+        contractEarned: decision.contractEarned,
+        status: decision.status,
+        note: decision.note,
+        danaQuote: decision.danaQuote,
+        decisionScore: decision.score,
+        decisionBreakdown: decision.breakdown,
+      };
+      pw.dwcsHistory.unshift(entry);
+      if (decision.contractEarned && fighter.circuit) {
+        graduateToMainRoster(save, fighter, 'npc', rng);
+        signedNames.push(fighter.name);
+      }
+    }
+  }
+
+  pw.dwcsHistory = pw.dwcsHistory.slice(0, 120);
+  pw.dwcsSeason = (pw.dwcsSeason ?? 1) + 1;
+  event.status = 'completed';
+
+  const summary =
+    signedNames.length > 0
+      ? `${signedNames.length} contract${signedNames.length === 1 ? '' : 's'} awarded: ${signedNames.join(', ')}.`
+      : 'No contracts were handed out this week.';
+  pushNews(save, {
+    date: save.date,
+    headline: `DWCS (${month}): ${pairs.length} bouts, ${signedNames.length} ${PROMOTION_ABBREVIATION} contract${signedNames.length === 1 ? '' : 's'} awarded`,
+    body: `Dana White's Contender Series featured ${pairs.length} showcase bouts. ${summary}`,
+    tags: ['regional', 'roster'],
+    fighterIds: results.flatMap((r) => [r.fighterAId, r.fighterBId]).slice(0, 8),
+    importance: signedNames.length > 0 ? 2 : 1,
+  });
+  headlines.push(`DWCS (${month}): ${pairs.length} bouts completed. ${summary}`);
+  return event;
 }
 
 export function upcomingEvents(save: SaveGame, limit = 12) {

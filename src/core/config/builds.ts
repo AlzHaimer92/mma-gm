@@ -273,6 +273,22 @@ export const BUILDS: Record<BuildType, BuildProfile> = {
     agingRate: 1.02,
     aiBias: { distance: 0.18, counter: 0.16, pressure: -0.1, pace: 0.06, clinch: -0.1, takedown: -0.06, angleExit: 0.18 },
   },
+  'nate-diaz-inspired': {
+    id: 'nate-diaz-inspired',
+    label: 'Nate Diaz Inspired Build',
+    description:
+      'Lean, long-limbed, naturally athletic, light and mobile frame built for relentless pace and output without oversized muscle. Favors cardio, movement, range boxing, and opportunistic grappling without automatic power or durability dominance.',
+    heightOffset: 1.0,
+    reachOverHeight: 3.1,
+    walkAroundOffset: -3,
+    cutDifficulty: 0.88,
+    leverage: 0.96,
+    fatigue: 0.89,
+    ratingBias: { cardio: 2, grappling: 1, striking: 0, durability: 0 },
+    takedownLeverage: 0.98,
+    agingRate: 0.97,
+    aiBias: { pace: 0.15, pressure: 0.1, combo: 0.14, distance: 0.05, submission: 0.08, clinch: 0.04 },
+  },
 };
 
 export const BUILD_LIST: BuildProfile[] = Object.values(BUILDS);

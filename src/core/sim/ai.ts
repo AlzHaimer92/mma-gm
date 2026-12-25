@@ -463,12 +463,17 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
       opts.push({ item: 'stop-kick-side-step-hook', weight: comboBudget * 0.08 * jb * (oppPressuring ? 1.55 : 0.8) * learnedMult('stop-kick-side-step-hook') });
     }
     if (isStockton || favStrikeSet.size > 0 || hasStocktonSlap) {
-      const sb = isStockton ? stocktonComboBias : 0.25;
+      const roundEsc = isStockton ? 1 + Math.min(4, st.round - 1) * 0.12 : 1;
+      const flurryReady = opp.stunSecondsRemaining > 0 || opp.stamina < 46 || opp.damage.body >= 28;
+      const sb = (isStockton ? stocktonComboBias : 0.25) * roundEsc;
       opts.push({ item: 'jab-cross-jab-cross', weight: comboBudget * 0.14 * sb * speedIqBonus * learnedMult('jab-cross-jab-cross') });
       opts.push({ item: 'double-jab-cross-hook', weight: comboBudget * 0.12 * sb * speedIqBonus * learnedMult('double-jab-cross-hook') });
       opts.push({ item: 'jab-body-cross-head-hook', weight: comboBudget * 0.13 * sb * (0.8 + side.plan.bodyAttack) * learnedMult('jab-body-cross-head-hook') });
       opts.push({ item: 'body-hook-head-hook-cross', weight: comboBudget * 0.11 * sb * (0.85 + side.plan.bodyAttack) * learnedMult('body-hook-head-hook-cross') });
       opts.push({ item: 'jab-cross-body-hook-head-hook', weight: comboBudget * 0.12 * sb * (0.85 + side.plan.bodyAttack) * learnedMult('jab-cross-body-hook-head-hook') });
+      opts.push({ item: 'jab-cross-body-hook-cross-hook', weight: comboBudget * 0.11 * sb * (flurryReady ? 1.55 : 0.95) * learnedMult('jab-cross-body-hook-cross-hook') });
+      opts.push({ item: 'double-jab-cross-lead-hook-body-head', weight: comboBudget * 0.09 * sb * (flurryReady ? 1.7 : 0.9) * learnedMult('double-jab-cross-lead-hook-body-head') });
+      opts.push({ item: 'stockton-seven-punch-flurry', weight: comboBudget * 0.07 * sb * (flurryReady ? 2.1 : 0.72) * learnedMult('stockton-seven-punch-flurry') });
       // Situational Stockton Slap: flavorful and real, strongly penalized if just thrown so it is never spammed.
       const slapWeight = (hasStocktonSlap ? 0.13 : 0.07) * (isStockton ? 1.5 : 0.7) * (side.lastStrikeThrown === 'stockton-slap' ? 0.14 : 1);
       opts.push({ item: 'stockton-slap', weight: slapWeight });
@@ -510,12 +515,17 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
       opts.push({ item: 'side-step-counter-hook-cross', weight: pocketComboBudget * 0.14 * jb * learnedMult('side-step-counter-hook-cross') });
     }
     if (isStockton || favStrikeSet.size > 0 || hasStocktonSlap) {
-      const sb = isStockton ? stocktonComboBias : 0.25;
+      const roundEsc = isStockton ? 1 + Math.min(4, st.round - 1) * 0.12 : 1;
+      const flurryReady = opp.stunSecondsRemaining > 0 || opp.stamina < 46 || opp.damage.body >= 28;
+      const sb = (isStockton ? stocktonComboBias : 0.25) * roundEsc;
       opts.push({ item: 'jab-cross-jab-cross', weight: pocketComboBudget * 0.16 * sb * learnedMult('jab-cross-jab-cross') });
       opts.push({ item: 'double-jab-cross-hook', weight: pocketComboBudget * 0.13 * sb * learnedMult('double-jab-cross-hook') });
       opts.push({ item: 'jab-body-cross-head-hook', weight: pocketComboBudget * 0.15 * sb * learnedMult('jab-body-cross-head-hook') });
       opts.push({ item: 'body-hook-head-hook-cross', weight: pocketComboBudget * 0.15 * sb * learnedMult('body-hook-head-hook-cross') });
       opts.push({ item: 'jab-cross-body-hook-head-hook', weight: pocketComboBudget * 0.14 * sb * learnedMult('jab-cross-body-hook-head-hook') });
+      opts.push({ item: 'jab-cross-body-hook-cross-hook', weight: pocketComboBudget * 0.13 * sb * (flurryReady ? 1.6 : 0.95) * learnedMult('jab-cross-body-hook-cross-hook') });
+      opts.push({ item: 'double-jab-cross-lead-hook-body-head', weight: pocketComboBudget * 0.11 * sb * (flurryReady ? 1.75 : 0.9) * learnedMult('double-jab-cross-lead-hook-body-head') });
+      opts.push({ item: 'stockton-seven-punch-flurry', weight: pocketComboBudget * 0.08 * sb * (flurryReady ? 2.15 : 0.72) * learnedMult('stockton-seven-punch-flurry') });
       const slapWeight = (hasStocktonSlap ? 0.15 : 0.08) * (isStockton ? 1.4 : 0.65) * (side.lastStrikeThrown === 'stockton-slap' ? 0.14 : 1);
       opts.push({ item: 'stockton-slap', weight: slapWeight });
     }
@@ -557,6 +567,9 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     name === 'jab-body-cross-head-hook' ||
     name === 'body-hook-head-hook-cross' ||
     name === 'jab-cross-body-hook-head-hook' ||
+    name === 'jab-cross-body-hook-cross-hook' ||
+    name === 'double-jab-cross-lead-hook-body-head' ||
+    name === 'stockton-seven-punch-flurry' ||
     name === 'body-hook-head-kick' ||
     name === 'straight-lead-cross-side-kick' ||
     name === 'leading-side-kick-cross'
@@ -617,7 +630,10 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
             name === 'double-jab-cross-hook' ||
             name === 'jab-body-cross-head-hook' ||
             name === 'body-hook-head-hook-cross' ||
-            name === 'jab-cross-body-hook-head-hook'
+            name === 'jab-cross-body-hook-head-hook' ||
+            name === 'jab-cross-body-hook-cross-hook' ||
+            name === 'double-jab-cross-lead-hook-body-head' ||
+            name === 'stockton-seven-punch-flurry'
           ? clamp(commit * 0.78, 0.15, 0.88)
           : clamp(commit, 0.08, 1);
 
@@ -811,14 +827,13 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
   const td = pickWeighted(rng, takedownOptions(st, side));
 
   const clinchBuildBonus = side.fighter.build === 'clinch-fighter' ? 1.28 : 1;
-  const stocktonDirtyBoxBonus =
+  const isStocktonClinch =
     side.fighter.fightingBackground === 'stockton-pressure' ||
-    side.movementStyle === 'stockton-pressure-movement'
-      ? 1.25
-      : 1;
+    side.movementStyle === 'stockton-pressure-movement';
+  const stocktonDirtyBoxBonus = isStocktonClinch ? 1.55 : 1;
   const opts: Weighted<Decision>[] = [
     {
-      item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(0.45) ? 'body' : 'head', power: 0.5 },
+      item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(isStocktonClinch ? 0.56 : 0.45) ? 'body' : 'head', power: isStocktonClinch ? 0.58 : 0.5 },
       weight: 1.0 * side.paceTarget * clinchBuildBonus * stocktonDirtyBoxBonus,
     },
     {
@@ -849,16 +864,21 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
     },
     {
       item: { action: { kind: 'movement', name: 'reset' }, power: 0, rangeIntent: 1 },
-      weight: (controlling ? 0.2 : 0.8) * (side.wantsDistance ? 1.8 : 0.7),
+      weight: (controlling ? 0.2 : 0.8) * (side.wantsDistance ? 1.8 : 0.7) * (isStocktonClinch && controlling ? 0.6 : 1),
     },
     {
       item: { action: { kind: 'grapple', name: 'hold-position' }, power: 0.2 },
-      weight: controlling && side.protectingLead ? 1.1 : 0.3,
+      weight: (controlling && side.protectingLead ? 1.1 : 0.3) * (isStocktonClinch ? 0.55 : 1),
     },
   ];
 
+  if (isStocktonClinch && controlling) {
+    // Stockton clinch pressure mixes short dirty boxing, body punches, and opportunistic back-takes.
+    opts.push({ item: { action: { kind: 'strike', name: 'uppercut' }, target: 'head', power: 0.62 }, weight: 0.48 * side.paceTarget });
+    opts.push({ item: { action: { kind: 'grapple', name: 'take-back' }, power: 0.7 }, weight: 0.24 * (side.base.submissions / 100) });
+  }
   if (fence && controlling) {
-    opts.push({ item: { action: { kind: 'wrestle', name: 'fence-takedown' }, power: 0.8 }, weight: 1.0 * side.plan.takedown });
+    opts.push({ item: { action: { kind: 'wrestle', name: 'fence-takedown' }, power: 0.8 }, weight: 1.0 * side.plan.takedown * (isStocktonClinch ? 1.15 : 1) });
   }
   if (side.stamina < 32) {
     for (const o of opts) {
@@ -980,7 +1000,11 @@ export function submissionsAvailable(st: FightState, side: SideState): Submissio
     case 'side-control':
       return controlling ? TOP_SUBMISSIONS : ['von-flue-choke', 'buggy-choke'];
     case 'half-guard':
-      return controlling ? ['kimura', 'darce-choke', 'arm-triangle'] : ['kimura', 'guillotine'];
+      return controlling
+        ? ['kimura', 'darce-choke', 'arm-triangle']
+        : side.base.submissions >= 68
+          ? ['kimura', 'guillotine', 'triangle-choke']
+          : ['kimura', 'guillotine'];
     case 'guard':
       return controlling ? ['darce-choke', 'kimura'] : GUARD_SUBMISSIONS;
     case 'open-guard':
@@ -1024,9 +1048,12 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
   const antiStallMult = pos.inactivitySeconds > 12 ? 0.38 : 1;
   const isGrapplerBuild = side.fighter.build === 'grappler';
   const isWrestlerBuild = side.fighter.build === 'wrestler';
-  const groundSubBuildMult = isGrapplerBuild ? 1.22 : 1;
+  const isStocktonHunter =
+    side.fighter.fightingBackground === 'stockton-pressure' ||
+    side.movementStyle === 'stockton-pressure-movement';
+  const groundSubBuildMult = (isGrapplerBuild ? 1.22 : 1) * (isStocktonHunter ? 1.38 : 1);
   const groundTransBuildMult = isGrapplerBuild ? 1.18 : 1;
-  const groundHoldBuildMult = isWrestlerBuild ? 1.18 : isGrapplerBuild ? 0.85 : 1;
+  const groundHoldBuildMult = (isWrestlerBuild ? 1.18 : isGrapplerBuild ? 0.85 : 1) * (isStocktonHunter ? 0.55 : 1);
 
   if (controlling) {
     const dominant = value >= 0.66;

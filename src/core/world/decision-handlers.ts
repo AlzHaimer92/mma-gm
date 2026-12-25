@@ -13,6 +13,7 @@ import { applyForcedMoveChoice } from './weightclass';
 import { messageRecipientId } from './inbox';
 import { applyConversationReply, isConversationChoice } from './inbox-conversations';
 import { applyPathwayInviteChoice } from './pathways';
+import { retireFighter } from './career';
 
 /**
  * Consequence handlers, one per inbox category.
@@ -82,6 +83,16 @@ registerDecisionHandler('career', (save, message, choiceKey, rng) => {
     const recId = messageRecipientId(save, message);
     if (!recId) return 'Noted.';
     return applyPathwayInviteChoice(save, recId, choiceKey) ?? 'Noted.';
+  }
+  if (choiceKey === 'retire-now') {
+    const me = playerFor(save, message);
+    if (!me || me.retired) return 'Already retired.';
+    retireFighter(save, me, 'Retired on their own terms.');
+    return `${me.name} has retired from professional MMA.`;
+  }
+  if (choiceKey === 'retire-keep-fighting') {
+    const me = playerFor(save, message);
+    return me ? `${me.name} elected to keep fighting.` : 'Noted.';
   }
   const me = playerFor(save, message);
   const move = me ? applyForcedMoveChoice(save, me, choiceKey, rng) : null;

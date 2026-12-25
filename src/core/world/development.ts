@@ -92,17 +92,21 @@ function declineMultiplier(
   profile: Fighter['development'],
   build: string,
   totalFights = 0,
-  longevity = 80
+  longevity = 80,
+  injuryCount = 0,
+  koLosses = 0
 ): number {
   const curve = AGE_CURVES[key];
   const peak = curve.peak + (profile.peakAge - 29.5);
   if (age <= peak) return 0;
   const yearsPast = age - peak;
   const buildAging = BUILDS[build as keyof typeof BUILDS]?.agingRate ?? 1;
-  // Individualized fight wear and longevity affect how steeply physical attributes decline.
-  const mileageFactor = 1 + clamp((totalFights - 15) * 0.012, 0, 0.32);
-  const wearFactor = 1 + clamp((75 - longevity) / 140, -0.1, 0.38);
-  return yearsPast * curve.decline * profile.declineRate * buildAging * mileageFactor * wearFactor;
+  // Individualized fight wear, injuries, KO history, and longevity shape each fighter's decline curve.
+  const mileageFactor = 1 + clamp((totalFights - 14) * 0.014, 0, 0.38);
+  const wearFactor = 1 + clamp((76 - longevity) / 125, -0.1, 0.45);
+  const injuryFactor = 1 + clamp(injuryCount * 0.045 + koLosses * 0.06, 0, 0.42);
+  const lateAccelerator = age >= 37 ? 1 + (age - 36) * 0.14 : 1;
+  return yearsPast * curve.decline * profile.declineRate * buildAging * mileageFactor * wearFactor * injuryFactor * lateAccelerator;
 }
 
 /**
@@ -167,7 +171,16 @@ export function developWeek(
         input.difficultyScale;
     }
 
-    const decline = declineMultiplier(key, age, profile, fighter.build, totalFights, input.longevity);
+    const decline = declineMultiplier(
+      key,
+      age,
+      profile,
+      fighter.build,
+      totalFights,
+      input.longevity,
+      fighter.injuries?.length ?? 0,
+      fighter.methods?.koLosses ?? 0
+    );
     if (decline > 0) {
       const curve = AGE_CURVES[key];
       // Technique holds up. Athletic qualities do not. Training slows decline, never
@@ -335,21 +348,50 @@ export function potConfidenceFor(fighter: Fighter, date: IsoDate): Fighter['potC
 }
 
 /**
- * Retirement model. Considers age, Longevity, recent results, ranking and finances. There
- * is no forced retirement age; a fighter with the health and the results can continue.
+ * Retirement model. Considers age, Longevity, mileage, injury history, KO wear, recent results,
+ * ranking and morale. There is no forced retirement age: an elite, healthy veteran can continue
+ * past 40, but most athletes retire in their mid-to-late thirties.
  */
 export function retirementChance(fighter: Fighter, date: IsoDate): number {
   const age = ageOn(fighter.birthDate, date) ?? fighter.ageAtSnapshot ?? 28;
   if (age < 27) return 0;
+  const totalFights = fighter.record.wins + fighter.record.losses + fighter.record.draws;
+  const majorInjuries = (fighter.injuries ?? []).filter((i) => i.severity >= 3).length;
+  const koLosses = fighter.methods?.koLosses ?? 0;
   let p = 0;
-  p += Math.pow(clamp((age - 30) / 12, 0, 1), 2) * 0.22;
-  p += clamp((45 - fighter.longevity) / 45, 0, 1) * 0.2;
-  p += clamp(fighter.lossStreak - 1, 0, 4) * 0.045;
-  if (fighter.isChampion) p *= 0.25;
-  if (fighter.ranking !== null && fighter.ranking <= 5) p *= 0.45;
-  if (fighter.ranking === null) p *= 1.5;
-  if (fighter.morale < 30) p *= 1.35;
-  return clamp(p, 0, 0.6);
+  if (age >= 31) p += Math.pow(clamp((age - 30) / 10, 0, 1.35), 2.1) * 0.36;
+  if (age >= 38) p += (age - 37) * 0.14;
+  if (age >= 40) p += (age - 39) * 0.18;
+  p += clamp((55 - fighter.longevity) / 50, 0, 1) * 0.28;
+  p += clamp((totalFights - 24) * 0.008, 0, 0.14);
+  p += clamp(majorInjuries * 0.035 + koLosses * 0.03, 0, 0.18);
+  p += clamp(fighter.lossStreak - 1, 0, 4) * 0.075;
+  if (fighter.isChampion) p *= 0.28;
+  else if (fighter.ranking !== null && fighter.ranking <= 5) p *= 0.52;
+  else if (fighter.ranking === null) p *= 1.35;
+  if (fighter.morale < 30) p *= 1.3;
+  return clamp(p, 0, 0.88);
+}
+
+/**
+ * Evaluates whether the game should present an optional retirement suggestion to a player fighter
+ * after prolonged losses, severe mileage, or declining health. Never forces retirement.
+ */
+export function shouldSuggestPlayerRetirement(fighter: Fighter, date: IsoDate): string | null {
+  if (fighter.retired) return null;
+  const age = ageOn(fighter.birthDate, date) ?? fighter.ageAtSnapshot ?? 28;
+  const majorInjuries = (fighter.injuries ?? []).filter((i) => i.severity >= 4).length;
+  const koLosses = fighter.methods?.koLosses ?? 0;
+  if (fighter.lossStreak >= 4 && (age >= 34 || fighter.longevity < 52)) {
+    return `You have dropped ${fighter.lossStreak} straight fights at age ${age}. Your corner suggests weighing whether to keep pushing or hang up the gloves.`;
+  }
+  if (fighter.longevity < 32 && fighter.lossStreak >= 2) {
+    return `Accumulated damage has taken a serious toll (Longevity ${Math.round(fighter.longevity)}). Your medical team recommends considering retirement.`;
+  }
+  if (age >= 39 && (fighter.lossStreak >= 2 || majorInjuries >= 3 || koLosses >= 5)) {
+    return `At age ${age}, mileage and tough nights are starting to stack up. You may continue fighting, or retire on your own terms.`;
+  }
+  return null;
 }
 
 /** Snapshot of the six ratings for the fighter's rating history. */

@@ -745,7 +745,7 @@ function FightPageInner() {
 
           {tab === 'play-by-play' && (
             <Panel>
-              {events.length === 0 ? (
+              {events.length === 0 || !events.some((e) => Boolean(e.text)) ? (
                 <p className="dim small">
                   The detailed play by play for this fight has been archived to keep the save small. The result, recap,
                   totals and scorecards are all preserved.

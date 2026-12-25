@@ -261,6 +261,7 @@ export interface PathwaysState {
   activeDwcs?: ActiveDwcsBooking | null;
   lastDwcsInviteOn?: IsoDate | null;
   dwcsCooldownUntil?: IsoDate | null;
+  lastAiDwcsMonth?: string | null;
 
   tufSeason: number;
   activeTuf: TufSeasonState | null;
@@ -279,6 +280,7 @@ export function ensurePathwaysState(save: SaveGame): PathwaysState {
       activeDwcs: null,
       lastDwcsInviteOn: null,
       dwcsCooldownUntil: null,
+      lastAiDwcsMonth: null,
       tufSeason: 1,
       activeTuf: null,
       tufHistory: [],
@@ -292,6 +294,7 @@ export function ensurePathwaysState(save: SaveGame): PathwaysState {
   if (pw.activeDwcs === undefined) pw.activeDwcs = null;
   if (pw.lastDwcsInviteOn === undefined) pw.lastDwcsInviteOn = null;
   if (pw.dwcsCooldownUntil === undefined) pw.dwcsCooldownUntil = null;
+  if (pw.lastAiDwcsMonth === undefined) pw.lastAiDwcsMonth = null;
   if (pw.pendingTufInvite === undefined) pw.pendingTufInvite = null;
   if (pw.lastTufInviteOn === undefined) pw.lastTufInviteOn = null;
   if (pw.tufCooldownUntil === undefined) pw.tufCooldownUntil = null;
@@ -369,28 +372,28 @@ export function evaluateDwcsEligibility(save: SaveGame, fighter: Fighter): {
       fame * 0.1 +
       (resume.orgPrestige - 45) * 0.22
   );
-  const minWins = resume.exceptionalProspect ? 5 : resume.orgLevel === 1 && !resume.isChampion ? 8 : 7;
+  const minWins = resume.exceptionalProspect ? 4 : resume.orgLevel === 1 && !resume.isChampion ? 6 : 5;
   const eligible =
     wins >= minWins &&
-    fighter.winStreak >= 3 &&
+    fighter.winStreak >= 2 &&
     fighter.lossStreak === 0 &&
-    resume.winRatio >= 0.68 &&
-    ovr >= 58 &&
-    (resume.loggedWins < 4 || resume.qualityWins >= 2) &&
-    score >= 62;
+    resume.winRatio >= 0.64 &&
+    ovr >= 56 &&
+    (resume.loggedWins < 4 || resume.qualityWins >= 1) &&
+    score >= 56;
   const reason = eligible
     ? `Proven regional run (${wins}-${losses}, ${resume.qualityWins} quality wins, ${Math.round(finishRate * 100)}% finishes, score ${score}).`
     : wins < minWins
       ? `Need at least ${minWins} pro wins${resume.orgLevel === 1 && !resume.isChampion ? ' (or the local title)' : ''} for DWCS consideration.`
-      : fighter.winStreak < 3 || fighter.lossStreak > 0
-        ? 'Need an active win streak of at least 3 fights to draw DWCS scouts.'
-        : resume.winRatio < 0.68
-          ? 'DWCS scouts look for a stronger win percentage (68%+).'
-          : ovr < 58
-            ? `Current ability (Ovr ${ovr}) needs to reach 58+ before the Contender Series.`
-            : resume.loggedWins >= 4 && resume.qualityWins < 2
+      : fighter.winStreak < 2 || fighter.lossStreak > 0
+        ? 'Need an active win streak of at least 2 fights to draw DWCS scouts.'
+        : resume.winRatio < 0.64
+          ? 'DWCS scouts look for a stronger win percentage (64%+).'
+          : ovr < 56
+            ? `Current ability (Ovr ${ovr}) needs to reach 56+ before the Contender Series.`
+            : resume.loggedWins >= 4 && resume.qualityWins < 1
               ? 'Beat stronger, credible opponents before earning a DWCS look.'
-              : `Showcase readiness (${score}/62) needs tougher wins, finishes, or a higher-tier promotion.`;
+              : `Showcase readiness (${score}/56) needs tougher wins, finishes, or a higher-tier promotion.`;
   return { eligible, score, reason };
 }
 
@@ -437,26 +440,26 @@ export function evaluateTufEligibility(save: SaveGame, fighter: Fighter): {
       fame * 0.12 +
       (resume.orgPrestige - 45) * 0.18
   );
-  const minWins = resume.exceptionalProspect ? 4 : 5;
+  const minWins = resume.exceptionalProspect ? 3 : 4;
   const eligible =
     wins >= minWins &&
     fighter.winStreak >= 2 &&
     fighter.lossStreak === 0 &&
-    resume.winRatio >= 0.62 &&
-    losses <= 4 &&
-    ovr >= 57 &&
-    score >= 56;
+    resume.winRatio >= 0.58 &&
+    losses <= 5 &&
+    ovr >= 55 &&
+    score >= 50;
   const reason = eligible
     ? `Casting profile ready (${wins}-${losses}, ${resume.qualityWins} quality wins, ${Math.round(finishRate * 100)}% finishes, score ${score}).`
     : wins < minWins
       ? `Need at least ${minWins} pro wins to attract TUF casting producers.`
       : fighter.winStreak < 2 || fighter.lossStreak > 0
         ? 'Need an active 2+ fight win streak for a casting call.'
-        : resume.winRatio < 0.62 || losses > 4
+        : resume.winRatio < 0.58 || losses > 5
           ? 'Need a stronger, cleaner record for The Ultimate Fighter house.'
-          : ovr < 57
+          : ovr < 55
             ? `Current level (Ovr ${ovr}) is still too green for The Ultimate Fighter house.`
-            : `Casting score (${score}/56) needs more convincing regional wins.`;
+            : `Casting score (${score}/50) needs more convincing regional wins.`;
   return { eligible, score, reason };
 }
 

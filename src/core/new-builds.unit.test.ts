@@ -94,8 +94,9 @@ function makeFight(buildA: BuildType, buildB: BuildType, seed: number) {
 }
 
 describe('Six new fighter body builds', () => {
-  it('defines all 15 builds with existing 9 intact, no duplicate Flexible build, and gentle rating biases', () => {
-    expect(BUILD_LIST).toHaveLength(15);
+  it('defines all 16 builds with existing 9 intact, nate-diaz-inspired added, no duplicate Flexible build, and gentle rating biases', () => {
+    expect(BUILD_LIST).toHaveLength(16);
+    expect(BUILDS['nate-diaz-inspired']).toBeDefined();
     for (const id of EXISTING_BUILDS) {
       expect(BUILDS[id]).toBeDefined();
     }

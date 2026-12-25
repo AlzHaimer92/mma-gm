@@ -723,6 +723,44 @@ export interface NpcGymSwitchRecord {
  * circulates realistically across gyms based on career stage, results, coaching need, capacity,
  * relationships, and relocation without piling every elite fighter into a single room.
  */
+/**
+ * Selects and assigns the best fitting home gym for an AI fighter based on martial art background,
+ * weakest area/development need, home country, gym reputation vs promotion tier, and capacity.
+ */
+export function assignBestGymForFighter(save: SaveGame, fighter: Fighter, rng: Rng): Gym | null {
+  const gyms = Object.values(save.gyms).filter((g) => !g.isPlayerControlled);
+  if (gyms.length === 0) return null;
+  const openGyms = gyms.filter((g) => g.fighterIds.length < g.capacity);
+  const pool = openGyms.length > 0 ? openGyms : gyms;
+  const weakest = [...RATING_KEYS].sort((a, b) => fighter.ratings[a] - fighter.ratings[b])[0];
+  const strongest = [...RATING_KEYS].sort((a, b) => fighter.ratings[b] - fighter.ratings[a])[0];
+  const homeCountry = fighter.residenceCountry ?? fighter.country;
+  const isRegional = Boolean(fighter.circuit);
+  const bg = fighter.fightingBackground ?? null;
+
+  const scored = pool.map((g) => {
+    let score = g.reputation * 0.35 + g.facilities * 0.22 + (100 - (g.fighterIds.length / Math.max(1, g.capacity)) * 100) * 0.22;
+    if (g.specializations.includes(weakest)) score += 16;
+    if (g.specializations.includes(strongest)) score += 10;
+    if (g.country === homeCountry) score += 20;
+    if (bg === 'stockton-pressure' && (g.name.toLowerCase().includes('nick diaz') || (g.note ?? '').toLowerCase().includes('stockton'))) {
+      score += 24;
+    }
+    if (bg === 'jkd' && (g.name.toLowerCase().includes('dragon') || (g.note ?? '').toLowerCase().includes('jkd'))) {
+      score += 24;
+    }
+    if (isRegional && g.reputation > 78) score -= 24;
+    if (!isRegional && g.reputation < 52) score -= 18;
+    score -= g.fighterIds.length * 1.2;
+    return { g, score: Math.max(1, score) };
+  });
+
+  const chosen = rng.weighted(scored, (x) => x.score).g;
+  moveFighterToGym(save, fighter.id, chosen.id);
+  fighter.gymJoinedOn = save.date;
+  return chosen;
+}
+
 export function runNpcGymSwitches(save: SaveGame, rng: Rng, maxMoves = 4): NpcGymSwitchRecord[] {
   const moves: NpcGymSwitchRecord[] = [];
   const gyms = Object.values(save.gyms).filter((g) => !g.isPlayerControlled);

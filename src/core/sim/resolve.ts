@@ -333,7 +333,10 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     name === 'double-jab-cross-hook' ||
     name === 'jab-body-cross-head-hook' ||
     name === 'body-hook-head-hook-cross' ||
-    name === 'jab-cross-body-hook-head-hook';
+    name === 'jab-cross-body-hook-head-hook' ||
+    name === 'jab-cross-body-hook-cross-hook' ||
+    name === 'double-jab-cross-lead-hook-body-head' ||
+    name === 'stockton-seven-punch-flurry';
   if (isLeadingSideKick) tags.push('leading-side-kick');
   if (isJeetTek) tags.push('jeet-tek', 'stop-kick');
   if (isStocktonSlap) tags.push('stockton-slap');
@@ -391,6 +394,14 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
       damage.body *= 1.18;
     }
     addDamage(defender.damage, damage);
+    if (scored && target === 'body') {
+      // Accumulated body work drains defender stamina directly and compounds mobility loss over long rounds.
+      const bodyDrain = (result === 'clean-land' ? 2.2 : 1.0) * (isStocktonCombo ? 1.2 : 1.0) * (0.75 + power * 0.45);
+      spendStamina(defender, bodyDrain);
+      if (defender.damage.body >= 22) {
+        defender.damage.balance += result === 'clean-land' ? 2.0 : 0.8;
+      }
+    }
     if (damage.cut > 0) tags.push('cut');
   }
 
@@ -1338,7 +1349,7 @@ export const SUBMISSION_REQUIREMENTS: Record<SubmissionName, SubmissionRequireme
   'rear-naked-choke': { zones: ['ground'], ground: ['back', 'turtle'], role: 'controller', minSkill: 42, minControlSeconds: 3, counterPosition: 'guard' },
   guillotine: { zones: ['clinch', 'ground'], ground: ['guard', 'open-guard', 'butterfly-guard', 'half-guard', 'front-headlock', 'scramble'], role: 'either', minSkill: 44, minControlSeconds: 0, counterPosition: 'side-control' },
   'arm-triangle': { zones: ['ground'], ground: ['mount', 'half-guard', 'side-control'], role: 'controller', minSkill: 52, minControlSeconds: 4, counterPosition: 'half-guard' },
-  'triangle-choke': { zones: ['ground'], ground: ['guard', 'open-guard', 'butterfly-guard', 'mount'], role: 'either', minSkill: 50, minControlSeconds: 2, counterPosition: 'side-control' },
+  'triangle-choke': { zones: ['ground'], ground: ['guard', 'open-guard', 'butterfly-guard', 'half-guard', 'mount'], role: 'either', minSkill: 50, minControlSeconds: 2, counterPosition: 'side-control' },
   armbar: { zones: ['ground'], ground: ['guard', 'open-guard', 'mount', 'side-control', 'back'], role: 'either', minSkill: 46, minControlSeconds: 2, counterPosition: 'guard' },
   's-mount-armbar': { zones: ['ground'], ground: ['mount'], role: 'controller', minSkill: 56, minControlSeconds: 4, counterPosition: 'guard' },
   'reverse-armbar': { zones: ['ground'], ground: ['guard', 'open-guard', 'side-control'], role: 'either', minSkill: 60, minControlSeconds: 2, counterPosition: 'half-guard' },
@@ -1436,15 +1447,30 @@ export function resolveSubmission(ctx: ResolveCtx, attacker: SideState, dec: Dec
   const zoneOk = pos.zone !== 'standing' && req.zones.includes(pos.zone);
   const posOk = pos.zone !== 'ground' || req.ground.includes(pos.ground);
   const isController = pos.controller === attacker.idx;
+  // Triangle choke requires bottom position from guard/open/butterfly/half-guard, or top position from mount.
+  const triangleIllegal =
+    name === 'triangle-choke' &&
+    pos.zone === 'ground' &&
+    ((pos.ground === 'mount' && !isController) ||
+      ((pos.ground === 'guard' || pos.ground === 'open-guard' || pos.ground === 'butterfly-guard' || pos.ground === 'half-guard') && isController) ||
+      (pos.ground !== 'mount' && pos.ground !== 'guard' && pos.ground !== 'open-guard' && pos.ground !== 'butterfly-guard' && pos.ground !== 'half-guard'));
+  if (triangleIllegal) {
+    return { timeUsed: 0, finish: NO_FINISH };
+  }
   const roleOk =
     pos.zone !== 'ground' ||
     req.role === 'either' ||
     (req.role === 'controller' ? isController : !isController);
+  const halfGuardTrianglePenalty =
+    name === 'triangle-choke' && pos.zone === 'ground' && pos.ground === 'half-guard'
+      ? Math.max(4, (74 - attacker.base.submissions) * 0.45)
+      : 0;
   const skillDeficit = Math.max(0, req.minSkill - attacker.base.submissions);
   const controlDeficit = pos.zone === 'ground' ? Math.max(0, req.minControlSeconds - pos.heldSeconds) : 0;
   const reqPenalty =
     (zoneOk && posOk ? 0 : 8) +
     (roleOk ? 0 : 6) +
+    halfGuardTrianglePenalty +
     skillDeficit * 0.14 +
     controlDeficit * 0.45;
 

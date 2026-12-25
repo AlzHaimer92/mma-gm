@@ -96,6 +96,9 @@ export const STRIKE_PROFILE: Record<StrikeAction, StrikeProfile> = {
   'jab-body-cross-head-hook': { difficulty: 3.0, damage: 1.02, knockdown: 0.96, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.24, strikeCount: 3, cut: 0.72, label: 'jab, body cross, head hook' },
   'body-hook-head-hook-cross': { difficulty: 3.4, damage: 1.08, knockdown: 1.06, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.32, strikeCount: 3, cut: 0.82, label: 'body hook, head hook, cross' },
   'jab-cross-body-hook-head-hook': { difficulty: 3.8, damage: 1.12, knockdown: 1.08, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.3, strikeCount: 4, cut: 0.84, label: 'jab, cross, body hook, head hook' },
+  'jab-cross-body-hook-cross-hook': { difficulty: 4.1, damage: 1.14, knockdown: 1.08, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.32, strikeCount: 5, cut: 0.86, label: 'jab, cross, body hook, cross, lead hook' },
+  'double-jab-cross-lead-hook-body-head': { difficulty: 4.5, damage: 1.16, knockdown: 1.1, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.36, strikeCount: 6, cut: 0.88, label: 'double jab, cross, lead hook, body hook, head hook' },
+  'stockton-seven-punch-flurry': { difficulty: 4.9, damage: 1.2, knockdown: 1.12, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.4, strikeCount: 7, cut: 0.9, label: 'jab, cross, jab, cross, lead hook, body hook, cross' },
 };
 
 export const KICK_ACTIONS: StrikeAction[] = [
@@ -155,6 +158,9 @@ export const COMBINATION_ACTIONS: StrikeAction[] = [
   'jab-body-cross-head-hook',
   'body-hook-head-hook-cross',
   'jab-cross-body-hook-head-hook',
+  'jab-cross-body-hook-cross-hook',
+  'double-jab-cross-lead-hook-body-head',
+  'stockton-seven-punch-flurry',
 ];
 
 export function isCombination(a: StrikeAction): boolean {
