@@ -42,6 +42,8 @@ export interface PositionState {
   inactivitySeconds: number;
   /** Seconds spent in the current position, used for control time accounting. */
   heldSeconds: number;
+  /** True when the action is backed close to or directly against the cage fence. */
+  nearFence?: boolean;
 }
 
 /** Dominance value of a ground position for the controller, 0 to 1. */
@@ -167,6 +169,22 @@ export interface SideState {
   cornerCue?: string | null;
   /** Hard recursion guard ensuring chained follow-ups never loop infinitely (max 1). */
   chainDepth?: number;
+  /** Transient in-fight frustration level (0 to 100); never alters saved personality. */
+  frustration?: number;
+  /** Count of recent clean hard shots for distinguishing single shots from barrages. */
+  recentHardShots?: number;
+  /** Temporary shake from setbacks (takedown, heavy shot, control); decays/resets between rounds. */
+  composureShake?: number;
+  /** Tracks blocked head strikes so pressure fighters adapt downstairs to the body. */
+  headGuardHits?: number;
+  /** Rounds lost so far in this bout (used for setback composure checks). */
+  roundsLost?: number;
+  /** Count of rounds where composure steadied after a setback. */
+  setbackResets?: number;
+  /** Continuous seconds spent pinned or backed near the fence. */
+  cagePinnedSeconds?: number;
+  /** Avoids spamming the same long-combo surge marker back to back. */
+  lastSurgeRound?: number;
 }
 
 export interface FightSetupSide {
@@ -278,6 +296,13 @@ export function isGroundControlPosition(pos: PositionState): boolean {
   return pos.zone === 'ground' && pos.ground !== 'scramble';
 }
 
+export function isStocktonSide(side: SideState): boolean {
+  return (
+    side.fighter.fightingBackground === 'stockton-pressure' ||
+    side.movementStyle === 'stockton-pressure-movement'
+  );
+}
+
 export function startingPosition(): PositionState {
   return {
     zone: 'standing',
@@ -288,6 +313,7 @@ export function startingPosition(): PositionState {
     downedIdx: null,
     inactivitySeconds: 0,
     heldSeconds: 0,
+    nearFence: false,
   };
 }
 
@@ -299,4 +325,5 @@ export function resetToStanding(pos: PositionState, range: StandingRange = 'long
   pos.downedIdx = null;
   pos.inactivitySeconds = 0;
   pos.heldSeconds = 0;
+  pos.nearFence = false;
 }

@@ -215,6 +215,9 @@ export class FightNarrator {
       case 'movement':
         return this.renderMovement(e, actor);
       case 'defense':
+        if (e.tags.includes('fence-escape')) {
+          return `${actor} cuts an angle off the fence and resets in open space.`;
+        }
         return e.action.name === 'shell' && e.importance !== 'trivial' ? `${actor} tightens up behind the guard.` : null;
       case 'referee':
         return this.renderReferee(e, actor, target);
@@ -305,18 +308,36 @@ export class FightNarrator {
           : `${actor} checks ${target} with a quick Jeet Tek stop kick.`;
       }
       if (e.tags.includes('stockton-slap') && name === 'stockton-slap') {
+        const frust = e.tags.includes('opponent-frustrated') ? ` ${target} looks visibly rattled by the provocation and presses back harder.` : '';
         return e.tags.includes('provocation')
-          ? `${actor} cracks ${target} with an open-palm Stockton Slap, disrupting rhythm and trying to pull ${target} into a fire fight.`
+          ? `${actor} cracks ${target} with an open-palm Stockton Slap, disrupting rhythm and trying to pull ${target} into a fire fight.${frust}`
           : `${actor} tags ${target} with a Stockton Slap.`;
       }
       if (e.tags.includes('pressed-through-damage')) {
+        if (e.tags.includes('no-sell-reaction')) {
+          const frust = e.tags.includes('opponent-frustrated') ? ` ${actor} starts rushing the pace in frustration.` : '';
+          return `${actor} ${verb} ${aNoun} cleanly, yet ${target} walks right through it without breaking posture.${frust}`;
+        }
         return `${actor} ${verb} ${aNoun} cleanly, yet ${target} absorbs the shot and stays right in front of ${actor}.`;
       }
       if (e.tags.includes('stockton-pressure') && e.tags.includes('body-volume')) {
-        return `${actor} walks ${target} back with a high-volume ${noun}, mixing punishing body work upstairs to the head.`;
+        const drain = e.tags.includes('body-drain') ? ` The accumulated body work is visibly slowing ${target} down.` : '';
+        const surge = e.tags.includes('late-round-surge') ? ` ${actor} refuses to dip in output late.` : '';
+        return `${actor} walks ${target} back with a high-volume ${noun}, mixing punishing body work upstairs to the head.${drain}${surge}`;
       }
       if (e.tags.includes('stockton-pressure')) {
-        return `${actor} keeps pressing forward with a long ${noun}, forcing ${target} onto the defensive.`;
+        const fence = e.tags.includes('fence-work') ? ' near the fence' : '';
+        const surge = e.tags.includes('late-round-surge') ? ` ${actor} keeps the late-round volume pouring on.` : '';
+        return `${actor} keeps pressing forward with a long ${noun}${fence}, forcing ${target} onto the defensive.${surge}`;
+      }
+      if (e.tags.includes('body-drain') && e.target === 'body') {
+        return `${actor} digs ${aNoun} to the body, and the cumulative wear starts taxing ${target}'s breathing and movement.`;
+      }
+      if (e.tags.includes('fence-work') && e.importance !== 'trivial' && this.rng.chance(0.45)) {
+        return `${actor} stays tight near the fence and lands ${aNoun} inside.`;
+      }
+      if (e.tags.includes('opponent-frustrated') && e.importance !== 'trivial') {
+        return `${actor} ${verb} ${aNoun}, and ${target} starts pressing forward with growing frustration.`;
       }
       const angleExit = e.tags.includes('angle-exit') ? ' and angles out' : '';
       const isCounter = e.tags.includes('counter');
@@ -536,11 +557,17 @@ export class FightNarrator {
 
   private renderMovement(e: FightEvent, actor: string): string | null {
     if (e.action.kind !== 'movement') return null;
-    if (e.result === 'no-effect' && this.rng.chance(0.8)) return null;
+    if (e.tags.includes('setback-reset')) {
+      return `${actor} steadies between rounds and returns to the game plan without panicking.`;
+    }
+    if (e.result === 'no-effect' && !e.tags.includes('fence-cutoff') && this.rng.chance(0.8)) return null;
     switch (e.action.name) {
       case 'press-forward':
         if (e.tags.includes('cage-walkdown')) {
           return `${actor} marches forward calmly and walks the opponent back toward the fence.`;
+        }
+        if (e.tags.includes('fence-pin')) {
+          return `${actor} pins the opponent near the fence.`;
         }
         if (e.tags.includes('stockton-march')) {
           return this.rng.chance(0.35) ? null : `${actor} keeps closing distance with relentless forward pressure.`;
@@ -548,7 +575,15 @@ export class FightNarrator {
         return this.rng.chance(0.55) ? null : `${actor} ${this.anti.pick(this.rng, 'closing', RANGE_CHANGE_PHRASE.closing)}.`;
       case 'retreat':
         if (e.tags.includes('clinch-break')) {
-          return `${actor} breaks the clinch and gets back to range.`;
+          return e.tags.includes('fence-escape')
+            ? `${actor} breaks off the fence clinch and gets back to range.`
+            : `${actor} breaks the clinch and gets back to range.`;
+        }
+        if (e.tags.includes('fence-cutoff')) {
+          return `${actor} tries to back out off the fence, but the exit is cut off.`;
+        }
+        if (e.tags.includes('fence-escape')) {
+          return `${actor} backs safely off the fence and finds open space.`;
         }
         if (e.tags.includes('jkd-angle-control')) {
           return this.rng.chance(0.45) ? null : `${actor} slides off the line economically to maintain intercepting range.`;
@@ -557,6 +592,12 @@ export class FightNarrator {
           ? null
           : `${actor} ${this.anti.pick(this.rng, 'opening', RANGE_CHANGE_PHRASE.opening)}.`;
       case 'circle':
+        if (e.tags.includes('fence-escape')) {
+          return `${actor} circles laterally off the fence to relieve the pressure.`;
+        }
+        if (e.tags.includes('fence-cutoff')) {
+          return `${actor} looks to circle out, but is tracked back toward the fence.`;
+        }
         if (e.tags.includes('jkd-angle-control')) {
           return this.rng.chance(0.45) ? null : `${actor} cuts a sharp angle off the center line to read the incoming entry.`;
         }
@@ -569,9 +610,11 @@ export class FightNarrator {
       case 'reset':
         return e.tags.includes('let-up')
           ? `${actor} waves them back up rather than follow to the ground.`
-          : e.tags.includes('clinch-break')
-            ? `${actor} separates.`
-            : null;
+          : e.tags.includes('fence-cutoff')
+            ? `${actor} tries to separate off the fence, but stays tied up.`
+            : e.tags.includes('clinch-break')
+              ? `${actor} separates.`
+              : null;
       case 'recover':
         return `${actor} buys a moment to clear the head.`;
     }

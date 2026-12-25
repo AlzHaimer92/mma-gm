@@ -140,7 +140,8 @@ export type StrikeAction =
   | 'jab-cross-body-hook-head-hook'
   | 'jab-cross-body-hook-cross-hook'
   | 'double-jab-cross-lead-hook-body-head'
-  | 'stockton-seven-punch-flurry';
+  | 'stockton-seven-punch-flurry'
+  | 'stockton-eight-punch-mix';
 
 export type DefensiveAction =
   | 'shell'

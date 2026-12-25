@@ -44,6 +44,7 @@ import {
   freshStats,
   GROUND_VALUE,
   isGroundControlPosition,
+  isStocktonSide,
   publicPosition,
   resetToStanding,
   startingPosition,
@@ -712,10 +713,30 @@ export class FightSimulator {
       );
     }
 
+    if (st.position.zone === 'clinch' && st.position.clinchKind === 'fence') {
+      st.position.nearFence = true;
+      const controller = st.position.controller === 0 ? st.a : st.b;
+      const pinned = st.position.controller === 0 ? st.b : st.a;
+      pinned.cagePinnedSeconds = (pinned.cagePinnedSeconds ?? 0) + used;
+      if (isStocktonSide(controller) && (pinned.cagePinnedSeconds ?? 0) >= 6) {
+        pinned.frustration = clamp((pinned.frustration ?? 0) + used * 0.35, 0, 100);
+      }
+    } else if (st.position.zone === 'standing' && (st.position.range === 'long' || st.position.range === 'kick')) {
+      st.position.nearFence = false;
+      st.a.cagePinnedSeconds = Math.max(0, (st.a.cagePinnedSeconds ?? 0) - used * 0.8);
+      st.b.cagePinnedSeconds = Math.max(0, (st.b.cagePinnedSeconds ?? 0) - used * 0.8);
+    }
+
     for (const side of [st.a, st.b]) {
       side.stunSecondsRemaining = Math.max(0, side.stunSecondsRemaining - used);
       side.vulnerableSecondsRemaining = Math.max(0, side.vulnerableSecondsRemaining - used);
       side.damage.balance = Math.max(0, side.damage.balance - used * 0.7);
+      side.recentHardShots = Math.max(0, (side.recentHardShots ?? 0) - used * 0.16);
+      side.frustration = Math.max(0, (side.frustration ?? 0) - used * 0.32);
+      side.composureShake = Math.max(0, (side.composureShake ?? 0) - used * 0.04);
+      if (isGroundControlPosition(st.position) && st.position.controller !== side.idx) {
+        side.composureShake = clamp((side.composureShake ?? 0) + used * (isStocktonSide(side) ? 0.015 : 0.025), 0, 2.0);
+      }
       // Unanswered strikes only count while the sequence is continuous. A fighter who
       // survives a flurry and gets moving again is no longer one shot from a stoppage.
       // Pinned under a dominant position the count keeps building too: there is nowhere to move.
@@ -873,10 +894,27 @@ export class FightSimulator {
       return;
     }
 
+    // Track actual rounds lost before resetting round stats.
+    const aLostRound = trueScore < -0.5;
+    const bLostRound = trueScore > 0.5;
+    if (aLostRound) st.a.roundsLost = (st.a.roundsLost ?? 0) + 1;
+    if (bLostRound) st.b.roundsLost = (st.b.roundsLost ?? 0) + 1;
+
+    const resetPending: SideState[] = [];
     for (const side of [st.a, st.b]) {
+      const opp = side.idx === 0 ? st.b : st.a;
+      const lostThisRound = side.idx === 0 ? aLostRound : bLostRound;
+      const hadSetback =
+        lostThisRound ||
+        (side.composureShake ?? 0) >= 0.4 ||
+        side.damage.head >= 24 ||
+        opp.roundStats.controlSeconds >= 90;
+
       const missing = C.stamina.max - side.stamina;
       const cardioScale = 0.46 + (side.base.cardio / 100) * 1.08;
-      const damagePenalty = 1 - clamp(side.damage.body * C.stamina.bodyDamageRecoveryPenalty, 0, 0.65);
+      // Cumulative body punishment meaningfully reduces between-round stool recovery for every fighter.
+      const bodyExtraDrag = side.damage.body >= 24 ? clamp((side.damage.body - 20) * 0.004, 0, 0.18) : 0;
+      const damagePenalty = 1 - clamp(side.damage.body * C.stamina.bodyDamageRecoveryPenalty + bodyExtraDrag, 0, 0.72);
       side.stamina = clamp(side.stamina + missing * C.stamina.betweenRoundRecovery * cardioScale * damagePenalty, 0, C.stamina.max);
       side.damage.head *= 1 - C.damage.recovery.head;
       side.damage.body *= 1 - C.damage.recovery.body;
@@ -886,6 +924,27 @@ export class FightSimulator {
       side.stunSecondsRemaining = 0;
       side.vulnerableSecondsRemaining = 0;
       side.unansweredAgainst = 0;
+      side.recentHardShots = 0;
+      side.cagePinnedSeconds = 0;
+      side.headGuardHits = Math.max(0, Math.floor((side.headGuardHits ?? 0) * 0.5));
+      side.frustration = (side.frustration ?? 0) * 0.55;
+
+      // Mental reset at the stool for Stockton fighters (heals ZERO damage and ZERO stamina).
+      if (isStocktonSide(side) && hadSetback) {
+        const comp = side.sub?.composure ?? 50;
+        const iq = side.sub?.fightIq ?? 55;
+        const resetChance = clamp(0.42 + (comp - 55) * 0.008 + (iq - 55) * 0.005, 0.25, 0.85);
+        if (this.rng.chance(resetChance)) {
+          side.composureShake = (side.composureShake ?? 0) * 0.25;
+          side.setbackResets = (side.setbackResets ?? 0) + 1;
+          resetPending.push(side);
+        } else {
+          side.composureShake = (side.composureShake ?? 0) * 0.72;
+        }
+      } else {
+        side.composureShake = (side.composureShake ?? 0) * 0.6;
+      }
+
       side.roundStats = emptyStatLine();
     }
 
@@ -903,6 +962,24 @@ export class FightSimulator {
     this.roundPositionB = 0;
     updateTactics(st, st.a, this.rng);
     updateTactics(st, st.b, this.rng);
+    for (const side of resetPending) {
+      const other = side.idx === 0 ? st.b : st.a;
+      this.ctx().push({
+        round: st.round,
+        clockSecondsRemaining: C.round.seconds,
+        actorId: side.id,
+        defenderId: other.id,
+        stateBefore: publicPosition(st.position, side.idx),
+        action: { kind: 'movement', name: 'recover' },
+        result: 'completed',
+        stateAfter: publicPosition(st.position, side.idx),
+        damage: zeroDamage(),
+        staminaCost: 0,
+        scoreImpact: 0,
+        importance: 'minor',
+        tags: ['movement', 'setback-reset'],
+      });
+    }
   }
 
   /** Runs the current round to its end. */

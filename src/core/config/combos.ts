@@ -499,6 +499,18 @@ export const COMBO_CATALOG: ComboDefinition[] = [
     keySkill: 'striking',
   },
   {
+    id: 'stockton-eight-punch-mix',
+    label: 'Jab → Cross → Body Hook → Head Hook → Cross → Body Hook → Lead Hook → Cross',
+    discipline: 'stockton-pressure',
+    kind: 'strike',
+    steps: ['Jab', 'Cross', 'Body Hook', 'Head Hook', 'Cross', 'Body Hook', 'Lead Hook', 'Cross'],
+    strikeAction: 'stockton-eight-punch-mix',
+    backgrounds: STOCKTON_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Extended eight-punch high-low boxing exchange that taxes both fighters and punishes retreating guards.',
+    keySkill: 'striking',
+  },
+  {
     id: 'stockton-long-boxing-clinch',
     label: 'Long Boxing Combination → Clinch Entry',
     discipline: 'stockton-pressure',

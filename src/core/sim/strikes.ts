@@ -99,6 +99,7 @@ export const STRIKE_PROFILE: Record<StrikeAction, StrikeProfile> = {
   'jab-cross-body-hook-cross-hook': { difficulty: 4.1, damage: 1.14, knockdown: 1.08, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.32, strikeCount: 5, cut: 0.86, label: 'jab, cross, body hook, cross, lead hook' },
   'double-jab-cross-lead-hook-body-head': { difficulty: 4.5, damage: 1.16, knockdown: 1.1, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.36, strikeCount: 6, cut: 0.88, label: 'double jab, cross, lead hook, body hook, head hook' },
   'stockton-seven-punch-flurry': { difficulty: 4.9, damage: 1.2, knockdown: 1.12, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.4, strikeCount: 7, cut: 0.9, label: 'jab, cross, jab, cross, lead hook, body hook, cross' },
+  'stockton-eight-punch-mix': { difficulty: 5.2, damage: 1.24, knockdown: 1.14, cost: 'powerPunch', time: 'strikeCombination', counterExposure: 1.48, strikeCount: 8, cut: 0.92, label: 'jab, cross, body hook, head hook, cross, body hook, lead hook, cross' },
 };
 
 export const KICK_ACTIONS: StrikeAction[] = [
@@ -161,6 +162,7 @@ export const COMBINATION_ACTIONS: StrikeAction[] = [
   'jab-cross-body-hook-cross-hook',
   'double-jab-cross-lead-hook-body-head',
   'stockton-seven-punch-flurry',
+  'stockton-eight-punch-mix',
 ];
 
 export function isCombination(a: StrikeAction): boolean {

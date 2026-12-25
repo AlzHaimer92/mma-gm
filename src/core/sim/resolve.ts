@@ -31,6 +31,7 @@ import { isCombination, isKick, isSpinning, STRIKE_PROFILE } from './strikes';
 import {
   addDamage,
   GROUND_VALUE,
+  isStocktonSide,
   opponentOf,
   publicPosition,
   resetToStanding,
@@ -214,6 +215,57 @@ function importanceOf(result: FightActionResult, damage: DamageDelta, tags: stri
   return 'trivial';
 }
 
+/**
+ * Non-automatic mental frustration check when facing Stockton pressure tactics.
+ * Never mutates personality and never gives free combat stat advantages: high composure,
+ * fight IQ, or disciplined temperaments can stay completely calm. Elevated frustration only
+ * nudges the opponent's tactical risk and rushing in AI decisions.
+ */
+function maybeEscalateFrustration(
+  ctx: ResolveCtx,
+  source: SideState,
+  target: SideState,
+  baseAmount: number,
+  tags: string[]
+): void {
+  if (!isStocktonSide(source)) return;
+  const comp = target.sub?.composure ?? target.base.durability;
+  const iq = target.sub?.fightIq ?? 55;
+  const traits = target.fighter.personality?.traits ?? [];
+  const hasCalmTrait =
+    traits.includes('calm') ||
+    traits.includes('disciplined') ||
+    traits.includes('patient') ||
+    traits.includes('humble');
+  const hasVolatileTrait =
+    traits.includes('hot-tempered') ||
+    traits.includes('emotional') ||
+    traits.includes('reckless') ||
+    traits.includes('arrogant');
+  const temperDial = target.fighter.personality ? (target.fighter.personality.temper - 50) / 150 : 0;
+  const disciplineDial = target.fighter.personality ? (target.fighter.personality.discipline - 50) / 150 : 0;
+  const calmTrait = clamp(
+    (hasCalmTrait ? 0.58 : hasVolatileTrait ? 1.28 : 1.0) + temperDial - disciplineDial,
+    0.35,
+    1.5
+  );
+  const pressureFactor = 0.72 + target.plan.pressure * 0.45 + target.aggression * 0.2;
+  const resistance = clamp(1 - ((comp - 50) * 0.008 + (iq - 50) * 0.006), 0.25, 1.35);
+  const triggerChance = clamp(0.48 * resistance * calmTrait * (0.75 + pressureFactor * 0.2), 0.14, 0.85);
+  if (!ctx.rng.chance(triggerChance)) return;
+
+  const prev = target.frustration ?? 0;
+  const gain = baseAmount * resistance * calmTrait * (0.65 + pressureFactor * 0.25);
+  const next = clamp(prev + gain, 0, 100);
+  target.frustration = next;
+  if (next >= 22 && next - prev >= 3.5 && !tags.includes('opponent-frustrated')) {
+    tags.push('opponent-frustrated');
+    // Frustrated fighters may abandon patience slightly, never losing raw skill.
+    target.aggression = clamp(target.aggression + 0.04, 0.1, 1.55);
+    target.plan.caution = clamp(target.plan.caution - 0.03, 0.05, 0.95);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Striking
 // ---------------------------------------------------------------------------
@@ -235,11 +287,15 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     (prof.cost === 'punch' || prof.cost === 'powerPunch')
       ? 0.91
       : 1;
+  // Extended 6-8 punch exchanges visibly tax the attacker's gas tank.
+  const longExchangeCostMult =
+    prof.strikeCount >= 8 ? 1.24 : prof.strikeCount >= 7 ? 1.16 : prof.strikeCount >= 6 ? 1.1 : 1;
   const cost =
     C.stamina.costs[prof.cost] *
     (1 + power * 0.8) *
     attacker.plan.staminaMult *
     stocktonStaminaMult *
+    longExchangeCostMult *
     buildBurstStaminaMultiplier(attacker.fighter.build, isBurstStrike);
   const spent = spendStamina(attacker, cost);
 
@@ -336,12 +392,16 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     name === 'jab-cross-body-hook-head-hook' ||
     name === 'jab-cross-body-hook-cross-hook' ||
     name === 'double-jab-cross-lead-hook-body-head' ||
-    name === 'stockton-seven-punch-flurry';
+    name === 'stockton-seven-punch-flurry' ||
+    name === 'stockton-eight-punch-mix';
   if (isLeadingSideKick) tags.push('leading-side-kick');
   if (isJeetTek) tags.push('jeet-tek', 'stop-kick');
   if (isStocktonSlap) tags.push('stockton-slap');
   if (isStocktonCombo) tags.push('stockton-pressure');
   if (isStocktonCombo && (target === 'body' || name.includes('body'))) tags.push('body-volume');
+  if (st.position.nearFence && st.position.zone === 'standing' && st.position.range === 'pocket') {
+    tags.push('fence-work');
+  }
 
   if (isBurstStrike && attacker.fighter.build === 'explosive' && result === 'clean-land') {
     tags.push('explosive-burst');
@@ -396,11 +456,25 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     addDamage(defender.damage, damage);
     if (scored && target === 'body') {
       // Accumulated body work drains defender stamina directly and compounds mobility loss over long rounds.
-      const bodyDrain = (result === 'clean-land' ? 2.2 : 1.0) * (isStocktonCombo ? 1.2 : 1.0) * (0.75 + power * 0.45);
+      const priorBodyDmg = defender.damage.body;
+      const cumulativeMult = priorBodyDmg >= 32 ? 1.32 : priorBodyDmg >= 16 ? 1.16 : 1.0;
+      const bodyDrain =
+        (result === 'clean-land' ? 2.2 : 1.0) *
+        (isStocktonCombo ? 1.22 : 1.0) *
+        cumulativeMult *
+        (0.75 + power * 0.45);
       spendStamina(defender, bodyDrain);
       if (defender.damage.body >= 22) {
         defender.damage.balance += result === 'clean-land' ? 2.0 : 0.8;
+        if (result === 'clean-land') tags.push('body-drain');
       }
+      if (isStocktonCombo && result === 'clean-land') {
+        maybeEscalateFrustration(ctx, attacker, defender, 5.5, tags);
+      }
+      // Mixing downstairs resets the high-guard counter.
+      defender.headGuardHits = Math.max(0, (defender.headGuardHits ?? 0) - 1);
+    } else if (result === 'blocked' && target === 'head') {
+      defender.headGuardHits = (defender.headGuardHits ?? 0) + 1;
     }
     if (damage.cut > 0) tags.push('cut');
   }
@@ -431,11 +505,29 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   if (isStocktonSlap && scored && st.position.zone !== 'ground') {
     tags.push('provocation');
     defender.damage.balance += result === 'clean-land' ? 4 : 1.5;
-    defender.aggression = clamp(defender.aggression + (result === 'clean-land' ? 0.08 : 0.04), 0.1, 1);
-    defender.plan.caution = clamp(defender.plan.caution - (result === 'clean-land' ? 0.06 : 0.03), 0.05, 0.95);
+    maybeEscalateFrustration(ctx, attacker, defender, result === 'clean-land' ? 11.5 : 6.0, tags);
     if (result === 'clean-land' && ctx.rng.chance(0.18)) {
       defender.stunSecondsRemaining = Math.max(defender.stunSecondsRemaining, 1.1);
     }
+  }
+
+  // Late-round Stockton output marker: emitted strictly when cardio & gas tank genuinely back it.
+  if (
+    isStocktonSide(attacker) &&
+    (st.round === 3 || st.round === 5) &&
+    scored &&
+    attacker.base.cardio >= 70 &&
+    attacker.stamina >= 34 &&
+    (isStocktonCombo || prof.strikeCount >= 5) &&
+    attacker.lastSurgeRound !== st.round
+  ) {
+    attacker.lastSurgeRound = st.round;
+    tags.push('late-round-surge');
+  }
+
+  // Extended Stockton exchanges landing cleanly can also build frustration non-automatically.
+  if (isStocktonCombo && prof.strikeCount >= 5 && result === 'clean-land') {
+    maybeEscalateFrustration(ctx, attacker, defender, 6.5, tags);
   }
 
   if (result === 'clean-land') {
@@ -451,6 +543,7 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
       tags.push('knockdown');
       defender.knockdownsTaken++;
       attacker.knockdownsScored++;
+      defender.composureShake = clamp((defender.composureShake ?? 0) + 0.65, 0, 2.0);
       bump(attacker, 'knockdowns');
       defender.damage.balance += 22;
       defender.stunSecondsRemaining = Math.max(defender.stunSecondsRemaining, C.stun.durationSeconds);
@@ -462,18 +555,26 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
       st.position.heldSeconds = 0;
     } else {
       const stunAdv = effective(st, attacker, 'power') - effective(st, defender, 'strike-defense');
+      const isFreshSingleShotStockton =
+        isStocktonSide(defender) &&
+        (defender.recentHardShots ?? 0) <= 1.6 &&
+        defender.base.durability >= 66 &&
+        (defender.sub?.composure ?? 50) >= 64 &&
+        defender.damage.head < 34;
       const stunChance = clamp(
         C.stun.base *
           prof.knockdown *
           (1 + clamp(stunAdv, -25, 35) * 0.016) *
           (0.5 + power) *
           (1 + defender.damage.head * 0.006) *
-          (st.position.zone === 'ground' ? C.stun.groundMultiplier : 1),
+          (st.position.zone === 'ground' ? C.stun.groundMultiplier : 1) *
+          (isFreshSingleShotStockton ? 0.78 : 1),
         0,
         0.45
       );
       if (ctx.rng.chance(stunChance)) {
         tags.push('stun');
+        defender.composureShake = clamp((defender.composureShake ?? 0) + 0.35, 0, 2.0);
         bump(attacker, 'stuns');
         defender.stunSecondsRemaining = Math.max(defender.stunSecondsRemaining, C.stun.durationSeconds * (0.5 + power * 0.6));
       }
@@ -492,23 +593,33 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     }
   }
 
-  // Grounded composure check: a Stockton Pressure / high-composure fighter who eats a hard clean shot
-  // without being dropped or heavily stunned can genuinely keep marching forward.
+  // Grounded composure check: a Stockton Pressure fighter who eats a single hard clean shot
+  // without being dropped, stunned, or buried in a barrage can keep marching forward.
+  // Multiple consecutive heavy shots still accumulate and break rhythm normally.
   const totalDealt = damage.head + damage.body + damage.legLeft + damage.legRight;
+  if (result === 'clean-land' && totalDealt >= 5.0) {
+    defender.recentHardShots = (defender.recentHardShots ?? 0) + 1;
+    defender.composureShake = clamp((defender.composureShake ?? 0) + (isStocktonSide(defender) ? 0.14 : 0.24), 0, 2.0);
+  }
   if (
     result === 'clean-land' &&
-    totalDealt >= 5.5 &&
+    totalDealt >= 5.2 &&
     !tags.includes('knockdown') &&
     !tags.includes('leg-drop') &&
     !tags.includes('stun') &&
-    defender.stamina > 22 &&
+    defender.stamina > 20 &&
     defender.stunSecondsRemaining <= 0 &&
-    (defender.fighter.fightingBackground === 'stockton-pressure' ||
-      defender.movementStyle === 'stockton-pressure-movement') &&
+    (defender.recentHardShots ?? 0) <= 1.8 &&
+    isStocktonSide(defender) &&
     (defender.sub?.composure ?? 50) >= 62 &&
-    ctx.rng.chance(0.55)
+    defender.base.durability >= 60 &&
+    ctx.rng.chance(clamp(0.46 + ((defender.sub?.composure ?? 60) - 60) * 0.008 + (defender.base.durability - 60) * 0.005, 0.35, 0.78))
   ) {
     tags.push('pressed-through-damage');
+    if (ctx.rng.chance(0.55)) {
+      tags.push('no-sell-reaction');
+      maybeEscalateFrustration(ctx, defender, attacker, 9.0, tags);
+    }
   }
 
   // Record real observed events for opponent mid-fight tactical adaptation.
@@ -537,12 +648,13 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
       ? clamp((defender.sub.timing * 0.45 + defender.sub.reaction * 0.35 + defender.sub.fightIq * 0.2 - 55) * 0.003, -0.05, 0.1)
       : 0;
     const balancePunish = attacker.damage.balance > 12 ? 0.06 : 0;
+    const frustrationOpenness = (attacker.frustration ?? 0) >= 25 ? clamp(((attacker.frustration ?? 0) - 20) * 0.0022, 0, 0.12) : 0;
     const counterChance = clamp(
-      (C.striking.counterBase + defender.tendencies.counter * C.striking.counterTendencyScale + subCounterBoost + balancePunish) *
+      (C.striking.counterBase + defender.tendencies.counter * C.striking.counterTendencyScale + subCounterBoost + balancePunish + frustrationOpenness) *
         exposure *
         (defender.stunSecondsRemaining > 0 ? 0.3 : 1),
       0,
-      0.52
+      0.56
     );
     if (ctx.rng.chance(counterChance)) {
       counterEvent = true;
@@ -711,11 +823,15 @@ export function resolveTakedown(ctx: ResolveCtx, attacker: SideState, dec: Decis
     attacker.failedTdCount = 0;
     tags.push('takedown');
     bump(attacker, 'takedownsLanded');
+    // Track setback shake so composed fighters can steady themselves after being put down.
+    const tdShake = isStocktonSide(defender) && (defender.sub?.composure ?? 50) >= 64 ? 0.28 : 0.48;
+    defender.composureShake = clamp((defender.composureShake ?? 0) + tdShake, 0, 2.0);
     st.position.zone = 'ground';
     st.position.controller = attacker.idx;
     st.position.downedIdx = null;
     st.position.heldSeconds = 0;
     st.position.inactivitySeconds = 0;
+    st.position.nearFence = false;
     const dominant = ctx.rng.chance(C.wrestling.dominantLandingChance * (1 + (attacker.base.grappling - 65) / 120));
     if (dominant) {
       const domRoll = ctx.rng.next();
@@ -1638,16 +1754,18 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
   const tags: string[] = ['movement'];
 
   const legs = totalLegDamage(actor.damage);
-  const mobility = clamp(1 - legs / 70, 0.35, 1);
+  const bodyMobilityDrag = clamp((actor.damage.body - 12) / 110, 0, 0.34);
+  const mobility = clamp(1 - legs / 70 - bodyMobilityDrag, 0.28, 1);
+  const oppIsStockton = isStocktonSide(defender);
 
   switch (action.name) {
     case 'press-forward': {
-      const isStocktonMove = actor.movementStyle === 'stockton-pressure-movement';
-      const moveCostMult = isStocktonMove ? 0.86 : 1;
+      const isStocktonMove = actor.movementStyle === 'stockton-pressure-movement' || isStocktonSide(actor);
+      const moveCostMult = actor.movementStyle === 'stockton-pressure-movement' ? 0.86 : 1;
       spendStamina(actor, C.stamina.costs.pressureMovement * 1.4 * moveCostMult);
       const cur = RANGES.indexOf(pos.range);
       const opposition = effective(st, defender, 'strike-defense') - effective(st, actor, 'strike-offense');
-      const pressureBonus = isStocktonMove ? 0.1 : actor.movementStyle === 'forward-pressure' ? 0.05 : 0;
+      const pressureBonus = actor.movementStyle === 'stockton-pressure-movement' ? 0.1 : actor.movementStyle === 'forward-pressure' ? 0.05 : 0;
       const p = clamp(0.62 * mobility + pressureBonus - opposition * 0.008, 0.15, 0.92);
       if (pos.zone === 'standing' && ctx.rng.chance(p) && cur < RANGES.length - 1) {
         const prevRange = pos.range;
@@ -1656,8 +1774,16 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
         if (isStocktonMove) {
           tags.push('stockton-march');
           if (prevRange === 'boxing' && pos.range === 'pocket') {
-            tags.push('cage-walkdown');
+            pos.nearFence = true;
+            defender.cagePinnedSeconds = (defender.cagePinnedSeconds ?? 0) + 2.5;
+            tags.push('cage-walkdown', 'fence-pin');
+            if ((defender.cagePinnedSeconds ?? 0) >= 4.5) {
+              maybeEscalateFrustration(ctx, actor, defender, 4.5, tags);
+            }
           }
+        } else if (prevRange === 'boxing' && pos.range === 'pocket' && ctx.rng.chance(0.45)) {
+          pos.nearFence = true;
+          defender.cagePinnedSeconds = (defender.cagePinnedSeconds ?? 0) + 1.5;
         }
       } else {
         result = 'no-effect';
@@ -1668,17 +1794,40 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
       spendStamina(actor, C.stamina.costs.pressureMovement);
       const cur = RANGES.indexOf(pos.range);
       if (pos.zone === 'clinch') {
+        const wasFence = pos.clinchKind === 'fence';
         const atk = effective(st, actor, 'clinch');
         const def = effective(st, defender, 'clinch');
-        if (ctx.rng.chance(clamp(sigmoid((atk - def) / C.grappleSpread) * 0.8, 0.1, 0.85))) {
+        const fenceHold = wasFence && oppIsStockton ? 0.08 : 0;
+        if (ctx.rng.chance(clamp(sigmoid((atk - def) / C.grappleSpread) * 0.8 - fenceHold, 0.1, 0.85))) {
           resetToStanding(pos, 'boxing');
+          actor.cagePinnedSeconds = 0;
           tags.push('clinch-break');
+          if (wasFence) tags.push('fence-escape');
         } else {
           result = 'defended';
+          if (wasFence) tags.push('fence-cutoff');
         }
-      } else if (cur > 0 && ctx.rng.chance(clamp(0.7 * mobility, 0.2, 0.92))) {
-        pos.range = RANGES[cur - 1];
-        if (actor.movementStyle === 'jkd-intercepting') tags.push('jkd-angle-control');
+      } else if (cur > 0) {
+        // Near the fence, a pressuring opponent can cut off straight-line retreats (never automatic).
+        const cutoffPenalty =
+          pos.nearFence && oppIsStockton
+            ? clamp(0.14 + ((defender.sub?.footwork ?? 55) - 55) * 0.003, 0.08, 0.28)
+            : pos.nearFence
+              ? 0.08
+              : 0;
+        if (ctx.rng.chance(clamp(0.7 * mobility - cutoffPenalty, 0.2, 0.92))) {
+          const prevNearFence = Boolean(pos.nearFence);
+          pos.range = RANGES[cur - 1];
+          if (prevNearFence && (pos.range === 'long' || pos.range === 'kick' || pos.range === 'boxing')) {
+            pos.nearFence = false;
+            actor.cagePinnedSeconds = 0;
+            tags.push('fence-escape');
+          }
+          if (actor.movementStyle === 'jkd-intercepting') tags.push('jkd-angle-control');
+        } else {
+          result = 'no-effect';
+          if (pos.nearFence) tags.push('fence-cutoff');
+        }
       } else {
         result = 'no-effect';
       }
@@ -1688,6 +1837,18 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
       spendStamina(actor, C.stamina.costs.pressureMovement * 0.7);
       pos.inactivitySeconds += timeUsed * 0.4;
       if (actor.movementStyle === 'jkd-intercepting') tags.push('jkd-angle-control');
+      // Lateral circling is the realistic escape route off the fence.
+      if (pos.nearFence) {
+        const escapeEdge = ((actor.sub?.footwork ?? 55) - (defender.sub?.footwork ?? 55)) * 0.006;
+        const escapeChance = clamp((oppIsStockton ? 0.42 : 0.56) * mobility + escapeEdge, 0.18, 0.85);
+        if (ctx.rng.chance(escapeChance)) {
+          pos.nearFence = false;
+          actor.cagePinnedSeconds = 0;
+          tags.push('fence-escape');
+        } else if (oppIsStockton) {
+          tags.push('fence-cutoff');
+        }
+      }
       break;
     }
     case 'feint': {
@@ -1699,13 +1860,18 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
     }
     case 'reset': {
       if (pos.zone === 'clinch') {
+        const wasFence = pos.clinchKind === 'fence';
         const atk = effective(st, actor, 'clinch');
         const def = effective(st, defender, 'clinch');
-        if (ctx.rng.chance(clamp(sigmoid((atk - def) / C.grappleSpread) * 0.75, 0.1, 0.85))) {
+        const fenceHold = wasFence && oppIsStockton ? 0.08 : 0;
+        if (ctx.rng.chance(clamp(sigmoid((atk - def) / C.grappleSpread) * 0.75 - fenceHold, 0.1, 0.85))) {
           resetToStanding(pos, 'boxing');
+          actor.cagePinnedSeconds = 0;
           tags.push('clinch-break');
+          if (wasFence) tags.push('fence-escape');
         } else {
           result = 'defended';
+          if (wasFence) tags.push('fence-cutoff');
         }
       } else if (pos.downedIdx !== null) {
         pos.downedIdx = null;
@@ -1754,7 +1920,14 @@ export function resolveDefensiveAction(ctx: ResolveCtx, actor: SideState, dec: D
   if (action.name === 'angle-exit' && pos.zone === 'standing') {
     const RANGES: ('long' | 'kick' | 'boxing' | 'pocket')[] = ['long', 'kick', 'boxing', 'pocket'];
     const cur = RANGES.indexOf(pos.range);
-    if (cur > 0 && ctx.rng.chance(0.6)) pos.range = RANGES[cur - 1];
+    if (cur > 0 && ctx.rng.chance(0.6)) {
+      pos.range = RANGES[cur - 1];
+      if (pos.nearFence) {
+        pos.nearFence = false;
+        actor.cagePinnedSeconds = 0;
+        tags.push('fence-escape');
+      }
+    }
   }
   if (action.name === 'shell') {
     actor.stamina = clamp(actor.stamina + 0.6, 0, C.stamina.max);
@@ -1786,13 +1959,21 @@ export function resolveClinchEntry(ctx: ResolveCtx, actor: SideState): ResolveOu
   const spent = spendStamina(actor, C.stamina.costs.clinchWork);
   const atk = effective(st, actor, 'clinch');
   const def = effective(st, defender, 'clinch');
-  const p = clamp(sigmoid((atk - def) / C.grappleSpread) * 0.85, 0.08, 0.88);
+  const nearFenceBonus = pos.nearFence && isStocktonSide(actor) && pos.range === 'pocket' ? 3.5 : 0;
+  const p = clamp(sigmoid((atk + nearFenceBonus - def) / C.grappleSpread) * 0.85, 0.08, 0.88);
   const timeUsed = C.timeCost.clinchWork * (0.7 + ctx.rng.next() * 0.5);
   let result: FightActionResult = 'stuffed';
+  const tags = ['clinch-entry'];
   if (ctx.rng.chance(p)) {
     pos.zone = 'clinch';
     pos.controller = actor.idx;
-    pos.clinchKind = ctx.rng.chance(0.45) ? 'fence' : 'open';
+    const fenceChance = pos.nearFence ? 0.78 : pos.range === 'pocket' && isStocktonSide(actor) ? 0.62 : 0.45;
+    pos.clinchKind = ctx.rng.chance(fenceChance) ? 'fence' : 'open';
+    if (pos.clinchKind === 'fence') {
+      pos.nearFence = true;
+      defender.cagePinnedSeconds = (defender.cagePinnedSeconds ?? 0) + 1.5;
+      tags.push('fence-pin');
+    }
     pos.heldSeconds = 0;
     pos.inactivitySeconds = 0;
     result = 'completed';
@@ -1810,7 +1991,7 @@ export function resolveClinchEntry(ctx: ResolveCtx, actor: SideState): ResolveOu
     staminaCost: spent,
     scoreImpact: result === 'completed' ? 0.4 : 0,
     importance: 'minor',
-    tags: ['clinch-entry'],
+    tags,
   });
   return { timeUsed, finish: NO_FINISH };
 }

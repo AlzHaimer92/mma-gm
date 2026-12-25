@@ -5,7 +5,7 @@ import { COMBO_BY_ID } from '../config/combos';
 import { clamp, Rng } from '../rng';
 import type { FightAction, StrikeAction, SubmissionName, WrestlingAction } from '../types/fight';
 import { effective } from './effective';
-import { GROUND_VALUE, opponentOf, publicPosition, totalLegDamage, type FightState, type SideState } from './state';
+import { GROUND_VALUE, isStocktonSide, opponentOf, publicPosition, totalLegDamage, type FightState, type SideState } from './state';
 import { deriveFighterProfile, tacticalReadQuality } from '../world/profiles';
 import { MOVEMENT_STYLE_META } from '../config/attributes';
 
@@ -74,30 +74,61 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
 
   side.desperate = false;
   side.protectingLead = false;
+  const stocktonComposed =
+    isStocktonSide(side) &&
+    (side.sub?.composure ?? 50) >= 64 &&
+    (side.sub?.fightIq ?? 55) >= 58 &&
+    (side.composureShake ?? 0) < 0.75;
 
-  if (lateInFight && fightLead < -6) {
+  if (lateInFight && fightLead < (stocktonComposed ? -9.5 : -6)) {
     side.desperate = true;
   } else if (lateInFight && fightLead > 8) {
     side.protectingLead = true;
-  } else if (lateInRound && roundLead < -4 && roundsLeft <= 1) {
+  } else if (lateInRound && roundLead < -4 && roundsLeft <= 1 && !stocktonComposed) {
     side.desperate = true;
   }
 
   const staminaFactor = clamp(side.stamina / 70, 0.35, 1.15);
   const hurt = side.stunSecondsRemaining > 0 || side.damage.head > 45;
+  const singleShotShrug =
+    !hurt &&
+    isStocktonSide(side) &&
+    (side.recentHardShots ?? 0) <= 1.6 &&
+    (side.sub?.composure ?? 50) >= 62 &&
+    side.base.durability >= 60;
+  const bodyOutputDrag = clamp(1 - Math.max(0, side.damage.body - 16) / 115, 0.68, 1);
+  const frustrationPush = (side.frustration ?? 0) >= 25 ? 1 + clamp(((side.frustration ?? 0) - 20) * 0.004, 0, 0.16) : 1;
 
   let aggression = side.plan.pressure * 0.55 + side.plan.pace * 0.45;
   if (side.desperate) aggression *= C.ai.desperationScale;
   if (side.protectingLead) aggression /= C.ai.leadProtectionScale;
   if (hurt) aggression *= 0.55;
-  aggression *= staminaFactor;
+  else if (singleShotShrug && side.damage.head > 18) aggression *= 1.04;
+  aggression *= staminaFactor * bodyOutputDrag * frustrationPush;
   side.aggression = clamp(aggression, 0.08, 1.6);
 
   const bBias = buildAiBias(side.fighter.build);
   // Pace target. Five round fights force a lower early ceiling for anyone sensible.
   const paceCeiling = st.scheduledRounds === 5 && st.round <= 2 ? C.ai.fiveRoundPacing : 1;
   const endurancePaceBoost = side.fighter.build === 'endurance' && side.stamina > 30 ? 1.07 : 1;
-  side.paceTarget = clamp((side.plan.pace + (bBias.pace ?? 0)) * paceCeiling * staminaFactor * endurancePaceBoost, 0.15, 1.35);
+  const stocktonLateRoundBoost =
+    isStocktonSide(side) &&
+    (st.round === 3 || st.round === 5) &&
+    side.base.cardio >= 70 &&
+    side.stamina >= 34 &&
+    side.damage.body < 35
+      ? 1.12
+      : 1;
+  side.paceTarget = clamp(
+    (side.plan.pace + (bBias.pace ?? 0)) *
+      paceCeiling *
+      staminaFactor *
+      bodyOutputDrag *
+      endurancePaceBoost *
+      stocktonLateRoundBoost,
+    0.15,
+    1.38
+  );
 
   // Where does this fighter want the fight.
   // The submission matchup is part of what the mat offers. Leaving it out meant a far better
@@ -463,17 +494,30 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
       opts.push({ item: 'stop-kick-side-step-hook', weight: comboBudget * 0.08 * jb * (oppPressuring ? 1.55 : 0.8) * learnedMult('stop-kick-side-step-hook') });
     }
     if (isStockton || favStrikeSet.size > 0 || hasStocktonSlap) {
-      const roundEsc = isStockton ? 1 + Math.min(4, st.round - 1) * 0.12 : 1;
-      const flurryReady = opp.stunSecondsRemaining > 0 || opp.stamina < 46 || opp.damage.body >= 28;
+      const roundEsc =
+        isStockton && (st.round === 3 || st.round === 5) && side.base.cardio >= 70 && side.stamina >= 32
+          ? 1.28
+          : isStockton && st.round >= 4 && side.base.cardio >= 68 && side.stamina >= 30
+            ? 1.18
+            : isStockton && side.stamina < 28
+              ? 0.72
+              : isStockton
+                ? 1 + Math.min(2, st.round - 1) * 0.06
+                : 1;
+      const flurryReady = opp.stunSecondsRemaining > 0 || opp.stamina < 48 || opp.damage.body >= 26 || Boolean(st.position.nearFence);
+      const longStamGate = side.stamina >= 44 ? 1.0 : side.stamina >= 30 ? 0.68 : 0.25;
+      const antiRepeat = (id: StrikeAction) => (side.lastStrikeThrown === id ? 0.22 : 1);
+      const bodyCue = (opp.headGuardHits ?? 0) >= 2 ? 1.38 : 1;
       const sb = (isStockton ? stocktonComboBias : 0.25) * roundEsc;
-      opts.push({ item: 'jab-cross-jab-cross', weight: comboBudget * 0.14 * sb * speedIqBonus * learnedMult('jab-cross-jab-cross') });
-      opts.push({ item: 'double-jab-cross-hook', weight: comboBudget * 0.12 * sb * speedIqBonus * learnedMult('double-jab-cross-hook') });
-      opts.push({ item: 'jab-body-cross-head-hook', weight: comboBudget * 0.13 * sb * (0.8 + side.plan.bodyAttack) * learnedMult('jab-body-cross-head-hook') });
-      opts.push({ item: 'body-hook-head-hook-cross', weight: comboBudget * 0.11 * sb * (0.85 + side.plan.bodyAttack) * learnedMult('body-hook-head-hook-cross') });
-      opts.push({ item: 'jab-cross-body-hook-head-hook', weight: comboBudget * 0.12 * sb * (0.85 + side.plan.bodyAttack) * learnedMult('jab-cross-body-hook-head-hook') });
-      opts.push({ item: 'jab-cross-body-hook-cross-hook', weight: comboBudget * 0.11 * sb * (flurryReady ? 1.55 : 0.95) * learnedMult('jab-cross-body-hook-cross-hook') });
-      opts.push({ item: 'double-jab-cross-lead-hook-body-head', weight: comboBudget * 0.09 * sb * (flurryReady ? 1.7 : 0.9) * learnedMult('double-jab-cross-lead-hook-body-head') });
-      opts.push({ item: 'stockton-seven-punch-flurry', weight: comboBudget * 0.07 * sb * (flurryReady ? 2.1 : 0.72) * learnedMult('stockton-seven-punch-flurry') });
+      opts.push({ item: 'jab-cross-jab-cross', weight: comboBudget * 0.14 * sb * speedIqBonus * antiRepeat('jab-cross-jab-cross') * learnedMult('jab-cross-jab-cross') });
+      opts.push({ item: 'double-jab-cross-hook', weight: comboBudget * 0.12 * sb * speedIqBonus * antiRepeat('double-jab-cross-hook') * learnedMult('double-jab-cross-hook') });
+      opts.push({ item: 'jab-body-cross-head-hook', weight: comboBudget * 0.13 * sb * (0.8 + side.plan.bodyAttack) * bodyCue * antiRepeat('jab-body-cross-head-hook') * learnedMult('jab-body-cross-head-hook') });
+      opts.push({ item: 'body-hook-head-hook-cross', weight: comboBudget * 0.11 * sb * (0.85 + side.plan.bodyAttack) * bodyCue * antiRepeat('body-hook-head-hook-cross') * learnedMult('body-hook-head-hook-cross') });
+      opts.push({ item: 'jab-cross-body-hook-head-hook', weight: comboBudget * 0.12 * sb * (0.85 + side.plan.bodyAttack) * bodyCue * antiRepeat('jab-cross-body-hook-head-hook') * learnedMult('jab-cross-body-hook-head-hook') });
+      opts.push({ item: 'jab-cross-body-hook-cross-hook', weight: comboBudget * 0.11 * sb * longStamGate * bodyCue * (flurryReady ? 1.55 : 0.95) * antiRepeat('jab-cross-body-hook-cross-hook') * learnedMult('jab-cross-body-hook-cross-hook') });
+      opts.push({ item: 'double-jab-cross-lead-hook-body-head', weight: comboBudget * 0.095 * sb * longStamGate * bodyCue * (flurryReady ? 1.7 : 0.9) * antiRepeat('double-jab-cross-lead-hook-body-head') * learnedMult('double-jab-cross-lead-hook-body-head') });
+      opts.push({ item: 'stockton-seven-punch-flurry', weight: comboBudget * 0.08 * sb * longStamGate * (flurryReady ? 2.05 : 0.72) * antiRepeat('stockton-seven-punch-flurry') * learnedMult('stockton-seven-punch-flurry') });
+      opts.push({ item: 'stockton-eight-punch-mix', weight: comboBudget * 0.075 * sb * longStamGate * bodyCue * (flurryReady ? 1.95 : 0.65) * antiRepeat('stockton-eight-punch-mix') * learnedMult('stockton-eight-punch-mix') });
       // Situational Stockton Slap: flavorful and real, strongly penalized if just thrown so it is never spammed.
       const slapWeight = (hasStocktonSlap ? 0.13 : 0.07) * (isStockton ? 1.5 : 0.7) * (side.lastStrikeThrown === 'stockton-slap' ? 0.14 : 1);
       opts.push({ item: 'stockton-slap', weight: slapWeight });
@@ -515,17 +559,31 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
       opts.push({ item: 'side-step-counter-hook-cross', weight: pocketComboBudget * 0.14 * jb * learnedMult('side-step-counter-hook-cross') });
     }
     if (isStockton || favStrikeSet.size > 0 || hasStocktonSlap) {
-      const roundEsc = isStockton ? 1 + Math.min(4, st.round - 1) * 0.12 : 1;
-      const flurryReady = opp.stunSecondsRemaining > 0 || opp.stamina < 46 || opp.damage.body >= 28;
+      const roundEsc =
+        isStockton && (st.round === 3 || st.round === 5) && side.base.cardio >= 70 && side.stamina >= 32
+          ? 1.32
+          : isStockton && st.round >= 4 && side.base.cardio >= 68 && side.stamina >= 30
+            ? 1.2
+            : isStockton && side.stamina < 28
+              ? 0.72
+              : isStockton
+                ? 1 + Math.min(2, st.round - 1) * 0.06
+                : 1;
+      const flurryReady = opp.stunSecondsRemaining > 0 || opp.stamina < 48 || opp.damage.body >= 26 || Boolean(st.position.nearFence);
+      const longStamGate = side.stamina >= 44 ? 1.0 : side.stamina >= 30 ? 0.68 : 0.25;
+      const fenceShortBoost = st.position.nearFence ? 1.3 : 1;
+      const antiRepeat = (id: StrikeAction) => (side.lastStrikeThrown === id ? 0.22 : 1);
+      const bodyCue = (opp.headGuardHits ?? 0) >= 2 ? 1.42 : 1;
       const sb = (isStockton ? stocktonComboBias : 0.25) * roundEsc;
-      opts.push({ item: 'jab-cross-jab-cross', weight: pocketComboBudget * 0.16 * sb * learnedMult('jab-cross-jab-cross') });
-      opts.push({ item: 'double-jab-cross-hook', weight: pocketComboBudget * 0.13 * sb * learnedMult('double-jab-cross-hook') });
-      opts.push({ item: 'jab-body-cross-head-hook', weight: pocketComboBudget * 0.15 * sb * learnedMult('jab-body-cross-head-hook') });
-      opts.push({ item: 'body-hook-head-hook-cross', weight: pocketComboBudget * 0.15 * sb * learnedMult('body-hook-head-hook-cross') });
-      opts.push({ item: 'jab-cross-body-hook-head-hook', weight: pocketComboBudget * 0.14 * sb * learnedMult('jab-cross-body-hook-head-hook') });
-      opts.push({ item: 'jab-cross-body-hook-cross-hook', weight: pocketComboBudget * 0.13 * sb * (flurryReady ? 1.6 : 0.95) * learnedMult('jab-cross-body-hook-cross-hook') });
-      opts.push({ item: 'double-jab-cross-lead-hook-body-head', weight: pocketComboBudget * 0.11 * sb * (flurryReady ? 1.75 : 0.9) * learnedMult('double-jab-cross-lead-hook-body-head') });
-      opts.push({ item: 'stockton-seven-punch-flurry', weight: pocketComboBudget * 0.08 * sb * (flurryReady ? 2.15 : 0.72) * learnedMult('stockton-seven-punch-flurry') });
+      opts.push({ item: 'jab-cross-jab-cross', weight: pocketComboBudget * 0.16 * sb * antiRepeat('jab-cross-jab-cross') * learnedMult('jab-cross-jab-cross') });
+      opts.push({ item: 'double-jab-cross-hook', weight: pocketComboBudget * 0.13 * sb * antiRepeat('double-jab-cross-hook') * learnedMult('double-jab-cross-hook') });
+      opts.push({ item: 'jab-body-cross-head-hook', weight: pocketComboBudget * 0.15 * sb * fenceShortBoost * bodyCue * antiRepeat('jab-body-cross-head-hook') * learnedMult('jab-body-cross-head-hook') });
+      opts.push({ item: 'body-hook-head-hook-cross', weight: pocketComboBudget * 0.15 * sb * fenceShortBoost * bodyCue * antiRepeat('body-hook-head-hook-cross') * learnedMult('body-hook-head-hook-cross') });
+      opts.push({ item: 'jab-cross-body-hook-head-hook', weight: pocketComboBudget * 0.14 * sb * fenceShortBoost * bodyCue * antiRepeat('jab-cross-body-hook-head-hook') * learnedMult('jab-cross-body-hook-head-hook') });
+      opts.push({ item: 'jab-cross-body-hook-cross-hook', weight: pocketComboBudget * 0.13 * sb * longStamGate * bodyCue * (flurryReady ? 1.6 : 0.95) * antiRepeat('jab-cross-body-hook-cross-hook') * learnedMult('jab-cross-body-hook-cross-hook') });
+      opts.push({ item: 'double-jab-cross-lead-hook-body-head', weight: pocketComboBudget * 0.115 * sb * longStamGate * bodyCue * (flurryReady ? 1.75 : 0.9) * antiRepeat('double-jab-cross-lead-hook-body-head') * learnedMult('double-jab-cross-lead-hook-body-head') });
+      opts.push({ item: 'stockton-seven-punch-flurry', weight: pocketComboBudget * 0.09 * sb * longStamGate * (flurryReady ? 2.1 : 0.72) * antiRepeat('stockton-seven-punch-flurry') * learnedMult('stockton-seven-punch-flurry') });
+      opts.push({ item: 'stockton-eight-punch-mix', weight: pocketComboBudget * 0.08 * sb * longStamGate * bodyCue * (flurryReady ? 2.0 : 0.65) * antiRepeat('stockton-eight-punch-mix') * learnedMult('stockton-eight-punch-mix') });
       const slapWeight = (hasStocktonSlap ? 0.15 : 0.08) * (isStockton ? 1.4 : 0.65) * (side.lastStrikeThrown === 'stockton-slap' ? 0.14 : 1);
       opts.push({ item: 'stockton-slap', weight: slapWeight });
     }
@@ -536,7 +594,13 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   }
 
   // A fighter who wants a finish loads up. A cautious one picks safer shots.
-  const commit = clamp(side.plan.finishSeeking * 0.6 + side.aggression * 0.4 + (side.desperate ? 0.3 : 0) - side.plan.caution * 0.25, 0.05, 1);
+  // Frustrated opponents occasionally swing harder with less caution, creating counter openings.
+  const frustrationCommit = (side.frustration ?? 0) >= 25 ? clamp(((side.frustration ?? 0) - 20) * 0.004, 0, 0.22) : 0;
+  const commit = clamp(
+    side.plan.finishSeeking * 0.6 + side.aggression * 0.4 + frustrationCommit + (side.desperate ? 0.3 : 0) - side.plan.caution * 0.25,
+    0.05,
+    1
+  );
   const name = pickWeighted(rng, opts);
 
   let target: 'head' | 'body' | 'leg' = 'head';
@@ -570,12 +634,13 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     name === 'jab-cross-body-hook-cross-hook' ||
     name === 'double-jab-cross-lead-hook-body-head' ||
     name === 'stockton-seven-punch-flurry' ||
+    name === 'stockton-eight-punch-mix' ||
     name === 'body-hook-head-kick' ||
     name === 'straight-lead-cross-side-kick' ||
     name === 'leading-side-kick-cross'
-  ) target = rng.chance(0.55) ? 'body' : 'head';
+  ) target = rng.chance((opp.headGuardHits ?? 0) >= 2 ? 0.68 : 0.55) ? 'body' : 'head';
   else if (name === 'front-kick' || name === 'teep-rear-roundhouse') target = rng.chance(0.55) ? 'body' : 'head';
-  else if (rng.chance(clamp(side.plan.bodyAttack * 0.3, 0.03, 0.3))) target = 'body';
+  else if (rng.chance(clamp(side.plan.bodyAttack * 0.3 + ((opp.headGuardHits ?? 0) >= 2 && isStocktonSide(side) ? 0.16 : 0), 0.03, 0.45))) target = 'body';
 
   const power =
     name === 'jab' || name === 'jeet-tek' || name === 'stockton-slap'
@@ -633,7 +698,8 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
             name === 'jab-cross-body-hook-head-hook' ||
             name === 'jab-cross-body-hook-cross-hook' ||
             name === 'double-jab-cross-lead-hook-body-head' ||
-            name === 'stockton-seven-punch-flurry'
+            name === 'stockton-seven-punch-flurry' ||
+            name === 'stockton-eight-punch-mix'
           ? clamp(commit * 0.78, 0.15, 0.88)
           : clamp(commit, 0.08, 1);
 
@@ -766,10 +832,13 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
         0.22 *
         clamp(1 + side.styleEdge / C.ai.styleEdgeScale, C.ai.unwantedTakedownShare, 1);
 
+  const stocktonFenceClinch =
+    isStocktonSide(side) && pos.range === 'pocket' && (pos.nearFence || (opp.cagePinnedSeconds ?? 0) > 0) ? 1.48 : 1;
   const clinchDesire =
     (side.plan.clinch + (bBiasStanding.clinch ?? 0)) *
     (pos.range === 'pocket' || pos.range === 'boxing' ? 1.25 : 0.4) *
-    (side.wantsGround ? 1.26 : 1);
+    (side.wantsGround ? 1.26 : 1) *
+    stocktonFenceClinch;
 
   // A fighter who wants the fight on the mat walks the opponent down to shooting range, harder
   // the better the ground is for him. Closing only as often as his habits said left a wrestler
@@ -827,13 +896,11 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
   const td = pickWeighted(rng, takedownOptions(st, side));
 
   const clinchBuildBonus = side.fighter.build === 'clinch-fighter' ? 1.28 : 1;
-  const isStocktonClinch =
-    side.fighter.fightingBackground === 'stockton-pressure' ||
-    side.movementStyle === 'stockton-pressure-movement';
-  const stocktonDirtyBoxBonus = isStocktonClinch ? 1.55 : 1;
+  const isStocktonClinch = isStocktonSide(side);
+  const stocktonDirtyBoxBonus = isStocktonClinch ? (fence ? 1.8 : 1.55) : 1;
   const opts: Weighted<Decision>[] = [
     {
-      item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(isStocktonClinch ? 0.56 : 0.45) ? 'body' : 'head', power: isStocktonClinch ? 0.58 : 0.5 },
+      item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(isStocktonClinch ? 0.58 : 0.45) ? 'body' : 'head', power: isStocktonClinch ? 0.58 : 0.5 },
       weight: 1.0 * side.paceTarget * clinchBuildBonus * stocktonDirtyBoxBonus,
     },
     {
