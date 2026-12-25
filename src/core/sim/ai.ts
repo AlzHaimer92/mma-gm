@@ -145,35 +145,56 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   // ground edge alone, against a fixed bar, left a much better grappler standing and trading
   // with an equal striker, so the grappling ratings hardly decided anything.
   side.styleEdge = myGroundEdge - myStandingEdge;
+  const isStockton = isStocktonSide(side);
+  const explicitGrapplingPlan =
+    side.gamePlan.includes('takedown-pressure') ||
+    side.gamePlan.includes('fence-wrestling') ||
+    side.gamePlan.includes('top-control') ||
+    side.gamePlan.includes('submission-hunting');
   const primaryStyle = deriveFighterProfile(side.fighter).primary.key;
+  // Stockton Pressure Fighting is boxing-first with dangerous secondary BJJ: never auto-classify
+  // high submissions into a takedown-chasing BJJ specialist archetype.
   const isBjjSpecialist =
-    primaryStyle === 'bjj-finisher' ||
-    (side.base.submissions >= 72 && side.base.submissions >= side.base.striking - 6);
+    !isStockton &&
+    (primaryStyle === 'bjj-finisher' ||
+      (side.base.submissions >= 72 && side.base.submissions >= side.base.striking - 6));
   const isWrestlingSpecialist =
-    primaryStyle === 'elite-wrestler' ||
-    (side.base.wrestling >= 72 && side.base.wrestling >= side.base.striking - 6);
+    !isStockton &&
+    (primaryStyle === 'elite-wrestler' ||
+      (side.base.wrestling >= 72 && side.base.wrestling >= side.base.striking - 6));
   const isGrapplerArchetype =
-    isBjjSpecialist ||
-    isWrestlingSpecialist ||
-    side.base.grappling >= 74;
+    !isStockton &&
+    (isBjjSpecialist ||
+      isWrestlingSpecialist ||
+      side.base.grappling >= 74);
   const iqRead = side.sub ? clamp(side.sub.fightIq / 100, 0.45, 1.05) : 0.7;
   // A high-TDD striker deters sloppy shots from a weaker wrestler; strong BJJ specialists still look for entries.
   const tddDeterrent =
     opp.base.wrestling >= 78 && side.base.wrestling < opp.base.wrestling - 6
-      ? (isBjjSpecialist ? 0.05 : 0.11) * iqRead
+      ? (isBjjSpecialist ? 0.05 : isStockton ? 0.2 : 0.11) * iqRead
       : 0;
   let groundDesire = side.plan.takedown * 0.5 + side.plan.ground * 0.5;
   groundDesire += clamp(side.styleEdge / C.ai.styleEdgeScale, -0.35, 0.52);
   if (isWrestlingSpecialist) groundDesire += 0.18;
   else if (isBjjSpecialist) groundDesire += 0.17;
   else if (isGrapplerArchetype) groundDesire += 0.11;
-  if (side.base.grappling >= 76 && side.base.submissions >= 72) groundDesire += 0.05;
+  if (!isStockton && side.base.grappling >= 76 && side.base.submissions >= 72) groundDesire += 0.05;
   groundDesire += ((bBias.takedown ?? 0) + (bBias.ground ?? 0)) * 0.45;
   groundDesire -= tddDeterrent;
-  if (side.plan.avoidStrength && myStandingEdge < myGroundEdge) groundDesire += 0.2;
+  if (side.plan.avoidStrength && myStandingEdge < myGroundEdge) groundDesire += isStockton ? 0.12 : 0.2;
   if (side.stamina < 40) groundDesire -= 0.25;
-  if (hurt) groundDesire += 0.28;
-  side.wantsGround = groundDesire > 0.46 + (rng.next() - 0.5) * 0.12;
+  if (hurt) groundDesire += isStockton ? 0.06 : 0.28;
+  if (isStockton) {
+    // Only want the mat deliberately with an explicit grappling plan, hurt opponent, or major edge while losing standing.
+    const bigMatAdvantage = side.styleEdge >= 14 && (myStandingEdge < -4 || explicitGrapplingPlan);
+    const hurtOpening = opp.stunSecondsRemaining > 0 && side.base.submissions >= 68;
+    side.wantsGround =
+      hurtOpening ||
+      (explicitGrapplingPlan && groundDesire > 0.58 + (rng.next() - 0.5) * 0.1) ||
+      bigMatAdvantage;
+  } else {
+    side.wantsGround = groundDesire > 0.46 + (rng.next() - 0.5) * 0.12;
+  }
 
   let distanceDesire = side.plan.distance + (bBias.distance ?? 0) + clamp(side.reachAdvantage / 8, -0.25, 0.3);
   if (side.protectingLead) distanceDesire += 0.18;
@@ -218,7 +239,7 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
       recordAdapt('respect-td-defense');
     }
     // Opponent struggling to stop takedowns: hunt more level changes.
-    if ((side.oppTdLanded ?? 0) >= 2 && myGroundEdge >= myStandingEdge - 6) {
+    if ((side.oppTdLanded ?? 0) >= 2 && myGroundEdge >= (isStockton ? myStandingEdge + 8 : myStandingEdge - 6)) {
       side.wantsGround = true;
       distanceDesire -= 0.12 * read;
       recordAdapt('exploit-weak-tdd');
@@ -234,7 +255,7 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
       recordAdapt('read-repeated-pattern');
     }
     // Behind on strikes with grappling upside.
-    if (side.roundStats.sigStrikesLanded + 4 < opp.roundStats.sigStrikesLanded && myGroundEdge > myStandingEdge - 4) {
+    if (side.roundStats.sigStrikesLanded + (isStockton ? 10 : 4) < opp.roundStats.sigStrikesLanded && myGroundEdge > myStandingEdge + (isStockton ? 6 : -4)) {
       side.wantsGround = side.wantsGround || read > 0.68;
     }
   }
@@ -735,7 +756,9 @@ function takedownOptions(st: FightState, side: SideState): Weighted<WrestlingAct
   };
   // Guard pulls are only considered by genuine BJJ specialists who want the mat and have a submission edge
   // (especially when out-wrestled or struggling to land shots, never blindly when way ahead).
+  // Stockton Pressure fighters keep BJJ as a secondary weapon rather than pulling guard freely.
   const guardPullEligible =
+    !isStocktonSide(side) &&
     isBjj &&
     side.wantsGround &&
     !side.protectingLead &&
@@ -803,25 +826,41 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
   // The size of the grappling edge decides how hard a fighter chases the takedown, not only
   // whether they want it at all. One who does not want the mat still shoots now and then, and
   // less again when the mat favours the opponent: a striker does not shoot on a better grappler.
+  const isStockton = isStocktonSide(side);
+  const explicitGrapplingPlan =
+    side.gamePlan.includes('takedown-pressure') ||
+    side.gamePlan.includes('fence-wrestling') ||
+    side.gamePlan.includes('top-control') ||
+    side.gamePlan.includes('submission-hunting');
   const styleKey = side.styleKey ?? deriveFighterProfile(side.fighter).primary.key;
-  const isBjjSpecialist = styleKey === 'bjj-finisher' || (side.base.submissions >= 72 && side.base.submissions >= side.base.striking - 6);
-  const isWrestlerSpecialist = styleKey === 'elite-wrestler' || (side.base.wrestling >= 72 && side.base.wrestling >= side.base.striking - 6);
+  const isBjjSpecialist =
+    !isStockton &&
+    (styleKey === 'bjj-finisher' || (side.base.submissions >= 72 && side.base.submissions >= side.base.striking - 6));
+  const isWrestlerSpecialist =
+    !isStockton &&
+    (styleKey === 'elite-wrestler' || (side.base.wrestling >= 72 && side.base.wrestling >= side.base.striking - 6));
   const grapplingSpecialistBoost =
     isWrestlerSpecialist
       ? 1.32
       : isBjjSpecialist
         ? 1.3
-        : side.base.grappling >= 74
+        : !isStockton && side.base.grappling >= 74
           ? 1.18
           : 1;
   // Strong TDD strikers discourage blind low-percentage shoots, scaled by fight IQ.
   const smartTddCheck =
     opp.base.wrestling >= 78 && side.base.wrestling < opp.base.wrestling - 8 && !isBjjSpecialist
-      ? clamp(1 - ((side.sub?.fightIq ?? 60) / 100) * 0.28, 0.72, 0.92)
+      ? clamp(1 - ((side.sub?.fightIq ?? 60) / 100) * (isStockton ? 0.42 : 0.28), isStockton ? 0.52 : 0.72, 0.92)
       : 1;
   const bjjFloor = isBjjSpecialist ? 0.14 : 0;
   const bBiasStanding = buildAiBias(side.fighter.build);
-  const takedownDesire =
+  const stocktonTdOpening =
+    opp.stunSecondsRemaining > 0 ||
+    opp.damage.balance >= 12 ||
+    opp.stamina < 38 ||
+    (opp.oppMissedStrikes ?? 0) >= 4 ||
+    side.styleEdge >= 12;
+  let takedownDesire =
     side.wantsGround && pos.range !== 'long'
       ? (Math.max(side.plan.takedown + (bBiasStanding.takedown ?? 0), 0.38 + bjjFloor) + clamp(side.styleEdge / C.ai.styleEdgeScale, 0, 0.6)) *
         (1.24 + (side.desperate ? 0.38 : 0)) *
@@ -832,8 +871,30 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
         0.22 *
         clamp(1 + side.styleEdge / C.ai.styleEdgeScale, C.ai.unwantedTakedownShare, 1);
 
+  if (isStockton) {
+    // Target ~10% opportunistic takedowns: stay low during clean boxing exchanges, rise on real openings.
+    const tdBase = explicitGrapplingPlan ? 0.78 : stocktonTdOpening ? 0.62 : 0.26;
+    const edgeFactor = clamp(1 + side.styleEdge / 42, 0.55, 1.55);
+    const openingBoost =
+      (opp.stunSecondsRemaining > 0 ? 1.55 : 1) *
+      (opp.damage.balance >= 12 ? 1.3 : 1) *
+      (opp.stamina < 38 ? 1.25 : 1);
+    const oppWrestlerDeter = opp.base.wrestling >= side.base.wrestling + 10 && opp.stunSecondsRemaining <= 0 ? 0.62 : 1;
+    takedownDesire = clamp(
+      tdBase *
+        Math.max(side.plan.takedown, 0.35) *
+        edgeFactor *
+        openingBoost *
+        oppWrestlerDeter *
+        smartTddCheck *
+        clamp(side.stamina / 55, 0.35, 1.1),
+      0.04,
+      side.wantsGround ? 0.95 : 0.58
+    );
+  }
+
   const stocktonFenceClinch =
-    isStocktonSide(side) && pos.range === 'pocket' && (pos.nearFence || (opp.cagePinnedSeconds ?? 0) > 0) ? 1.48 : 1;
+    isStockton && pos.range === 'pocket' && (pos.nearFence || (opp.cagePinnedSeconds ?? 0) > 0) ? 1.52 : isStockton && pos.range === 'boxing' ? 0.85 : 1;
   const clinchDesire =
     (side.plan.clinch + (bBiasStanding.clinch ?? 0)) *
     (pos.range === 'pocket' || pos.range === 'boxing' ? 1.25 : 0.4) *
@@ -844,12 +905,22 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
   // the better the ground is for him. Closing only as often as his habits said left a wrestler
   // at the end of a better striker's jab for a third of the fight, where no takedown exists.
   const groundPull = side.wantsGround ? clamp(side.styleEdge / C.ai.styleEdgeScale, 0, 1) : 0;
+  const stocktonStrikeBoost = isStockton ? (pos.range === 'boxing' || pos.range === 'pocket' ? 1.18 : 1.04) : 1;
 
   const opts: Weighted<Decision>[] = [
-    { item: chooseStandingStrike(st, side, rng), weight: C.ai.strikeChoiceWeight * (0.55 + side.paceTarget) * (side.plan.counter + (bBiasStanding.counter ?? 0) > 0.7 ? 0.82 : 1) },
+    {
+      item: chooseStandingStrike(st, side, rng),
+      weight:
+        C.ai.strikeChoiceWeight *
+        (0.55 + side.paceTarget) *
+        stocktonStrikeBoost *
+        (side.plan.counter + (bBiasStanding.counter ?? 0) > 0.7 ? 0.82 : 1),
+    },
     {
       item: { action: { kind: 'movement', name: wantsCloser ? 'press-forward' : 'circle' }, power: 0, rangeIntent: wantsCloser ? -1 : 0 },
-      weight: wantsCloser ? 1.15 * (side.plan.pressure + Math.max(0, bBiasStanding.pressure ?? 0) + groundPull * C.ai.grapplerClosePressure) : 0.42 * (1 + Math.max(0, bBiasStanding.angleExit ?? 0)),
+      weight: wantsCloser
+        ? 1.15 * (side.plan.pressure + Math.max(0, bBiasStanding.pressure ?? 0) + (isStockton ? 0.22 : 0) + groundPull * C.ai.grapplerClosePressure)
+        : 0.42 * (1 + Math.max(0, bBiasStanding.angleExit ?? 0)),
     },
     {
       item: { action: { kind: 'movement', name: 'retreat' }, power: 0, rangeIntent: 1 },
@@ -915,15 +986,16 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
       // A fighter who would rather not be on the mat with this opponent does not drag him there
       // from the clinch either. Shooting regardless gave a striker minutes of bottom position
       // under him and handed a better grappler the very fight he wanted.
+      // Stockton fighters favor dirty boxing inside the clinch and take down only opportunistically.
       item: { action: { kind: 'wrestle', name: td }, power: 0.75 },
       weight:
         1.58 *
-        Math.max(side.plan.takedown, side.base.submissions >= 74 || side.base.wrestling >= 74 ? 0.48 : 0) *
+        Math.max(side.plan.takedown, !isStocktonClinch && (side.base.submissions >= 74 || side.base.wrestling >= 74) ? 0.48 : 0) *
         (controlling ? 1.38 : 0.62) *
-        (side.base.wrestling >= 72 || side.base.submissions >= 72 || side.base.grappling >= 74 ? 1.26 : 1) *
+        (!isStocktonClinch && (side.base.wrestling >= 72 || side.base.submissions >= 72 || side.base.grappling >= 74) ? 1.26 : 1) *
         (side.fighter.build === 'wrestler' || side.fighter.build === 'clinch-fighter' ? 1.15 : 1) *
         clamp(side.stamina / 50, 0.25, 1.2) *
-        (side.wantsGround ? 1 : C.ai.unwantedTakedownShare),
+        (isStocktonClinch ? (side.wantsGround ? 0.65 : 0.24) : side.wantsGround ? 1 : C.ai.unwantedTakedownShare),
     },
     {
       item: { action: { kind: 'wrestle', name: 'underhook-defense' }, power: 0.3 },
@@ -940,12 +1012,21 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
   ];
 
   if (isStocktonClinch && controlling) {
+    const opp = opponentOf(st, side);
+    const backOpening = opp.stunSecondsRemaining > 0 || opp.damage.balance >= 12 || opp.stamina < 40;
     // Stockton clinch pressure mixes short dirty boxing, body punches, and opportunistic back-takes.
-    opts.push({ item: { action: { kind: 'strike', name: 'uppercut' }, target: 'head', power: 0.62 }, weight: 0.48 * side.paceTarget });
-    opts.push({ item: { action: { kind: 'grapple', name: 'take-back' }, power: 0.7 }, weight: 0.24 * (side.base.submissions / 100) });
+    opts.push({ item: { action: { kind: 'strike', name: 'uppercut' }, target: 'head', power: 0.62 }, weight: 0.58 * side.paceTarget });
+    opts.push({ item: { action: { kind: 'grapple', name: 'take-back' }, power: 0.7 }, weight: (backOpening ? 0.42 : 0.22) * (side.base.submissions / 100) });
   }
   if (fence && controlling) {
-    opts.push({ item: { action: { kind: 'wrestle', name: 'fence-takedown' }, power: 0.8 }, weight: 1.0 * side.plan.takedown * (isStocktonClinch ? 1.15 : 1) });
+    const opp = opponentOf(st, side);
+    const stocktonFenceTdMult =
+      !isStocktonClinch
+        ? 1
+        : opp.stunSecondsRemaining > 0 || opp.damage.balance >= 12 || opp.stamina < 38 || side.wantsGround
+          ? 0.72
+          : 0.35;
+    opts.push({ item: { action: { kind: 'wrestle', name: 'fence-takedown' }, power: 0.8 }, weight: 1.0 * side.plan.takedown * stocktonFenceTdMult });
   }
   if (side.stamina < 32) {
     for (const o of opts) {
