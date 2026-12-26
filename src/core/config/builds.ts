@@ -289,6 +289,22 @@ export const BUILDS: Record<BuildType, BuildProfile> = {
     agingRate: 0.97,
     aiBias: { pace: 0.15, pressure: 0.1, combo: 0.14, distance: 0.05, submission: 0.08, clinch: 0.04 },
   },
+  'viking-berserker-inspired': {
+    id: 'viking-berserker-inspired',
+    label: 'Viking Berserker Inspired Build',
+    description:
+      'Compact, wide, and powerfully built frame with broad shoulders, thick neck and traps, strong chest and upper back, thick forearms, solid core, and explosive hips and thighs built like a power athlete rather than a bodybuilder. Grants no automatic skill bonus.',
+    heightOffset: -0.2,
+    reachOverHeight: 1.4,
+    walkAroundOffset: 3,
+    cutDifficulty: 1.09,
+    leverage: 1.06,
+    fatigue: 1.02,
+    ratingBias: {},
+    takedownLeverage: 1.06,
+    agingRate: 1.01,
+    aiBias: { pressure: 0.14, ground: 0.12, submission: 0.12, clinch: 0.08, combo: 0.08, takedown: 0.04 },
+  },
 };
 
 export const BUILD_LIST: BuildProfile[] = Object.values(BUILDS);

@@ -14,6 +14,7 @@ export type ComboDiscipline =
   | 'kickboxing-muay-thai'
   | 'jkd'
   | 'stockton-pressure'
+  | 'viking-berserker'
   | 'mma'
   | 'grappling-bjj';
 
@@ -22,6 +23,7 @@ export const COMBO_DISCIPLINE_LABEL: Record<ComboDiscipline, string> = {
   'kickboxing-muay-thai': 'Kickboxing & Muay Thai',
   jkd: 'Jeet Kune Do',
   'stockton-pressure': 'Stockton Pressure Fighting',
+  'viking-berserker': 'Viking Berserker',
   mma: 'MMA',
   'grappling-bjj': 'Grappling & BJJ',
 };
@@ -46,12 +48,13 @@ export interface ComboDefinition {
 
 export const MAX_FAVORITE_COMBOS = 5;
 
-const BOXING_BGS: FightingBackgroundId[] = ['boxing', 'stockton-pressure', 'mma', 'kickboxing', 'dutch-kickboxing', 'muay-thai', 'combat-sambo', 'sanda', 'jkd', 'none'];
+const BOXING_BGS: FightingBackgroundId[] = ['boxing', 'stockton-pressure', 'viking-berserker', 'mma', 'kickboxing', 'dutch-kickboxing', 'muay-thai', 'combat-sambo', 'sanda', 'jkd', 'none'];
 const KB_MT_BGS: FightingBackgroundId[] = ['kickboxing', 'dutch-kickboxing', 'muay-thai', 'karate', 'taekwondo', 'sanda', 'mma', 'combat-sambo', 'jkd', 'none'];
 const JKD_BGS: FightingBackgroundId[] = ['jkd', 'karate', 'kickboxing', 'taekwondo', 'sanda'];
 const STOCKTON_BGS: FightingBackgroundId[] = ['stockton-pressure', 'boxing', 'mma', 'bjj', 'none'];
+const VIKING_BERSERKER_BGS: FightingBackgroundId[] = ['viking-berserker', 'bjj', 'mma', 'luta-livre'];
 const MMA_BGS: FightingBackgroundId[] = [
-  'mma', 'boxing', 'stockton-pressure', 'kickboxing', 'dutch-kickboxing', 'muay-thai', 'wrestling', 'freestyle-wrestling',
+  'mma', 'boxing', 'stockton-pressure', 'viking-berserker', 'kickboxing', 'dutch-kickboxing', 'muay-thai', 'wrestling', 'freestyle-wrestling',
   'greco-roman-wrestling', 'sambo', 'combat-sambo', 'sanda', 'jkd', 'judo', 'bjj', 'luta-livre', 'catch-wrestling', 'none',
 ];
 const GRAPPLING_BGS: FightingBackgroundId[] = [
@@ -743,6 +746,65 @@ export const COMBO_CATALOG: ComboDefinition[] = [
     backgrounds: GRAPPLING_BGS,
     positions: ['front-headlock-top', 'boxing-range'],
     description: 'Stuffs an incoming shot into front headlock and immediately drops onto the neck.',
+    keySkill: 'submissions',
+  },
+  // 6. Viking Berserker chains (heavy left hand, explosive entries, aggressive BJJ finishes)
+  {
+    id: 'viking-left-straight-hook',
+    label: 'Pressure Feint -> Heavy Left Straight -> Hook',
+    discipline: 'viking-berserker',
+    kind: 'strike',
+    steps: ['Pressure Feint', 'Heavy Left Straight', 'Hook'],
+    strikeAction: 'jab-cross-hook',
+    backgrounds: VIKING_BERSERKER_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Cuts the cage on an angle and detonates the heavy left hand followed by a tight close-range hook.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'viking-body-head-left-hook',
+    label: 'Body Shot -> Left Hook -> Right Hand Follow',
+    discipline: 'viking-berserker',
+    kind: 'strike',
+    steps: ['Body Shot', 'Left Hook', 'Right Hand Follow'],
+    strikeAction: 'body-hook-head-hook',
+    backgrounds: VIKING_BERSERKER_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Lowers the guard with a ripping body hook before coming upstairs with a heavy left-hand hook.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'viking-left-hand-clinch-entry',
+    label: 'Left Hand Intercept -> Clinch Lock -> Dirty Boxing',
+    discipline: 'viking-berserker',
+    kind: 'mma-chain',
+    steps: ['Left Hand Intercept', 'Clinch Lock', 'Dirty Boxing'],
+    strikeAction: 'hook-cross',
+    backgrounds: VIKING_BERSERKER_BGS,
+    positions: ['boxing-range', 'pocket'],
+    description: 'Punishes an incoming entry with the left hand and crashes straight into upper-body clinch control.',
+    keySkill: 'striking',
+  },
+  {
+    id: 'viking-takedown-back-rnc',
+    label: 'Explosive Takedown -> Aggressive Back Take -> Rear-Naked Choke',
+    discipline: 'viking-berserker',
+    kind: 'grappling-chain',
+    steps: ['Explosive Takedown', 'Back Take', 'Rear-Naked Choke'],
+    backgrounds: VIKING_BERSERKER_BGS,
+    positions: ['boxing-range', 'top-mount', 'back-control'],
+    description: 'Times an explosive shot off heavy pressure, climbs immediately to the back, and hunts the choke.',
+    keySkill: 'submissions',
+  },
+  {
+    id: 'viking-clinch-trip-darce',
+    label: 'Clinch Pressure -> Situational Trip -> Choke Transition',
+    discipline: 'viking-berserker',
+    kind: 'grappling-chain',
+    steps: ['Clinch Pressure', 'Situational Trip', 'Choke Transition'],
+    backgrounds: VIKING_BERSERKER_BGS,
+    positions: ['pocket', 'top-side-control', 'front-headlock-top'],
+    description: 'Drives the opponent into the fence, drops them when balance breaks, and attacks front-headlock chokes.',
     keySkill: 'submissions',
   },
 ];

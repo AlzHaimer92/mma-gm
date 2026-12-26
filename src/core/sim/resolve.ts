@@ -32,6 +32,8 @@ import {
   addDamage,
   GROUND_VALUE,
   isStocktonSide,
+  isVikingBerserkerMovement,
+  isVikingBerserkerSide,
   opponentOf,
   publicPosition,
   resetToStanding,
@@ -332,7 +334,16 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
     defender.movementStyle === 'forward-pressure' ||
     defender.movementStyle === 'stationary-pressure' ||
     defender.movementStyle === 'stockton-pressure-movement' ||
+    defender.movementStyle === 'viking-berserker-movement' ||
     defender.plan.pressure > 0.6;
+  const isVikingAttacker = isVikingBerserkerSide(attacker);
+  const southpawAttacker = attacker.fighter.stance === 'southpaw';
+  const isVikingLeftHand =
+    isVikingAttacker &&
+    zone !== 'ground' &&
+    (southpawAttacker
+      ? name === 'cross' || name === 'overhand' || name === 'hook-cross' || name === 'jab-cross' || name === 'jab-cross-hook' || name === 'body-jab-head-cross' || name === 'jab-slip-counter-cross'
+      : name === 'hook' || name === 'lead-hook-rear-straight' || name === 'body-hook-head-hook' || name === 'jab-cross-hook' || name === 'hook-cross' || name === 'body-punch');
   let jkdBonus = 0;
   if (isLeadingSideKick) {
     const jkdSkill = attacker.sub
@@ -347,6 +358,12 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
       clamp(((jtSkill - 55) / 45) * 4, -1, 4.5) +
       (attacker.fighter.fightingBackground === 'jkd' ? 2.2 : 0) +
       (oppPressuring ? 2.8 : 0);
+  } else if (isVikingLeftHand && oppPressuring) {
+    // Situational left-hand intercept punishing advancing opponents, scaled by timing/striking skill.
+    const timingSkill = attacker.sub
+      ? (attacker.sub.timing * 0.6 + attacker.sub.reaction * 0.4)
+      : attacker.base.striking;
+    jkdBonus = clamp(((timingSkill - 55) / 45) * 2.8, 0, 2.8);
   }
 
   const landChance = clamp(
@@ -399,6 +416,12 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
   if (isStocktonSlap) tags.push('stockton-slap');
   if (isStocktonCombo) tags.push('stockton-pressure');
   if (isStocktonCombo && (target === 'body' || name.includes('body'))) tags.push('body-volume');
+  if (isVikingLeftHand) {
+    tags.push('viking-left-hand');
+    if (oppPressuring && (result === 'clean-land' || result === 'partial-land')) {
+      tags.push('viking-entry-punish');
+    }
+  }
   if (st.position.nearFence && st.position.zone === 'standing' && st.position.range === 'pocket') {
     tags.push('fence-work');
   }
@@ -649,9 +672,11 @@ export function resolveStrike(ctx: ResolveCtx, attacker: SideState, dec: Decisio
       : 0;
     const balancePunish = attacker.damage.balance > 12 ? 0.06 : 0;
     const frustrationOpenness = (attacker.frustration ?? 0) >= 25 ? clamp(((attacker.frustration ?? 0) - 20) * 0.0022, 0, 0.12) : 0;
+    const vikingRiskExposure = isVikingAttacker ? 1.14 : 1;
     const counterChance = clamp(
       (C.striking.counterBase + defender.tendencies.counter * C.striking.counterTendencyScale + subCounterBoost + balancePunish + frustrationOpenness) *
         exposure *
+        vikingRiskExposure *
         (defender.stunSecondsRemaining > 0 ? 0.3 : 1),
       0,
       0.56
@@ -1757,15 +1782,24 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
   const bodyMobilityDrag = clamp((actor.damage.body - 12) / 110, 0, 0.34);
   const mobility = clamp(1 - legs / 70 - bodyMobilityDrag, 0.28, 1);
   const oppIsStockton = isStocktonSide(defender);
+  const oppIsVikingMove = isVikingBerserkerMovement(defender);
 
   switch (action.name) {
     case 'press-forward': {
       const isStocktonMove = actor.movementStyle === 'stockton-pressure-movement' || isStocktonSide(actor);
+      const isVikingMove = isVikingBerserkerMovement(actor);
       const moveCostMult = actor.movementStyle === 'stockton-pressure-movement' ? 0.86 : 1;
       spendStamina(actor, C.stamina.costs.pressureMovement * 1.4 * moveCostMult);
       const cur = RANGES.indexOf(pos.range);
       const opposition = effective(st, defender, 'strike-defense') - effective(st, actor, 'strike-offense');
-      const pressureBonus = actor.movementStyle === 'stockton-pressure-movement' ? 0.1 : actor.movementStyle === 'forward-pressure' ? 0.05 : 0;
+      const pressureBonus =
+        actor.movementStyle === 'stockton-pressure-movement'
+          ? 0.1
+          : isVikingMove
+            ? 0.08
+            : actor.movementStyle === 'forward-pressure'
+              ? 0.05
+              : 0;
       const p = clamp(0.62 * mobility + pressureBonus - opposition * 0.008, 0.15, 0.92);
       if (pos.zone === 'standing' && ctx.rng.chance(p) && cur < RANGES.length - 1) {
         const prevRange = pos.range;
@@ -1780,6 +1814,16 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
             if ((defender.cagePinnedSeconds ?? 0) >= 4.5) {
               maybeEscalateFrustration(ctx, actor, defender, 4.5, tags);
             }
+          }
+        } else if (isVikingMove) {
+          tags.push('heavy-pressure');
+          if ((prevRange === 'long' || prevRange === 'kick') && actor.stamina >= 35) {
+            tags.push('viking-explosive-entry');
+          }
+          if (prevRange === 'boxing' && pos.range === 'pocket') {
+            pos.nearFence = true;
+            defender.cagePinnedSeconds = (defender.cagePinnedSeconds ?? 0) + 2.2;
+            tags.push('cage-cutoff', 'fence-pin');
           }
         } else if (prevRange === 'boxing' && pos.range === 'pocket' && ctx.rng.chance(0.45)) {
           pos.nearFence = true;
@@ -1797,7 +1841,7 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
         const wasFence = pos.clinchKind === 'fence';
         const atk = effective(st, actor, 'clinch');
         const def = effective(st, defender, 'clinch');
-        const fenceHold = wasFence && oppIsStockton ? 0.08 : 0;
+        const fenceHold = wasFence && (oppIsStockton || oppIsVikingMove) ? 0.08 : 0;
         if (ctx.rng.chance(clamp(sigmoid((atk - def) / C.grappleSpread) * 0.8 - fenceHold, 0.1, 0.85))) {
           resetToStanding(pos, 'boxing');
           actor.cagePinnedSeconds = 0;
@@ -1812,9 +1856,11 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
         const cutoffPenalty =
           pos.nearFence && oppIsStockton
             ? clamp(0.14 + ((defender.sub?.footwork ?? 55) - 55) * 0.003, 0.08, 0.28)
-            : pos.nearFence
-              ? 0.08
-              : 0;
+            : pos.nearFence && oppIsVikingMove
+              ? clamp(0.12 + ((defender.sub?.footwork ?? 55) - 55) * 0.003, 0.07, 0.24)
+              : pos.nearFence
+                ? 0.08
+                : 0;
         if (ctx.rng.chance(clamp(0.7 * mobility - cutoffPenalty, 0.2, 0.92))) {
           const prevNearFence = Boolean(pos.nearFence);
           pos.range = RANGES[cur - 1];
@@ -1837,15 +1883,19 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
       spendStamina(actor, C.stamina.costs.pressureMovement * 0.7);
       pos.inactivitySeconds += timeUsed * 0.4;
       if (actor.movementStyle === 'jkd-intercepting') tags.push('jkd-angle-control');
+      if (isVikingBerserkerMovement(actor)) {
+        tags.push('viking-lateral', 'viking-angle');
+        if (pos.nearFence) tags.push('cage-cutoff');
+      }
       // Lateral circling is the realistic escape route off the fence.
       if (pos.nearFence) {
         const escapeEdge = ((actor.sub?.footwork ?? 55) - (defender.sub?.footwork ?? 55)) * 0.006;
-        const escapeChance = clamp((oppIsStockton ? 0.42 : 0.56) * mobility + escapeEdge, 0.18, 0.85);
+        const escapeChance = clamp(((oppIsStockton || oppIsVikingMove) ? 0.42 : 0.56) * mobility + escapeEdge, 0.18, 0.85);
         if (ctx.rng.chance(escapeChance)) {
           pos.nearFence = false;
           actor.cagePinnedSeconds = 0;
           tags.push('fence-escape');
-        } else if (oppIsStockton) {
+        } else if (oppIsStockton || oppIsVikingMove) {
           tags.push('fence-cutoff');
         }
       }
@@ -1856,6 +1906,7 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
       timeUsed = C.timeCost.feint;
       tags.push('feint');
       if (actor.movementStyle === 'jkd-intercepting') tags.push('jkd-angle-control');
+      if (isVikingBerserkerMovement(actor)) tags.push('viking-angle');
       break;
     }
     case 'reset': {
@@ -1863,7 +1914,7 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
         const wasFence = pos.clinchKind === 'fence';
         const atk = effective(st, actor, 'clinch');
         const def = effective(st, defender, 'clinch');
-        const fenceHold = wasFence && oppIsStockton ? 0.08 : 0;
+        const fenceHold = wasFence && (oppIsStockton || oppIsVikingMove) ? 0.08 : 0;
         if (ctx.rng.chance(clamp(sigmoid((atk - def) / C.grappleSpread) * 0.75 - fenceHold, 0.1, 0.85))) {
           resetToStanding(pos, 'boxing');
           actor.cagePinnedSeconds = 0;
@@ -1887,6 +1938,11 @@ export function resolveMovement(ctx: ResolveCtx, actor: SideState, dec: Decision
       actor.stamina = clamp(actor.stamina + 1.4, 0, C.stamina.max);
       pos.inactivitySeconds += timeUsed;
       tags.push('recover');
+      if (isVikingBerserkerMovement(actor)) {
+        actor.damage.balance = Math.max(0, actor.damage.balance - 1.5);
+        actor.composureShake = Math.max(0, (actor.composureShake ?? 0) - 0.12);
+        tags.push('controlled-recovery');
+      }
       break;
     }
   }

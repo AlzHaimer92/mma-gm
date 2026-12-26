@@ -303,6 +303,17 @@ export function isStocktonSide(side: SideState): boolean {
   );
 }
 
+export function isVikingBerserkerSide(side: SideState): boolean {
+  return side.fighter.fightingBackground === 'viking-berserker';
+}
+
+export function isVikingBerserkerMovement(side: SideState): boolean {
+  return (
+    side.movementStyle === 'viking-berserker-movement' ||
+    side.fighter.fightingBackground === 'viking-berserker'
+  );
+}
+
 export function startingPosition(): PositionState {
   return {
     zone: 'standing',

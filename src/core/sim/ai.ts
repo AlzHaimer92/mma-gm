@@ -5,7 +5,7 @@ import { COMBO_BY_ID } from '../config/combos';
 import { clamp, Rng } from '../rng';
 import type { FightAction, StrikeAction, SubmissionName, WrestlingAction } from '../types/fight';
 import { effective } from './effective';
-import { GROUND_VALUE, isStocktonSide, opponentOf, publicPosition, totalLegDamage, type FightState, type SideState } from './state';
+import { GROUND_VALUE, isStocktonSide, isVikingBerserkerMovement, isVikingBerserkerSide, opponentOf, publicPosition, totalLegDamage, type FightState, type SideState } from './state';
 import { deriveFighterProfile, tacticalReadQuality } from '../world/profiles';
 import { MOVEMENT_STYLE_META } from '../config/attributes';
 
@@ -146,6 +146,7 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   // with an equal striker, so the grappling ratings hardly decided anything.
   side.styleEdge = myGroundEdge - myStandingEdge;
   const isStockton = isStocktonSide(side);
+  const isViking = isVikingBerserkerSide(side);
   const explicitGrapplingPlan =
     side.gamePlan.includes('takedown-pressure') ||
     side.gamePlan.includes('fence-wrestling') ||
@@ -154,16 +155,20 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   const primaryStyle = deriveFighterProfile(side.fighter).primary.key;
   // Stockton Pressure Fighting is boxing-first with dangerous secondary BJJ: never auto-classify
   // high submissions into a takedown-chasing BJJ specialist archetype.
+  // Viking Berserker hunts aggressive BJJ finishes once on the mat, but keeps takedowns situational.
   const isBjjSpecialist =
     !isStockton &&
+    !isViking &&
     (primaryStyle === 'bjj-finisher' ||
       (side.base.submissions >= 72 && side.base.submissions >= side.base.striking - 6));
   const isWrestlingSpecialist =
     !isStockton &&
+    !isViking &&
     (primaryStyle === 'elite-wrestler' ||
       (side.base.wrestling >= 72 && side.base.wrestling >= side.base.striking - 6));
   const isGrapplerArchetype =
     !isStockton &&
+    !isViking &&
     (isBjjSpecialist ||
       isWrestlingSpecialist ||
       side.base.grappling >= 74);
@@ -171,14 +176,14 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
   // A high-TDD striker deters sloppy shots from a weaker wrestler; strong BJJ specialists still look for entries.
   const tddDeterrent =
     opp.base.wrestling >= 78 && side.base.wrestling < opp.base.wrestling - 6
-      ? (isBjjSpecialist ? 0.05 : isStockton ? 0.2 : 0.11) * iqRead
+      ? (isBjjSpecialist ? 0.05 : isStockton ? 0.2 : isViking ? 0.16 : 0.11) * iqRead
       : 0;
   let groundDesire = side.plan.takedown * 0.5 + side.plan.ground * 0.5;
   groundDesire += clamp(side.styleEdge / C.ai.styleEdgeScale, -0.35, 0.52);
   if (isWrestlingSpecialist) groundDesire += 0.18;
   else if (isBjjSpecialist) groundDesire += 0.17;
   else if (isGrapplerArchetype) groundDesire += 0.11;
-  if (!isStockton && side.base.grappling >= 76 && side.base.submissions >= 72) groundDesire += 0.05;
+  if (!isStockton && !isViking && side.base.grappling >= 76 && side.base.submissions >= 72) groundDesire += 0.05;
   groundDesire += ((bBias.takedown ?? 0) + (bBias.ground ?? 0)) * 0.45;
   groundDesire -= tddDeterrent;
   if (side.plan.avoidStrength && myStandingEdge < myGroundEdge) groundDesire += isStockton ? 0.12 : 0.2;
@@ -192,6 +197,15 @@ export function updateTactics(st: FightState, side: SideState, rng: Rng): void {
       hurtOpening ||
       (explicitGrapplingPlan && groundDesire > 0.58 + (rng.next() - 0.5) * 0.1) ||
       bigMatAdvantage;
+  } else if (isViking) {
+    // Situational takedowns (~10% standing weight): pursue the mat when hurt/opening/clear edge exists, not blindly.
+    const bigMatEdge = side.styleEdge >= 9 && myStandingEdge < 4;
+    const opening = opp.stunSecondsRemaining > 0 || opp.damage.balance >= 12 || opp.stamina < 42;
+    side.wantsGround =
+      opening ||
+      bigMatEdge ||
+      (explicitGrapplingPlan && groundDesire > 0.52 + (rng.next() - 0.5) * 0.1) ||
+      groundDesire > 0.62 + (rng.next() - 0.5) * 0.12;
   } else {
     side.wantsGround = groundDesire > 0.46 + (rng.next() - 0.5) * 0.12;
   }
@@ -386,6 +400,7 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
   const isStockton =
     side.fighter.fightingBackground === 'stockton-pressure' ||
     side.movementStyle === 'stockton-pressure-movement';
+  const isViking = isVikingBerserkerSide(side);
   const hasStocktonSlap = (side.fighter.signatureTechniques ?? []).includes('sig-stockton-slap');
   const opp = opponentOf(st, side);
   const oppPressuring =
@@ -393,6 +408,7 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     opp.movementStyle === 'forward-pressure' ||
     opp.movementStyle === 'stationary-pressure' ||
     opp.movementStyle === 'stockton-pressure-movement' ||
+    opp.movementStyle === 'viking-berserker-movement' ||
     opp.plan.pressure > 0.6;
   const jkdComboBias = isJkd ? 2.1 : 0;
   const stocktonComboBias = isStockton ? 2.15 : 0;
@@ -406,6 +422,7 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     side.movementStyle === 'forward-pressure' ||
     side.movementStyle === 'stationary-pressure' ||
     side.movementStyle === 'stockton-pressure-movement' ||
+    side.movementStyle === 'viking-berserker-movement' ||
     side.plan.pressure > 0.65;
   const buildBias = buildAiBias(side.fighter.build);
   const comboBoost = 1 + (buildBias.combo ?? 0);
@@ -612,6 +629,29 @@ function chooseStandingStrike(st: FightState, side: SideState, rng: Rng): Decisi
     opts.push({ item: 'knee', weight: 0.26 * side.tendencies.clinch * muayThaiClinchBias });
     opts.push({ item: 'uppercut', weight: 0.7 * boxerBias });
     opts.push({ item: 'spinning-elbow', weight: 0.05 * side.tendencies.riskTolerance * (side.desperate ? 2 : 1) * muayThaiClinchBias });
+  }
+
+  // Viking Berserker striking flavor: emphasizes dangerous left-hand straights/hooks/intercepts
+  // while keeping right-hand and other strikes active in rotation.
+  if (isViking) {
+    const southpaw = side.fighter.stance === 'southpaw';
+    const leftHandBoost = (a: StrikeAction): number => {
+      if (southpaw) {
+        if (a === 'cross' || a === 'overhand' || a === 'hook-cross' || a === 'jab-cross' || a === 'jab-cross-hook' || a === 'body-jab-head-cross' || a === 'jab-slip-counter-cross') {
+          return oppPressuring ? 1.55 : 1.38;
+        }
+        if (a === 'hook' || a === 'body-hook-head-hook') return 1.2;
+      } else {
+        if (a === 'hook' || a === 'lead-hook-rear-straight' || a === 'body-hook-head-hook' || a === 'jab-cross-hook' || a === 'hook-cross' || a === 'body-punch') {
+          return oppPressuring ? 1.52 : 1.34;
+        }
+        if (a === 'jab' || a === 'cross' || a === 'overhand') return 1.16;
+      }
+      return 1;
+    };
+    for (const o of opts) {
+      o.weight *= leftHandBoost(o.item);
+    }
   }
 
   // A fighter who wants a finish loads up. A cautious one picks safer shots.
@@ -827,6 +867,8 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
   // whether they want it at all. One who does not want the mat still shoots now and then, and
   // less again when the mat favours the opponent: a striker does not shoot on a better grappler.
   const isStockton = isStocktonSide(side);
+  const isViking = isVikingBerserkerSide(side);
+  const isVikingMove = isVikingBerserkerMovement(side);
   const explicitGrapplingPlan =
     side.gamePlan.includes('takedown-pressure') ||
     side.gamePlan.includes('fence-wrestling') ||
@@ -835,22 +877,24 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
   const styleKey = side.styleKey ?? deriveFighterProfile(side.fighter).primary.key;
   const isBjjSpecialist =
     !isStockton &&
+    !isViking &&
     (styleKey === 'bjj-finisher' || (side.base.submissions >= 72 && side.base.submissions >= side.base.striking - 6));
   const isWrestlerSpecialist =
     !isStockton &&
+    !isViking &&
     (styleKey === 'elite-wrestler' || (side.base.wrestling >= 72 && side.base.wrestling >= side.base.striking - 6));
   const grapplingSpecialistBoost =
     isWrestlerSpecialist
       ? 1.32
       : isBjjSpecialist
         ? 1.3
-        : !isStockton && side.base.grappling >= 74
+        : !isStockton && !isViking && side.base.grappling >= 74
           ? 1.18
           : 1;
   // Strong TDD strikers discourage blind low-percentage shoots, scaled by fight IQ.
   const smartTddCheck =
     opp.base.wrestling >= 78 && side.base.wrestling < opp.base.wrestling - 8 && !isBjjSpecialist
-      ? clamp(1 - ((side.sub?.fightIq ?? 60) / 100) * (isStockton ? 0.42 : 0.28), isStockton ? 0.52 : 0.72, 0.92)
+      ? clamp(1 - ((side.sub?.fightIq ?? 60) / 100) * (isStockton ? 0.42 : isViking ? 0.36 : 0.28), isStockton ? 0.52 : isViking ? 0.58 : 0.72, 0.92)
       : 1;
   const bjjFloor = isBjjSpecialist ? 0.14 : 0;
   const bBiasStanding = buildAiBias(side.fighter.build);
@@ -891,21 +935,54 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
       0.04,
       side.wantsGround ? 0.95 : 0.58
     );
+  } else if (isViking) {
+    // Target ~10% situational takedowns: evaluate opponent TDD, distance, stamina, and real openings.
+    const vikingTdOpening =
+      opp.stunSecondsRemaining > 0 ||
+      opp.damage.balance >= 12 ||
+      opp.stamina < 40 ||
+      Boolean(pos.nearFence) ||
+      side.styleEdge >= 10;
+    const rangeGate = pos.range === 'boxing' || pos.range === 'pocket' ? 1.0 : 0.42;
+    const tdBase = explicitGrapplingPlan ? 0.72 : vikingTdOpening ? 0.56 : 0.24;
+    const edgeFactor = clamp(1 + side.styleEdge / 40, 0.5, 1.5);
+    const openingBoost =
+      (opp.stunSecondsRemaining > 0 ? 1.48 : 1) *
+      (opp.damage.balance >= 12 ? 1.28 : 1) *
+      (pos.nearFence ? 1.18 : 1) *
+      (opp.stamina < 40 ? 1.2 : 1);
+    const oppWrestlerDeter = opp.base.wrestling >= side.base.wrestling + 10 && opp.stunSecondsRemaining <= 0 ? 0.65 : 1;
+    takedownDesire = clamp(
+      tdBase *
+        rangeGate *
+        Math.max(side.plan.takedown, 0.32) *
+        edgeFactor *
+        openingBoost *
+        oppWrestlerDeter *
+        smartTddCheck *
+        clamp(side.stamina / 55, 0.3, 1.15),
+      0.04,
+      side.wantsGround ? 0.9 : 0.56
+    );
   }
 
   const stocktonFenceClinch =
     isStockton && pos.range === 'pocket' && (pos.nearFence || (opp.cagePinnedSeconds ?? 0) > 0) ? 1.52 : isStockton && pos.range === 'boxing' ? 0.85 : 1;
+  const vikingClinchMult =
+    isViking && pos.range === 'pocket' ? 1.38 : isViking && pos.range === 'boxing' ? 1.12 : 1;
   const clinchDesire =
     (side.plan.clinch + (bBiasStanding.clinch ?? 0)) *
     (pos.range === 'pocket' || pos.range === 'boxing' ? 1.25 : 0.4) *
     (side.wantsGround ? 1.26 : 1) *
-    stocktonFenceClinch;
+    stocktonFenceClinch *
+    vikingClinchMult;
 
   // A fighter who wants the fight on the mat walks the opponent down to shooting range, harder
   // the better the ground is for him. Closing only as often as his habits said left a wrestler
   // at the end of a better striker's jab for a third of the fight, where no takedown exists.
   const groundPull = side.wantsGround ? clamp(side.styleEdge / C.ai.styleEdgeScale, 0, 1) : 0;
   const stocktonStrikeBoost = isStockton ? (pos.range === 'boxing' || pos.range === 'pocket' ? 1.18 : 1.04) : 1;
+  const vikingStrikeBoost = isViking ? (pos.range === 'boxing' || pos.range === 'pocket' ? 1.14 : 1.02) : 1;
 
   const opts: Weighted<Decision>[] = [
     {
@@ -914,13 +991,14 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
         C.ai.strikeChoiceWeight *
         (0.55 + side.paceTarget) *
         stocktonStrikeBoost *
+        vikingStrikeBoost *
         (side.plan.counter + (bBiasStanding.counter ?? 0) > 0.7 ? 0.82 : 1),
     },
     {
       item: { action: { kind: 'movement', name: wantsCloser ? 'press-forward' : 'circle' }, power: 0, rangeIntent: wantsCloser ? -1 : 0 },
       weight: wantsCloser
-        ? 1.15 * (side.plan.pressure + Math.max(0, bBiasStanding.pressure ?? 0) + (isStockton ? 0.22 : 0) + groundPull * C.ai.grapplerClosePressure)
-        : 0.42 * (1 + Math.max(0, bBiasStanding.angleExit ?? 0)),
+        ? 1.15 * (side.plan.pressure + Math.max(0, bBiasStanding.pressure ?? 0) + (isStockton ? 0.22 : 0) + (isVikingMove ? 0.34 : 0) + groundPull * C.ai.grapplerClosePressure)
+        : 0.42 * (1 + Math.max(0, bBiasStanding.angleExit ?? 0) + (isVikingMove ? 0.42 : 0)),
     },
     {
       item: { action: { kind: 'movement', name: 'retreat' }, power: 0, rangeIntent: 1 },
@@ -936,10 +1014,16 @@ function chooseStandingAction(st: FightState, side: SideState, rng: Rng): Decisi
       weight: 0.24 * (side.plan.distance + Math.max(0, bBiasStanding.angleExit ?? 0) * 1.4),
     },
   ];
+  if (isVikingMove && side.stamina >= 28 && side.stamina < 62 && !wantsCloser) {
+    opts.push({ item: { action: { kind: 'movement', name: 'recover' }, power: 0 }, weight: 0.22 });
+  }
+  if (isVikingMove && pos.range === 'boxing') {
+    opts.push({ item: { action: { kind: 'movement', name: 'press-forward' }, power: 0, rangeIntent: -1 }, weight: 0.56 });
+  }
 
   if (pos.range !== 'long') {
     const td = pickWeighted(rng, takedownOptions(st, side));
-    opts.push({ item: { action: { kind: 'wrestle', name: td }, power: 0.7 }, weight: 1.25 * takedownDesire });
+    opts.push({ item: { action: { kind: 'wrestle', name: td }, power: isViking ? 0.78 : 0.7 }, weight: 1.25 * takedownDesire });
     opts.push({
       item: { action: { kind: 'wrestle', name: 'body-lock' }, power: 0.5, rangeIntent: -1 },
       weight: clinchDesire,
@@ -968,19 +1052,20 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
 
   const clinchBuildBonus = side.fighter.build === 'clinch-fighter' ? 1.28 : 1;
   const isStocktonClinch = isStocktonSide(side);
-  const stocktonDirtyBoxBonus = isStocktonClinch ? (fence ? 1.8 : 1.55) : 1;
+  const isVikingClinch = isVikingBerserkerSide(side);
+  const stocktonDirtyBoxBonus = isStocktonClinch ? (fence ? 1.8 : 1.55) : isVikingClinch ? 1.28 : 1;
   const opts: Weighted<Decision>[] = [
     {
-      item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(isStocktonClinch ? 0.58 : 0.45) ? 'body' : 'head', power: isStocktonClinch ? 0.58 : 0.5 },
+      item: { action: { kind: 'strike', name: 'clinch-strike' }, target: rng.chance(isStocktonClinch ? 0.58 : 0.45) ? 'body' : 'head', power: isStocktonClinch ? 0.58 : isVikingClinch ? 0.62 : 0.5 },
       weight: 1.0 * side.paceTarget * clinchBuildBonus * stocktonDirtyBoxBonus,
     },
     {
       item: { action: { kind: 'strike', name: 'knee' }, target: rng.chance(0.55) ? 'body' : 'head', power: 0.75 },
-      weight: 0.7 * side.tendencies.clinch * (controlling ? 1.3 : 0.6) * clinchBuildBonus,
+      weight: 0.7 * side.tendencies.clinch * (controlling ? 1.3 : 0.6) * clinchBuildBonus * (isVikingClinch ? 1.2 : 1),
     },
     {
       item: { action: { kind: 'strike', name: 'elbow' }, target: 'head', power: 0.7 },
-      weight: 0.4 * side.tendencies.clinch * (controlling ? 1.2 : 0.5) * clinchBuildBonus,
+      weight: 0.4 * side.tendencies.clinch * (controlling ? 1.2 : 0.5) * clinchBuildBonus * (isVikingClinch ? 1.18 : 1),
     },
     {
       // A fighter who would rather not be on the mat with this opponent does not drag him there
@@ -990,12 +1075,12 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
       item: { action: { kind: 'wrestle', name: td }, power: 0.75 },
       weight:
         1.58 *
-        Math.max(side.plan.takedown, !isStocktonClinch && (side.base.submissions >= 74 || side.base.wrestling >= 74) ? 0.48 : 0) *
+        Math.max(side.plan.takedown, !isStocktonClinch && !isVikingClinch && (side.base.submissions >= 74 || side.base.wrestling >= 74) ? 0.48 : 0) *
         (controlling ? 1.38 : 0.62) *
-        (!isStocktonClinch && (side.base.wrestling >= 72 || side.base.submissions >= 72 || side.base.grappling >= 74) ? 1.26 : 1) *
+        (!isStocktonClinch && !isVikingClinch && (side.base.wrestling >= 72 || side.base.submissions >= 72 || side.base.grappling >= 74) ? 1.26 : 1) *
         (side.fighter.build === 'wrestler' || side.fighter.build === 'clinch-fighter' ? 1.15 : 1) *
         clamp(side.stamina / 50, 0.25, 1.2) *
-        (isStocktonClinch ? (side.wantsGround ? 0.65 : 0.24) : side.wantsGround ? 1 : C.ai.unwantedTakedownShare),
+        (isStocktonClinch ? (side.wantsGround ? 0.65 : 0.24) : isVikingClinch ? (side.wantsGround ? 0.78 : 0.34) : side.wantsGround ? 1 : C.ai.unwantedTakedownShare),
     },
     {
       item: { action: { kind: 'wrestle', name: 'underhook-defense' }, power: 0.3 },
@@ -1003,20 +1088,20 @@ function chooseClinchAction(st: FightState, side: SideState, rng: Rng): Decision
     },
     {
       item: { action: { kind: 'movement', name: 'reset' }, power: 0, rangeIntent: 1 },
-      weight: (controlling ? 0.2 : 0.8) * (side.wantsDistance ? 1.8 : 0.7) * (isStocktonClinch && controlling ? 0.6 : 1),
+      weight: (controlling ? 0.2 : 0.8) * (side.wantsDistance ? 1.8 : 0.7) * ((isStocktonClinch || isVikingClinch) && controlling ? 0.6 : 1),
     },
     {
       item: { action: { kind: 'grapple', name: 'hold-position' }, power: 0.2 },
-      weight: (controlling && side.protectingLead ? 1.1 : 0.3) * (isStocktonClinch ? 0.55 : 1),
+      weight: (controlling && side.protectingLead ? 1.1 : 0.3) * (isStocktonClinch || isVikingClinch ? 0.55 : 1),
     },
   ];
 
-  if (isStocktonClinch && controlling) {
+  if ((isStocktonClinch || isVikingClinch) && controlling) {
     const opp = opponentOf(st, side);
     const backOpening = opp.stunSecondsRemaining > 0 || opp.damage.balance >= 12 || opp.stamina < 40;
-    // Stockton clinch pressure mixes short dirty boxing, body punches, and opportunistic back-takes.
-    opts.push({ item: { action: { kind: 'strike', name: 'uppercut' }, target: 'head', power: 0.62 }, weight: 0.58 * side.paceTarget });
-    opts.push({ item: { action: { kind: 'grapple', name: 'take-back' }, power: 0.7 }, weight: (backOpening ? 0.42 : 0.22) * (side.base.submissions / 100) });
+    // Active clinch pressure mixes short dirty boxing, uppercuts, and opportunistic back-takes.
+    opts.push({ item: { action: { kind: 'strike', name: 'uppercut' }, target: 'head', power: 0.62 }, weight: (isVikingClinch ? 0.45 : 0.58) * side.paceTarget });
+    opts.push({ item: { action: { kind: 'grapple', name: 'take-back' }, power: 0.7 }, weight: (backOpening ? (isVikingClinch ? 0.56 : 0.42) : (isVikingClinch ? 0.32 : 0.22)) * (side.base.submissions / 100) });
   }
   if (fence && controlling) {
     const opp = opponentOf(st, side);
@@ -1114,16 +1199,22 @@ function pickSubmission(rng: Rng, st: FightState, subs: SubmissionName[], side: 
     const sigBoost = signatureBonusForAction(side.fighter.signatureTechniques, s, pubPos) ? 1.32 : 1;
     const favBoost = favorites.includes(s) ? 2.75 : 1;
     let chainBoost = 1;
-    if ((s === 'rear-naked-choke') && (favCombos.has('bjj-takedown-back-rnc') || favCombos.has('bjj-back-seatbelt-rnc'))) chainBoost = 1.28;
+    if ((s === 'rear-naked-choke') && (favCombos.has('bjj-takedown-back-rnc') || favCombos.has('bjj-back-seatbelt-rnc') || favCombos.has('viking-takedown-back-rnc'))) chainBoost = 1.28;
     else if ((s === 'triangle-choke' || s === 'armbar') && favCombos.has('bjj-guard-pull-triangle-armbar')) chainBoost = 1.28;
     else if (s === 'armbar' && favCombos.has('bjj-half-sweep-mount-armbar')) chainBoost = 1.28;
     else if (s === 'guillotine' && (favCombos.has('bjj-fhl-guillotine') || favCombos.has('bjj-tdd-fhl-guillotine'))) chainBoost = 1.28;
+    else if ((s === 'darce-choke' || s === 'anaconda-choke') && favCombos.has('viking-clinch-trip-darce')) chainBoost = 1.28;
+    const vikingChokeBoost =
+      isVikingBerserkerSide(side) &&
+      (s === 'rear-naked-choke' || s === 'guillotine' || s === 'darce-choke' || s === 'anaconda-choke' || s === 'arm-triangle' || s === 'triangle-choke')
+        ? 1.32
+        : 1;
     // Anti-spam: strongly penalize repeating the exact same failed submission without resetting.
     let spamPenalty = 1;
     if (side.lastFailedSub === s) {
       spamPenalty = (side.failedSubCount ?? 0) >= 2 ? 0.2 : 0.45;
     }
-    return Math.max(0.001, base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard) * sigBoost * favBoost * chainBoost * spamPenalty);
+    return Math.max(0.001, base * buildSubmissionPickWeight(side.fighter.build, s, fromBottomGuard) * sigBoost * favBoost * chainBoost * vikingChokeBoost * spamPenalty);
   });
 }
 
@@ -1199,9 +1290,10 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
   const isStocktonHunter =
     side.fighter.fightingBackground === 'stockton-pressure' ||
     side.movementStyle === 'stockton-pressure-movement';
-  const groundSubBuildMult = (isGrapplerBuild ? 1.22 : 1) * (isStocktonHunter ? 1.38 : 1);
-  const groundTransBuildMult = isGrapplerBuild ? 1.18 : 1;
-  const groundHoldBuildMult = (isWrestlerBuild ? 1.18 : isGrapplerBuild ? 0.85 : 1) * (isStocktonHunter ? 0.55 : 1);
+  const isVikingHunter = isVikingBerserkerSide(side);
+  const groundSubBuildMult = (isGrapplerBuild ? 1.22 : 1) * (isStocktonHunter ? 1.38 : 1) * (isVikingHunter ? 1.65 : 1);
+  const groundTransBuildMult = (isGrapplerBuild ? 1.18 : 1) * (isVikingHunter ? 1.32 : 1);
+  const groundHoldBuildMult = (isWrestlerBuild ? 1.18 : isGrapplerBuild ? 0.85 : 1) * (isStocktonHunter ? 0.55 : 1) * (isVikingHunter ? 0.45 : 1);
 
   if (controlling) {
     const dominant = value >= 0.66;
@@ -1236,6 +1328,12 @@ function chooseGroundAction(st: FightState, side: SideState, rng: Rng): Decision
       opts.push({
         item: { action: { kind: 'submission', name: pickSubmission(rng, st, subs, side), stage: 'entry' }, power: 0.75 },
         weight: 0.08 * side.plan.submission * (0.5 + side.base.submissions / 110) * subPosFactor * submissionAppetite(st, side) * favHuntMult * groundSubBuildMult,
+      });
+    }
+    if (isVikingHunter && (pos.ground === 'mount' || pos.ground === 'side-control' || pos.ground === 'turtle')) {
+      opts.push({
+        item: { action: { kind: 'grapple', name: 'take-back' }, power: 0.72 },
+        weight: 0.82 * (0.5 + side.base.grappling / 120),
       });
     }
     opts.push({

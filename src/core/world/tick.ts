@@ -228,6 +228,7 @@ export function prepareSide(save: SaveGame, bout: Bout, fighter: Fighter, rng: R
 
   // The same conditions the official weigh in rolls under, from the one shared definition.
   const ctx = cutContext(save, bout, fighter);
+  const isTuf = bout.pathwayKind === 'tuf' || save.events[bout.eventId]?.promotionId === TUF_PROMOTION_ID;
   const cut = simulateWeightCut(
     fighter,
     {
@@ -237,6 +238,7 @@ export function prepareSide(save: SaveGame, bout: Bout, fighter: Fighter, rng: R
       nutritionSupport: ctx.nutritionSupport,
       shortNotice: ctx.shortNotice,
       aggressiveness: 0.5,
+      isTuf,
     },
     save.date,
     rng

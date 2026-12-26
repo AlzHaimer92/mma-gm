@@ -31,6 +31,7 @@ export type FightingBackgroundId =
   | 'catch-wrestling'
   | 'jkd'
   | 'stockton-pressure'
+  | 'viking-berserker'
   | 'mma'
   | 'none';
 
@@ -883,6 +884,41 @@ export const FIGHTING_BACKGROUNDS: FightingBackgroundDef[] = [
       'sig-anaconda',
       'stk-back-control',
       'sig-sweep',
+    ],
+  },
+  {
+    id: 'viking-berserker',
+    label: 'Viking Berserker',
+    shortLabel: 'Viking',
+    description: 'Aggressive BJJ finisher with a heavy left hand, relentless forward pressure, active clinch work, and explosive situational takedowns. Takes risks for finishes and stays dangerous everywhere without free stat inflation.',
+    statWeights: { striking: 1.06, grappling: 1.06, wrestling: 0.92, submissions: 1.12, cardio: 0.94, durability: 0.9 },
+    tacticalBias: { pressurePreference: 20, submissionPreference: 22, boxingPreference: 12, clinchPreference: 14, takedownPreference: 4, cageControlPreference: 12 },
+    compatibleCoaches: ['submissions', 'bjj', 'striking', 'boxing', 'grappling', 'mma'],
+    signatureIds: [
+      'sig-cross',
+      'sig-hook',
+      'sig-overhand',
+      'sig-uppercut',
+      'sig-body-shot',
+      'stk-lead-hook',
+      'stk-rear-hook',
+      'stk-body-hook',
+      'stk-dirty-boxing',
+      'stk-clinch-punches',
+      'sig-double-leg',
+      'sig-single-leg',
+      'sig-body-lock',
+      'sig-rnc',
+      'sig-guillotine',
+      'sig-darce',
+      'sig-anaconda',
+      'sig-armbar',
+      'sig-triangle',
+      'sig-kimura',
+      'stk-back-control',
+      'sig-ground-pound',
+      'sig-knee',
+      'sig-elbow',
     ],
   },
   {

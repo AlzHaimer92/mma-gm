@@ -376,6 +376,22 @@ export interface WeightCutInput {
   shortNotice: boolean;
   /** Player instruction on how aggressively to cut, 0 to 1. */
   aggressiveness: number;
+  /** True only for TUF house/pathway bouts; leaves normal promotions unchanged. */
+  isTuf?: boolean;
+}
+
+/** Standard normal CDF approximation (Abramowitz & Stegun 26.2.17). */
+function normalCdf(z: number): number {
+  if (z <= -8) return 0;
+  if (z >= 8) return 1;
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989422804014327 * Math.exp(-0.5 * z * z);
+  const p =
+    d *
+    t *
+    (0.31938153 +
+      t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z > 0 ? 1 - p : p;
 }
 
 /**
@@ -421,6 +437,32 @@ export function simulateWeightCut(fighter: Fighter, input: WeightCutInput, on: I
   } else {
     outcome = 'pulled-out';
     over = Math.round(rng.range(4, 12) * 2) / 2;
+  }
+
+  // TUF-only weight-cut adjustment: +15 percentage points base, up to +20 pp when well prepared.
+  // Never exceeds 100% (caps at 99.5% so missing remains possible), grants no automatic bonus
+  // on extraordinarily large cuts or very poor preparation, and leaves normal promotions untouched.
+  if (input.isTuf) {
+    const extremeCut = cutLb > healthyCut * 1.15 || strain >= 1.75;
+    const poorPrep = input.campWeeks < 3 || input.nutritionSupport < 0.35 || input.aggressiveness > 0.9;
+    if (!extremeCut && !poorPrep) {
+      const wellPrepared =
+        input.campWeeks >= 6 &&
+        input.nutritionSupport >= 0.65 &&
+        !input.shortNotice &&
+        fighter.weightMisses === 0 &&
+        cutLb <= healthyCut * 0.95;
+      const bonusPp = wellPrepared ? 0.2 : 0.15;
+      const baseProb = normalCdf((1.38 - strain) / 0.2);
+      const targetProb = Math.min(0.995, baseProb + bonusPp);
+      if (targetProb > baseProb && roll >= 1.38) {
+        const pRescue = clamp((targetProb - baseProb) / Math.max(1e-9, 1 - baseProb), 0, 1);
+        if (rng.chance(pRescue)) {
+          outcome = roll < 1.55 ? 'difficult' : 'severe';
+          over = 0;
+        }
+      }
+    }
   }
 
   // Repeated misses make the next cut worse, not better.

@@ -397,16 +397,16 @@ export interface Sponsor {
 }
 
 const SPONSOR_NAMES: Record<SponsorCategory, string[]> = {
-  apparel: ['Ironline Apparel', 'Northgate Fightwear', 'Cordon Athletic'],
-  nutrition: ['Basewell Nutrition', 'Trueform Supplements', 'Anchor Foods'],
-  'energy-drink': ['Voltway', 'Kindle Energy', 'Ridgeline Drinks'],
-  'gym-equipment': ['Hardstock Equipment', 'Beltline Gear', 'Anvil Works'],
-  automotive: ['Marlow Motors', 'Crossbay Auto', 'Ridge Automotive'],
-  gaming: ['Latchkey Games', 'Sixth Frame', 'Bright Harbor Interactive'],
-  'local-business': ['Fairmont Roofing', 'Halland Dental', 'Copperline Diner'],
-  finance: ['Westbank Credit', 'Kestrel Financial', 'Fairhaven Lending'],
-  telecoms: ['Linewave', 'Openreach Mobile', 'Corvid Telecom'],
-  streaming: ['Longshot Streaming', 'Cutaway TV', 'Nightline Media'],
+  apparel: ['Venum', 'Reebok', 'Adidas', 'Nike', 'Under Armour', 'Hayabusa', 'Tapout', 'Fairtex', 'Everlast', 'RVCA'],
+  nutrition: ['Optimum Nutrition', 'Myprotein', 'GNC', 'Transparent Labs', 'BSN', 'MuscleTech', 'Dymatize', 'Thorne'],
+  'energy-drink': ['Monster Energy', 'Red Bull', 'Celsius', 'Prime Hydration', 'Rockstar Energy', 'Ghost Energy', 'C4 Energy'],
+  'gym-equipment': ['Rogue Fitness', 'Title Boxing', 'RDX Sports', 'Ringside', 'Eleiko', 'Concept2', 'Twins Special'],
+  automotive: ['Toyo Tires', 'Ford', 'Toyota', 'Dodge', 'Jeep', 'Chevrolet', 'BMW', 'Mercedes-Benz'],
+  gaming: ['EA Sports', 'Razer', 'HyperX', 'SteelSeries', 'Turtle Beach', 'Logitech G', 'SCUF Gaming'],
+  'local-business': ['Subway', 'Gatorade', 'Powerade', "Gold's Gym", 'Anytime Fitness', 'Planet Fitness', 'Oakley', 'G-Shock'],
+  finance: ['Crypto.com', 'DraftKings', 'FanDuel', 'Visa', 'Mastercard', 'SoFi', 'Cash App', 'PayPal'],
+  telecoms: ['T-Mobile', 'Verizon', 'AT&T', 'Boost Mobile', 'Vodafone', 'Orange', 'Metro by T-Mobile'],
+  streaming: ['ESPN', 'DAZN', 'Netflix', 'YouTube', 'Twitch', 'Spotify', 'Amazon Prime Video', 'Paramount+'],
 };
 
 /** Sponsor interest scales with reach and approval, never with Ovr. */
@@ -492,7 +492,7 @@ export function generateSponsorOffer(save: SaveGame, fighter: Fighter, rng: Rng)
     endsOn: addDays(save.date, Math.round(rng.range(300, 800))),
     status: 'offered',
     satisfaction: 60,
-    note: 'Simulated sponsorship. No real brand is represented here.',
+    note: 'Simulated in-game sponsorship. Brand name is used for simulation realism only and does not imply official sponsorship or endorsement.',
   };
   if (!save.sponsors) save.sponsors = {};
   save.sponsors[id] = sponsor;

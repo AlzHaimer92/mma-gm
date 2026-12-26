@@ -185,11 +185,12 @@ function overContract(weightLb: number, contractedWeightLb: number): number {
 
 function readingFor(
   save: SaveGame,
-  bout: { id: BoutId; bookedOn: IsoDate; date: IsoDate; divisionId: string; contractedWeightLb: number; isTitleFight: boolean; isInterimTitleFight: boolean },
+  bout: { id: BoutId; bookedOn: IsoDate; date: IsoDate; divisionId: string; contractedWeightLb: number; isTitleFight: boolean; isInterimTitleFight: boolean; pathwayKind?: 'tuf' | 'dwcs'; eventId?: string },
   fighter: Fighter,
   rng: Rng
 ): WeighInReading {
   const ctx = cutContext(save, bout, fighter);
+  const isTuf = bout.pathwayKind === 'tuf' || Boolean(bout.eventId && save.events[bout.eventId]?.promotionId === 'tuf');
   const cut = simulateWeightCut(
     fighter,
     {
@@ -199,6 +200,7 @@ function readingFor(
       nutritionSupport: ctx.nutritionSupport,
       shortNotice: ctx.shortNotice,
       aggressiveness: 0.5,
+      isTuf,
     },
     save.date,
     rng

@@ -95,6 +95,7 @@ export const MOVEMENT_STYLES = [
   'mobile-outfighter',
   'jkd-intercepting',
   'stockton-pressure-movement',
+  'viking-berserker-movement',
 ] as const;
 
 export type MovementStyle = (typeof MOVEMENT_STYLES)[number];
@@ -169,6 +170,12 @@ export const MOVEMENT_STYLE_META: Record<MovementStyle, MovementStyleMeta> = {
     label: 'Stockton Pressure Movement',
     description: 'Jatkuvaan eteenpäin liikkumiseen ja vastustajan painostamiseen perustuva liiketyyli. Ottelija kaventaa etäisyyttä rauhallisesti, säilyttää tasapainonsa ja pakottaa vastustajan puolustuskannalle.',
     aiBias: { pressure: 0.24, counter: -0.02, distance: -0.14, lateral: 0.08, pocket: 0.14, kicking: -0.1, clinch: 0.08 },
+  },
+  'viking-berserker-movement': {
+    key: 'viking-berserker-movement',
+    label: 'Viking Berserker Movement Style',
+    description: 'Räjähtäviin sisääntuloihin, raskaaseen eteenpäin paineeseen, sivuttaisliikkeeseen, häkin katkaisuun, aggressiivisiin kulmiin ja hallittuun palautumiseen perustuva liiketyyli. Ei anna ilmaisia taitobonuksia.',
+    aiBias: { pressure: 0.22, counter: 0.08, distance: -0.1, lateral: 0.16, pocket: 0.12, kicking: -0.04, clinch: 0.1 },
   },
 };
 
@@ -383,6 +390,7 @@ export function deriveMovementStyle(input: SubAttributeDerivationInput): Movemen
   if (stance === 'switch') return 'stance-switcher';
   if (bg === 'jkd') return 'jkd-intercepting';
   if (bg === 'stockton-pressure') return 'stockton-pressure-movement';
+  if (bg === 'viking-berserker') return 'viking-berserker-movement';
   if (style === 'technical-counter' || counter >= 0.68) return 'counter-striker';
   if (bg === 'karate' || bg === 'taekwondo' || (range >= 0.66 && kicking >= 0.6)) return 'mobile-outfighter';
   if (style === 'pressure-knockout' || (pressure >= 0.68 && pocket >= 0.62)) return 'forward-pressure';
